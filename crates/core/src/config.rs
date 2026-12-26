@@ -55,7 +55,6 @@ choice!(MotionStyle { Springy, Calm });
 choice!(MotionSpeed { Normal, Relaxed, Snappy });
 choice!(Clock { Auto, H24, H12 });
 choice!(Units { Celsius, Fahrenheit });
-choice!(Lang { Auto, En, Pl });
 choice!(Size { Normal, Small, Large, Larger });
 choice!(Engine { Google, DuckDuckGo, Bing, Brave });
 
@@ -134,7 +133,8 @@ pub struct Config {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct General {
-    pub language: Lang,
+    /// `auto`, or the code of one of the languages in `i18n`.
+    pub language: String,
     pub name: String,
     pub size: Size,
     pub replace_taskbar: bool,
@@ -291,7 +291,7 @@ pub struct Ai {
 impl Default for General {
     fn default() -> Self {
         Self {
-            language: Lang::Auto,
+            language: crate::i18n::AUTO.into(),
             name: String::new(),
             size: Size::Normal,
             replace_taskbar: true,
@@ -430,6 +430,10 @@ impl Config {
         self.home.notifications || self.alerts.in_pill || self.alerts.codes
     }
     pub fn repair(&mut self) {
+        // A language this version does not have, from a newer one or a typo, follows the system.
+        if crate::i18n::find(&self.general.language).is_none() {
+            self.general.language = crate::i18n::AUTO.into();
+        }
         let mut seen = std::collections::HashSet::new();
         self.bar.order.retain(|i| seen.insert(*i));
         for (must, at) in [(Island::Pill, self.bar.order.len() / 2), (Island::Status, 0), (Island::Apps, usize::MAX)] {
@@ -499,6 +503,15 @@ mod tests {
         c.bar.toggle_tray_pin("app:chat:1");
         assert_eq!(c.bar.order.last(), Some(&Island::Tray));
         assert_eq!(c.bar.order.iter().filter(|i| **i == Island::Tray).count(), 1);
+    }
+    #[test]
+    fn languages_round_trip() {
+        for lang in ["auto", "en", "pl", "ru"] {
+            let c = Config::parse(&format!("[general]\nlanguage = \"{lang}\"\n"));
+            assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
+            assert_eq!(c.general.language, lang);
+        }
+        assert_eq!(Config::parse("[general]\nlanguage = \"unknown\"\n").general.language, "auto");
     }
     #[test]
     fn one_bad_value_costs_one_value() {
