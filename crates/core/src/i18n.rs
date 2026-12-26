@@ -419,6 +419,49 @@ mod tests {
         assert_eq!([resolve("auto", "pl"), resolve("ru", "pl"), resolve("klingon", "pl"), resolve("klingon", "klingon"), resolve("en", "pl")], ["pl", "ru", "pl", "en", "en"]);
     }
     #[test]
+    fn every_name_of_a_language_in_windows() {
+        let some = [
+            ("zh-CN", "zh-cn"),
+            ("zh-Hans-SG", "zh-cn"),
+            ("zh-TW", "zh-tw"),
+            ("zh-HK", "zh-tw"),
+            ("zh-Hant-MO", "zh-tw"),
+            ("pt-BR", "pt"),
+            ("pt-PT", "pt"),
+            ("es-MX", "es"),
+            ("de-AT", "de"),
+            ("ja-JP", "ja"),
+            ("sv-SE", "en"),
+        ];
+        for (name, code) in some {
+            assert_eq!(detect(name), code, "{name}");
+        }
+    }
+    #[test]
+    fn numbers_and_dates_of_other_languages() {
+        let _g = alone();
+        let d = crate::date::Date::new(2026, 12, 24);
+        let all = [
+            ("cs", "čtvrtek 24. prosince", "Prosinec 2026", "5 oken"),
+            ("de", "Donnerstag, 24. Dezember", "Dezember 2026", "5 Fenster"),
+            ("es", "jueves, 24 de diciembre", "Diciembre de 2026", "5 ventanas"),
+            ("hu", "december 24., csütörtök", "2026. december", "5 ablak"),
+            ("vi", "Thứ Năm, 24 tháng 12", "Tháng 12, 2026", "5 cửa sổ"),
+            ("ja", "12月24日 木曜日", "2026年12月", "5 個のウィンドウ"),
+            ("ko", "12월 24일 목요일", "2026년 12월", "창 5개"),
+            ("zh-cn", "12月24日 星期四", "2026年12月", "5 个窗口"),
+        ];
+        for (code, day, month, windows) in all {
+            set_language(code);
+            assert_eq!([long_date(d), month_year(d), plural(5, "window", "windows")], [day, month, windows].map(String::from), "{code}");
+        }
+        set_language("tr");
+        assert_eq!((percent(50), exact(90)), ("%50".into(), "1dk 30sn".into()));
+        set_language("fr");
+        assert_eq!([plural(0, "day", "days"), plural(1, "day", "days"), plural(2, "day", "days")], ["0 jour", "1 jour", "2 jours"].map(String::from));
+        set_language("en");
+    }
+    #[test]
     fn catalogs_are_whole() {
         assert_eq!(LOCALES[SOURCE].code, "en");
         assert!(LOCALES[SOURCE].texts().one.is_empty());

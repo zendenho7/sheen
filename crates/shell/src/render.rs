@@ -67,6 +67,7 @@ pub fn run(args: &[String]) -> Result<()> {
         let out = args.get(1).cloned().unwrap_or("out.png".into());
         // The first pass finds out which pictures are needed.
         for _ in 0..2 {
+            gfx.shared.cut();
             let (w, h, px) = paint(&gfx, &st, &list, scale)?;
             let wanted: Vec<String> = st.wanted.borrow_mut().drain().collect();
             for k in wanted {
@@ -74,6 +75,9 @@ pub fn run(args: &[String]) -> Result<()> {
                 st.icons.borrow_mut().insert(k, i);
             }
             os::image::save_png(std::path::Path::new(&out), &Pixels { w, h, bgra: px })?;
+        }
+        for s in gfx.shared.cut() {
+            eprintln!("does not fit: {s}");
         }
         Ok(())
     }

@@ -47,6 +47,8 @@ pub struct Shared {
     /// Figures of equal width, so clocks and percentages do not wobble.
     tabular: IDWriteTypography,
     widths: RefCell<Widths>,
+    /// Texts that did not fit where they were drawn, once somebody asked for them.
+    cut: RefCell<Option<std::collections::BTreeSet<String>>>,
 }
 
 /// The size of a line of text, by its text, size and weight.
@@ -63,6 +65,7 @@ impl Shared {
                 dwrite,
                 tabular,
                 widths: Default::default(),
+                cut: Default::default(),
                 formats: Default::default(),
                 family: RefCell::new(("Segoe UI Variable Text".into(), "Segoe UI Variable Display".into())),
                 locale: Default::default(),
@@ -76,6 +79,10 @@ impl Shared {
         *self.family.borrow_mut() = if sys { ("Segoe UI Variable Text".into(), "Segoe UI Variable Display".into()) } else { (name.into(), name.into()) };
         self.formats.borrow_mut().clear();
         self.widths.borrow_mut().clear();
+    }
+    /// Texts that were drawn since the last call and had to be cut. Nothing is collected before the first one.
+    pub fn cut(&self) -> Vec<String> {
+        self.cut.replace(Some(Default::default())).into_iter().flatten().collect()
     }
     /// A tag such as `ja-JP`.
     pub fn set_locale(&self, tag: &str) {
@@ -344,6 +351,12 @@ impl<'a> Painter<'a> {
     }
     /// One line, vertically centred in `a`, ending with an ellipsis when it does not fit.
     pub fn text(&self, s: &str, a: Rect, t: TextStyle) {
+        if let Some(cut) = self.gfx.shared.cut.borrow_mut().as_mut() {
+            let (w, h) = self.gfx.shared.measure(s, t.size, t.weight, t.wrap.then_some(a.w));
+            if a.w > 0.0 && if t.wrap { h > a.h + 0.5 } else { w > a.w + 0.5 } {
+                cut.insert(s.to_string());
+            }
+        }
         if s.is_empty() || a.w <= 0.0 || !self.sees(a) {
             return;
         }
