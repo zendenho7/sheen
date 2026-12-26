@@ -238,7 +238,7 @@ macro_rules! languages {
     };
 }
 // English first, then by name. A new language is added here and gets its file in `lang/`.
-languages!("en" "pl" "ru" "zh-cn" "zh-tw");
+languages!("en" "pl" "ru" "ja" "zh-cn" "zh-tw");
 
 pub fn locales() -> &'static [Locale] {
     &LOCALES
