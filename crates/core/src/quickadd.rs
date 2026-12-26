@@ -67,8 +67,9 @@ fn time(tok: &str) -> Option<i64> {
     ((0..24).contains(&h) && (0..60).contains(&m)).then_some(h * 60 + m)
 }
 
-pub fn parse(text: &str, today: Date) -> Option<Entry> {
-    let mut day = today;
+/// `page` is the day that is meant when the text names none.
+pub fn parse(text: &str, today: Date, page: Date) -> Option<Entry> {
+    let mut day = None;
     let mut minutes = None;
     let mut words: Vec<&str> = Vec::new();
     // "12.50" may be a price. It is a time next to a day or after "at", so until then it stays a word: its place, and the time.
@@ -102,7 +103,7 @@ pub fn parse(text: &str, today: Date) -> Option<Entry> {
                 continue;
             }
         }
-        if day == today {
+        if day.is_none() {
             let hit = match low.as_str() {
                 "today" | "dzisiaj" | "dziś" | "dzis" => Some(today),
                 "tomorrow" | "jutro" => Some(today.add(1)),
@@ -112,8 +113,8 @@ pub fn parse(text: &str, today: Date) -> Option<Entry> {
                     today.add(if ahead == 0 { 7 } else { ahead })
                 }),
             };
-            if let Some(d) = hit {
-                day = d;
+            if hit.is_some() {
+                day = hit;
                 after_day = true;
                 if let Some((_, m)) = maybe.filter(|m| minutes.is_none() && m.0 + 1 == words.len()) {
                     minutes = Some(m);
@@ -126,7 +127,7 @@ pub fn parse(text: &str, today: Date) -> Option<Entry> {
         words.push(raw);
     }
     let title = words.join(" ").trim_matches([',', ' ']).to_string();
-    (!title.is_empty()).then_some(Entry { title, day, minutes })
+    (!title.is_empty()).then_some(Entry { title, day: day.unwrap_or(page), minutes })
 }
 
 fn joiner(w: &str) -> bool {
@@ -201,7 +202,7 @@ mod tests {
     #[test]
     fn understands() {
         let t = Date::new(2026, 12, 24); // Thursday
-        let p = |s: &str| parse(s, t).map(|e| (e.title, e.day, e.minutes));
+        let p = |s: &str| parse(s, t, t).map(|e| (e.title, e.day, e.minutes));
         assert_eq!(p("Dentist 3pm"), Some(("Dentist".into(), t, Some(900))));
         assert_eq!(p("Dentist at 3 pm tomorrow"), Some(("Dentist".into(), t.add(1), Some(900))));
         assert_eq!(p("Dentysta jutro o 15:30"), Some(("Dentysta".into(), t.add(1), Some(930))));
@@ -214,7 +215,7 @@ mod tests {
     #[test]
     fn a_price_is_not_a_time() {
         let t = Date::new(2026, 12, 24); // Thursday
-        let p = |s: &str| parse(s, t).map(|e| (e.title, e.day, e.minutes)).unwrap();
+        let p = |s: &str| parse(s, t, t).map(|e| (e.title, e.day, e.minutes)).unwrap();
         assert_eq!(p("Pay 12.50"), ("Pay 12.50".into(), t, None));
         assert_eq!(p("Pay 12.50 on Friday"), ("Pay 12.50".into(), t.add(1), None));
         assert_eq!(p("Pay 12.50 at 15:00"), ("Pay 12.50".into(), t, Some(900)));
@@ -230,7 +231,7 @@ mod tests {
     #[test]
     fn short_day_names_only_where_a_day_is_meant() {
         let t = Date::new(2026, 12, 24); // Thursday
-        let p = |s: &str| parse(s, t).map(|e| (e.title, e.day, e.minutes));
+        let p = |s: &str| parse(s, t, t).map(|e| (e.title, e.day, e.minutes));
         // After a joiner.
         assert_eq!(p("Call Sam on fri"), Some(("Call Sam".into(), t.add(1), None)));
         assert_eq!(p("Kino w pt"), Some(("Kino".into(), t.add(1), None)));
@@ -247,6 +248,17 @@ mod tests {
         // Full names keep working anywhere.
         assert_eq!(p("Saturday brunch"), Some(("brunch".into(), t.add(2), None)));
         assert_eq!(p("Brunch the saturday"), Some(("Brunch the".into(), t.add(2), None)));
+    }
+    #[test]
+    fn a_page_of_another_day() {
+        let (t, page) = (Date::new(2026, 12, 24), Date::new(2026, 12, 30));
+        let p = |s: &str| parse(s, t, page).map(|e| (e.title, e.day));
+        assert_eq!(p("Lunch 13:00"), Some(("Lunch".into(), page)), "no day is named");
+        assert_eq!(p("Lunch today 13:00"), Some(("Lunch".into(), t)));
+        assert_eq!(p("Obiad dzisiaj"), Some(("Obiad".into(), t)));
+        assert_eq!(p("Lunch tomorrow"), Some(("Lunch".into(), t.add(1))));
+        // Only the first day counts, also when it is today.
+        assert_eq!(p("Today read the Monday report"), Some(("read the Monday report".into(), t)));
     }
     #[test]
     fn durations() {
