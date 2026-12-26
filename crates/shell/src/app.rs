@@ -1472,7 +1472,7 @@ impl App {
         if let Some(m) = self.revealed {
             // Shown by the pointer at the edge; hidden again once the pointer is elsewhere.
             let near = !covered.contains(&m) && self.screens.iter().any(|s| s.m.id == m && self.near(s));
-            let busy = self.shown.panel.is_some() || self.shown.menu.is_some() || !matches!(self.grab, crate::input::Grab::None);
+            let busy = self.shown.panel.is_some() || self.shown.menu.is_some() || !matches!(self.grab, crate::input::Grab::None) || self.in_tray_menu();
             if !near && !busy {
                 self.revealed = None;
             } else {
@@ -1868,6 +1868,10 @@ impl App {
         }
     }
 
+    /// Is the menu of a tray icon open, or about to be? The bar does not leave from under it.
+    fn in_tray_menu(&self) -> bool {
+        self.tray_menu.as_ref().is_some_and(|m| matches!(m.focus, MenuFocus::Waiting) || wins::menu_of(m.pid, |h| self.st.wins.iter().any(|w| w.hwnd == h)))
+    }
     fn clear_tray_menu(&mut self) {
         self.tray_menu = None;
         self.cancel(Tick::TrayMenu);
