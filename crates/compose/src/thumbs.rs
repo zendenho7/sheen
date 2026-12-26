@@ -162,6 +162,10 @@ impl Thumbs {
             self.drop_pic(p);
         }
     }
+    /// Whether any of these windows is on show.
+    pub fn any(&self, list: &[(isize, Rect)]) -> bool {
+        self.shown.iter().any(|p| list.iter().any(|l| l.0 == p.source))
+    }
     pub fn clear(&mut self) {
         self.wanted.clear();
         if self.shown.is_empty() {

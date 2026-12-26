@@ -424,7 +424,9 @@ impl Overlay {
                 (Some(s), Some(p)) => {
                     let r = rect_of(&p);
                     let jump = matches!(p.what, What::Menu(_)) && s.what != p.what;
-                    s.update(&cx, &p.what, r, dirty, if jump { None } else { motion.follow().filter(|_| s.what == p.what).or(motion.panel()) })?;
+                    // From one app to the next the pointer is waiting for the pictures.
+                    let quick = s.what == p.what || matches!((&s.what, &p.what), (What::Windows(_), What::Windows(_)));
+                    s.update(&cx, &p.what, r, dirty, if jump { None } else { motion.follow().filter(|_| quick).or(motion.panel()) })?;
                 }
                 (None, Some(p)) => {
                     let r = rect_of(&p);
@@ -551,11 +553,14 @@ impl Overlay {
             self.recover_thumbs();
         }
     }
-    /// Live pictures of windows belong to the compositor, not to our glass, so they are placed by hand.
+    /// Live pictures of windows belong to the compositor, not to our glass, so they are placed by hand. They
+    /// cannot travel with it: they go when it sets out, and come when it is there.
     fn pictures(&mut self, motion: Motion) {
         let list = self.wanted_pictures();
-        let delay = if self.sheet.is_some() { motion.content_out() / 2 } else { motion.popover() };
-        match plan_thumbs(&list, self.thumbs.shows(&list), self.thumbs_at, &self.thumbs_for, Instant::now(), delay) {
+        let now = Instant::now();
+        let there = self.pop.as_ref().map_or(Duration::ZERO, |s| s.glass.left(now));
+        let delay = if self.sheet.is_some() { motion.content_out() / 2 } else { motion.popover().max(there) };
+        match plan_thumbs(&list, self.thumbs.shows(&list), self.thumbs_at, &self.thumbs_for, now, delay) {
             ThumbPlan::Clear => {
                 self.thumbs.clear();
                 self.thumbs_at = None;
@@ -567,7 +572,10 @@ impl Overlay {
             }
             ThumbPlan::Keep => {}
             ThumbPlan::Wait(at) => {
-                self.thumbs.clear();
+                if !self.thumbs.any(&list) {
+                    // The windows of another app, whose panel this was a moment ago.
+                    self.thumbs.clear();
+                }
                 self.thumbs_for = list;
                 self.thumbs_at = Some(at);
             }
