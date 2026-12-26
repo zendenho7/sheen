@@ -124,8 +124,8 @@ struct Clicked {
 }
 static CLICKED: Mutex<Option<Clicked>> = Mutex::new(None);
 
-/// A program asks where its icon is (`Shell_NotifyIconGetRect`), often to put a menu there. The answer is one
-/// corner per question. Explorer would name a place on its hidden taskbar.
+/// A program asks where its icon is (`Shell_NotifyIconGetRect`), often to put a menu there. It asks
+/// twice, for the corner and for the size. Explorer would name a place on its hidden taskbar.
 /// Only the icon clicked last is known. Questions about others still go to Explorer.
 fn whereabouts(b: &[u8], clicked: &Clicked) -> Option<isize> {
     let u = |at: usize| b.get(at..at + 4).map(|x| u32::from_le_bytes(x.try_into().unwrap()));
@@ -136,7 +136,7 @@ fn whereabouts(b: &[u8], clicked: &Clicked) -> Option<isize> {
     let same = if guid != 0 { guid == clicked.guid } else { (u(16)? as i32 as isize, u(20)?) == (clicked.hwnd, clicked.uid) };
     let (x, y) = match u(4)? {
         1 => (clicked.place.left, clicked.place.top),
-        2 => (clicked.place.right, clicked.place.bottom),
+        2 => (clicked.place.right - clicked.place.left, clicked.place.bottom - clicked.place.top),
         _ => return None,
     };
     same.then_some(((y as i16 as i32) << 16 | x as u16 as i32) as isize)
@@ -687,13 +687,13 @@ mod tests {
         };
         // On a screen to the left of the main one.
         let mut i = Clicked { hwnd: -256, uid: 7, guid: 0, place: RECT { left: -300, top: 1030, right: -268, bottom: 1062 } };
-        let corner = |v: Option<isize>| v.map(|v| (v as i16, (v >> 16) as i16));
-        assert_eq!(corner(whereabouts(&ask(1, 0xFFFF_FF00, 7, 0), &i)), Some((-300, 1030)));
-        assert_eq!(corner(whereabouts(&ask(2, 0xFFFF_FF00, 7, 0), &i)), Some((-268, 1062)));
+        let pair = |v: Option<isize>| v.map(|v| (v as i16, (v >> 16) as i16));
+        assert_eq!(pair(whereabouts(&ask(1, 0xFFFF_FF00, 7, 0), &i)), Some((-300, 1030)));
+        assert_eq!(pair(whereabouts(&ask(2, 0xFFFF_FF00, 7, 0), &i)), Some((32, 32)), "the size and not the other corner");
         assert_eq!(whereabouts(&ask(1, 0xFFFF_FF00, 8, 0), &i), None, "another icon");
         assert_eq!(whereabouts(&ask(1, 0, 0, 5), &i), None);
         i.guid = 5;
-        assert_eq!(corner(whereabouts(&ask(1, 0, 0, 5), &i)), Some((-300, 1030)));
+        assert_eq!(pair(whereabouts(&ask(1, 0, 0, 5), &i)), Some((-300, 1030)));
         assert_eq!(whereabouts(&ask(1, 0, 0, 5)[..30], &i), None);
         assert_eq!(whereabouts(&[], &i), None);
     }
