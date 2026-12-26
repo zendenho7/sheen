@@ -12,6 +12,8 @@ those who use Smooth: what they will notice, in plain words.
   Settings → General.
 - "Dentist tomorrow 3pm" works in all of them, and so does a timer. Smooth also understands the languages of the keyboards you have
   installed.
+- A button in the corner shows the desktop, and a second click brings your windows back. Turn on "Show desktop" under Settings → Bar →
+  Islands. It can be dragged along the bar like the others.
 - Win and Alt+Tab can open Smooth in full-screen games too. They follow what you chose under Settings → Shortcuts.
 - Win+N opens the notifications, Win+Ctrl+V the volume of each app, and Ctrl+Esc opens Start.
 - The clipboard list has a button that clears everything you did not keep, and buttons to copy, keep and delete on the chosen row.
@@ -65,7 +67,7 @@ More than fifty people made this version. For the languages, thank you @AlexBrin
 @benoitzelsmann, @BlackSoul1337, @CJKaufman, @cremedebacuri, @Danielxpj, @daviddimi, @demacrook, @DizaDesire, @dxrk666, @fransobral,
 @GOLDSTEALTH, @Hasher95, @Incognito391, @Istiak-ahamed, @lemon079, @lunar-me, @mirpri, @MMETehrani, @Normolo, @p4c1f1cu5, @pyrosensei,
 @RevKM, @rudycelekli, @saltlake002, @ssh-gaurav, @uqruu8, @vijaydotin, @vladimirdeynichenko, @VoolFI71, @webtools-dotcom, @X1nDi, @Xiasts,
-@yrCodem, @yuvrajsarvaiya505-lgtm and @brnmadalena, and everyone who wrote down what went wrong!
+@yrCodem, @yuvrajsarvaiya505-lgtm, @damian5602, @melkor2193 and @brnmadalena, and everyone who wrote down what went wrong!
 
 ## 0.5.0
 
