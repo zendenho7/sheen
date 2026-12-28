@@ -8,7 +8,7 @@ use crate::views;
 use crate::win;
 use sheen_compose::parts::{Frame, Lens};
 use sheen_compose::play::{Away, Carrier, Held, Touch};
-use sheen_compose::{Backdrop, Bitmap, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
+use sheen_compose::{Backdrop, Bitmap, Gfx, Glass, GlassStyle, Layer, Liquid, Shape, Thumbs};
 use sheen_core::config::{Edge, Island};
 use sheen_core::{rect, Rect};
 use sheen_motion::Motion;
@@ -157,6 +157,8 @@ pub struct Overlay {
     dark: GlassStyle,
     /// For the tiles of the dock, and the glass they lie on.
     tile: GlassStyle,
+    /// What the live glass of this screen is bent with.
+    liquid: Option<Rc<Liquid>>,
     base: Option<(Glass, Carrier)>,
     wall: Option<Layer>,
     lens: Lens,
@@ -232,6 +234,7 @@ impl Overlay {
             style: GlassStyle::new(gfx, Backdrop::Solid, scale, Self::shadow(st))?,
             dark: GlassStyle::new(gfx, Backdrop::Solid, scale, 0.45)?,
             tile: GlassStyle::new(gfx, Backdrop::None, scale, 0.0)?,
+            liquid: None,
             base: None,
             wall: None,
             lens: Lens::new(gfx)?,
@@ -295,7 +298,14 @@ impl Overlay {
             }
             None => Backdrop::Live,
         };
-        self.style = GlassStyle::new(&self.gfx, backdrop, self.scale, Self::shadow(st))?;
+        let m = &self.m;
+        self.liquid = match (&backdrop, self.liquid.take()) {
+            // Without it there is the plain blur.
+            (Backdrop::Live, None) => Liquid::new(&self.gfx, self.show, (m.x, m.y, m.w, m.h), self.scale).ok(),
+            (Backdrop::Live, there) => there,
+            _ => None,
+        };
+        self.style = GlassStyle { liquid: self.liquid.clone(), ..GlassStyle::new(&self.gfx, backdrop, self.scale, Self::shadow(st))? };
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens, pal: st.pal };
         for (_, s) in &mut self.bar {
             s.redo(&cx, Self::style_of(self.apart, &s.what, &self.style, &self.dark, &self.tile))?;
@@ -331,6 +341,7 @@ impl Overlay {
         let c = Carrier::new(&self.gfx, &g)?;
         self.bars.Children()?.InsertAtBottom(&c.visual)?;
         c.stow()?;
+        g.away(Some(Instant::now()));
         g.show()?;
         self.base = Some((g, c));
         Ok(())
@@ -463,6 +474,7 @@ impl Overlay {
                     self.bars.Children()?.InsertAtTop(&c.visual)?;
                     if first || !self.shows(*i) {
                         c.stow()?;
+                        s.glass.away(Some(Instant::now()));
                         s.glass.show()?;
                     } else {
                         s.glass.pop_in(px(*r, self.scale).center_point(), motion.popover())?;
@@ -825,6 +837,7 @@ impl Overlay {
             let dy = away;
             // Gathered under the pointer, from where they spread out.
             let pull = if self.alone { 0.0 } else { ((x - s.rect.cx()) * 0.24).clamp(-150.0, 150.0) * self.scale };
+            s.glass.away((!on).then(|| Instant::now() + motion.wave((last - f) * 0.4) + motion.popover()));
             let _ = if on {
                 let after = motion.wave(f - first);
                 if i == Island::Apps {
@@ -859,8 +872,15 @@ impl Overlay {
                 go(c, on, away);
             }
         }
-        if let (Some(on), Some((_, c))) = (went, &self.base) {
+        let until = |on: bool| (!on).then(|| Instant::now() + motion.popover());
+        for (i, s) in &self.bar {
+            if let Some(on) = which(*i) {
+                s.glass.away(until(on));
+            }
+        }
+        if let (Some(on), Some((g, c))) = (went, &self.base) {
             go(c, on, away);
+            g.away(until(on));
         }
         motion.popover()
     }
@@ -901,7 +921,16 @@ impl Overlay {
     /// Leave the edge to what is full screen: neither the pointer nor clicks end up with us there.
     pub fn keep_off(&mut self, st: &State, on: bool) {
         if std::mem::replace(&mut self.kept_off, on) != on {
+            if let Some(l) = &self.liquid {
+                l.show(!on);
+            }
             self.mask(st);
+        }
+    }
+    /// The rim of the glass shines where the pointer is near.
+    pub fn shine(&self, at: Option<(f32, f32)>) {
+        if let Some(l) = &self.liquid {
+            let _ = l.light(at.map(|(x, y)| (x * self.scale, y * self.scale)));
         }
     }
     /// The pointer touches the edge where the bar is hidden: answer at once.

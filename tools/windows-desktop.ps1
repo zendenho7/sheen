@@ -55,6 +55,13 @@ function Grows($name) {
     To $x ($screen.Height - 53); Start-Sleep -Milliseconds 900; Shot $name
     $before -lt 0.3 -and (Bright $x $y) -gt 0.4
 }
+# How far the brightness goes along a line of the screen.
+function Range($from, $to, $y) { $all = for ($x = $from; $x -lt $to; $x += 6) { Bright $x $y }; $m = $all | Measure-Object -Minimum -Maximum; [math]::Round($m.Maximum - $m.Minimum, 2) }
+# A window as large as the screen, in stripes.
+function Stripes($theme) {
+    $code = 'Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $f = New-Object System.Windows.Forms.Form; $f.WindowState = ''Maximized''; $f.Text = ''Stripes''; $f.Add_Paint({ param($s, $e) $c = ''Tomato'', ''White'', ''SeaGreen'', ''Black'', ''DodgerBlue'', ''Gold''; for ($i = 0; $i * 40 -lt $s.Width; $i++) { $b = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromName($c[$i % 6])); $e.Graphics.FillRectangle($b, $i * 40, 0, 40, $s.Height) }; $p = New-Object System.Drawing.Pen ([System.Drawing.Color]::Black), 4; for ($y = 0; $y -lt $s.Height; $y += 60) { $e.Graphics.DrawLine($p, 0, $y, $s.Width, $y) } }); [void]$f.ShowDialog()'
+    Start-Process powershell "-NoProfile -Command `"$code`"" -PassThru
+}
 function Expect($what, $is, $want) { if ($is -eq $want) { "ok     $what" } else { "wrong  ${what}: $is"; $script:wrong++ } }
 
 $env:SHEEN_HOME = Join-Path ([IO.Path]::GetTempPath()) ('sheen-' + [guid]::NewGuid())
@@ -100,6 +107,14 @@ try {
     [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
     To $mid 400; Start-Sleep -Milliseconds 2500; Shot 'bar-gone'
     Expect 'the bar leaves again' (Bar) $false
+    # What is behind the glass goes on being seen in it, bent at the rim and only a little blurred.
+    $striped = Stripes; Start-Sleep 5
+    To $mid ($screen.Height - 1); Start-Sleep -Milliseconds 1800; Shot 'glass-dock'
+    $seen = Range ($ours[0] + 40) ($ours[-1] - 40) ($screen.Height - 82)
+    Expect "stripes are seen through the dock ($seen)" ($seen -gt 0.12) $true
+    To ($ours[-1] - 120) $row; Start-Sleep -Milliseconds 400; Click; Start-Sleep -Milliseconds 90; Shot 'glass-opens'; Start-Sleep -Milliseconds 1200; Shot 'glass-panel'
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); To $mid 400; Start-Sleep -Milliseconds 2500
+    Stop-Process -Id $striped.Id -ErrorAction SilentlyContinue
     Expect 'it still runs' $script:sheen.HasExited $false
 } finally {
     if ($window) { Stop-Process -Id $window.Id -ErrorAction SilentlyContinue }

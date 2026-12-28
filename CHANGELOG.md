@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Sheen: what they will notice, in plain words.
 
+## 0.1.2
+
+On Windows 11:
+
+- The dock and its panels are liquid glass, as on Ubuntu: what lies behind is seen through a thick lens, which bends it at the edge,
+  splits its colours there and catches the light of your pointer. Settings → Look still has the calmer kinds of glass.
+
 ## 0.1.1
 
 On Ubuntu:

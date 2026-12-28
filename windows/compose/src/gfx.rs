@@ -48,7 +48,8 @@ impl Gfx {
     /// The calling thread needs a dispatcher queue.
     pub fn new() -> Result<Rc<Gfx>> {
         unsafe {
-            let compositor = Compositor::new()?;
+            // One that can hold live pictures of windows, for the glass to look through.
+            let compositor = crate::print::compositor().or_else(|_| Compositor::new())?;
             let factory: ID2D1Factory1 = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
             let d3d = d3d_device()?;
             let device = factory.CreateDevice(&d3d.cast::<IDXGIDevice>()?)?;

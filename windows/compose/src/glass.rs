@@ -2,8 +2,10 @@
 //!
 //! The shape is five numbers in one property set. Springs run on those numbers inside the
 //! compositor, and everything else is an expression of them, so no part can lag behind another.
-use crate::effect::Effect;
+use crate::bend::Bend;
+use crate::effect;
 use crate::gfx::Gfx;
+use crate::liquid::{Liquid, Pane};
 use sheen_motion::{Animated, Spring};
 use sheen_shapes::color::{Color, Palette};
 use sheen_shapes::{rect, Rect};
@@ -43,7 +45,12 @@ pub struct GlassStyle {
     pub backdrop: Backdrop,
     pub shadow: CompositionNineGridBrush,
     pub shadow_reach: f32,
+    /// With a live backdrop: what lies behind is seen through a thick lens instead of a plain blur.
+    pub liquid: Option<Rc<Liquid>>,
 }
+
+/// How much less of a tint liquid glass has: it is calm by itself, and its colours are what makes it glass.
+const THIN: f32 = 0.42;
 
 impl GlassStyle {
     pub fn new(gfx: &Rc<Gfx>, backdrop: Backdrop, scale: f32, strength: f32) -> Result<GlassStyle> {
@@ -57,7 +64,7 @@ impl GlassStyle {
         let nine = gfx.compositor.CreateNineGridBrush()?;
         nine.SetInsets(inset)?;
         nine.SetSource(layer.brush())?;
-        Ok(GlassStyle { backdrop, shadow: nine, shadow_reach: reach })
+        Ok(GlassStyle { backdrop, shadow: nine, shadow_reach: reach, liquid: None })
     }
 }
 
@@ -110,6 +117,10 @@ pub struct Glass {
     /// Blurs what other glass of the same window shows underneath.
     frost: RefCell<Option<SpriteVisual>>,
     paints: RefCell<Vec<Paint>>,
+    bend: RefCell<Option<(Rc<Liquid>, Rc<Bend>)>>,
+    carrier: RefCell<Option<Visual>>,
+    /// Carried off the screen, and gone by then.
+    away: Cell<Option<Instant>>,
 }
 
 /// Something of the glass with a `Color`, and which one of a palette it has.
@@ -190,6 +201,9 @@ impl Glass {
             fade_until: Cell::new(None),
             frost: RefCell::new(None),
             paints: RefCell::new(vec![]),
+            bend: RefCell::new(None),
+            carrier: RefCell::new(None),
+            away: Cell::new(None),
         })
     }
 
@@ -218,7 +232,7 @@ impl Glass {
                 if let Ok(behind) = c.CreateHostBackdropBrush() {
                     // Raw blur washes colours out; put some life back.
                     let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
-                    let fx = Effect::saturation(src.cast::<IGraphicsEffectSource>()?, if p.dark { 1.55 } else { 1.35 });
+                    let fx = effect::saturation(src.cast::<IGraphicsEffectSource>()?, if p.dark { 1.55 } else { 1.35 })?;
                     let brush = c.CreateEffectFactory(&fx)?.CreateBrush()?;
                     brush.SetSourceParameter(h!("behind"), &behind)?;
                     self.backdrop.SetBrush(&brush)?;
@@ -239,12 +253,14 @@ impl Glass {
             let live = matches!(s.backdrop, Backdrop::Live);
             if live {
                 let src = CompositionEffectSourceParameter::Create(h!("below"))?;
-                let brush = c.CreateEffectFactory(&Effect::blur(src.cast::<IGraphicsEffectSource>()?, s.shadow_reach * 0.6))?.CreateBrush()?;
+                let brush = c.CreateEffectFactory(&effect::blur(src.cast::<IGraphicsEffectSource>()?, s.shadow_reach * 0.6)?)?.CreateBrush()?;
                 brush.SetSourceParameter(h!("below"), &c.CreateBackdropBrush()?)?;
                 f.SetBrush(&brush)?;
             }
             f.SetIsVisible(live)?;
         }
+        // Without it, or if it fails, there is the blur.
+        let _ = self.melt(s.liquid.as_ref().filter(|_| matches!(s.backdrop, Backdrop::Live) && self.frost.borrow().is_none()), p.dark);
         // The wallpaper is drawn as if the sprite were the whole screen.
         let expr = |e: &HSTRING| self.expr(e);
         if let Backdrop::Wallpaper(_) = s.backdrop {
@@ -277,6 +293,51 @@ impl Glass {
         let r = s.shadow_reach;
         self.shadow.StartAnimation(h!("Offset"), &expr(&HSTRING::from(format!("Vector3(g.px - g.w * g.ax - {r}, g.py - g.h * g.ay - {r} + {}, 0)", (r * 0.18).round())))?)?;
         self.shadow.StartAnimation(h!("Size"), &expr(&HSTRING::from(format!("Vector2(g.w + {}, g.h + {})", r * 2.0, r * 2.0)))?)
+    }
+
+    /// See what is behind through a lens, or no longer.
+    fn melt(&self, by: Option<&Rc<Liquid>>, dark: bool) -> Result<()> {
+        if self.bend.borrow().as_ref().map(|(l, b)| (Rc::as_ptr(l), b.dark)) == by.map(|l| (Rc::as_ptr(l), dark)) {
+            return Ok(());
+        }
+        if let Some((liquid, bend)) = self.bend.take() {
+            liquid.forget(&bend);
+            for v in bend.parts() {
+                v.Parent()?.Children()?.Remove(v)?;
+            }
+            fade(&self.tint, None, 1.0, Duration::ZERO, Duration::ZERO)?;
+        }
+        let Some(liquid) = by else { return Ok(()) };
+        let bend = liquid.bend(&self.props, &self.root.cast()?, dark)?;
+        if let Some(c) = &*self.carrier.borrow() {
+            bend.carried(c)?;
+        }
+        let [rings, light] = bend.parts();
+        let body = self.backdrop.Parent()?.Children()?;
+        body.InsertAbove(rings, &self.backdrop)?;
+        body.InsertAbove(light, &self.tint)?;
+        liquid.thin(&self.tint.cast()?, THIN)?;
+        self.bend.replace(Some((liquid.clone(), bend)));
+        self.lay();
+        Ok(())
+    }
+    /// Tell the lens where it is and where it goes.
+    fn lay(&self) {
+        let Some((liquid, bend)) = &*self.bend.borrow() else { return };
+        if self.visible() || self.leaving() {
+            liquid.lay(Pane { bend: bend.clone(), values: *self.values.borrow(), anchor: self.anchor.get(), until: self.away.get() });
+        } else {
+            liquid.forget(bend);
+        }
+    }
+    pub(crate) fn carried(&self, by: &Visual) -> Result<()> {
+        self.carrier.replace(Some(by.clone()));
+        self.bend.borrow().as_ref().map_or(Ok(()), |(_, bend)| bend.carried(by))
+    }
+    /// It is being carried off the screen, and gone by then; or it comes back. Nothing is kept behind what nobody sees.
+    pub fn away(&self, by: Option<Instant>) {
+        self.away.set(by);
+        self.lay();
     }
 
     /// Go over to the colours of another palette. What is behind the glass stays as `style` made it.
@@ -342,6 +403,8 @@ impl Glass {
             }
             drive(&self.gfx.compositor, &self.props, NAMES[i], a, target[i], spring, now)?;
         }
+        drop(vals);
+        self.lay();
         Ok(())
     }
     /// Where it is on screen right now.
@@ -371,12 +434,14 @@ impl Glass {
         self.visible.set(true);
         self.fade_until.set(None);
         self.root.SetIsVisible(true)?;
+        self.lay();
         fade(&self.root, None, 1.0, Duration::ZERO, Duration::ZERO)?;
         scale(&self.root, None, 1.0, None, Duration::ZERO)
     }
     pub fn hide(&self) -> Result<()> {
         self.visible.set(false);
         self.fade_until.set(None);
+        self.lay();
         self.root.SetIsVisible(false)
     }
     /// Give way a little under the finger.
@@ -432,6 +497,14 @@ impl Glass {
         match self.fade_until.get() {
             Some(t) if now >= t => self.hide().map(|_| None),
             other => Ok(other),
+        }
+    }
+}
+
+impl Drop for Glass {
+    fn drop(&mut self) {
+        if let Some((liquid, bend)) = self.bend.take() {
+            liquid.forget(&bend);
         }
     }
 }

@@ -94,4 +94,5 @@ computers over Tailscale.
 
 Sheen is free software under the [GPL 3.0](LICENSE). The Windows shell and the shared crates are the work of
 [fursonek and the contributors of Smooth](https://github.com/fursonek/smooth), changed here since December 2026.
+The lens of the glass on Windows is from [Lumbak](https://github.com/Joansitoh/lumbak); see [THIRD-PARTY.md](THIRD-PARTY.md).
 Sheen is not connected with them, GNOME or Microsoft.

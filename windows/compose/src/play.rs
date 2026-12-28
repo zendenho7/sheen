@@ -33,6 +33,7 @@ impl Carrier {
         let visual = gfx.compositor.CreateContainerVisual()?;
         visual.Children()?.InsertAtTop(&glass.root)?;
         glass.rest(&visual.cast()?)?;
+        glass.carried(&visual.cast()?)?;
         Ok(Carrier { visual, gone: Cell::new(None) })
     }
     /// Out of sight, at once.

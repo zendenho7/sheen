@@ -46,8 +46,15 @@ A `Glass` is a backdrop, a tint, a rim, a shadow and content. All of them are ti
 set**: x, y, width, height, corner radius. The springs run on those numbers. The parts cannot drift apart while the shape
 changes, because none of them has a size of its own.
 
-Three backdrops: *live* (blurred windows behind, from the host backdrop brush), *wallpaper* (a blurred picture painted once, the
+Three backdrops: *live* (the windows behind, seen through a lens), *wallpaper* (a blurred picture painted once, the
 cheapest that still looks like glass) and *solid* (also used when Windows is told to show no transparency).
+
+The lens (`liquid.rs`, `behind.rs`, `bend.rs`, from [Lumbak](https://github.com/Joansitoh/lumbak)) is a tree of the live pictures
+Windows makes of other windows, blurred a little and seen through fifteen rings that each shrink it a bit differently: flat in the
+middle, steep at the rim, red and blue parted there. The compositor draws it. Our part is to say where the glass goes and which
+windows there are, and only while glass is on the screen: with the dock hidden nothing is kept and nobody listens. It rests on two
+doors that are not in the documentation (`print.rs`). So the plain blur of the host backdrop brush is always under it, and is what
+is seen where a door is closed. Menus keep the plain blur.
 
 The live backdrop shows what is behind the *window*, never the glass below in the same window. So a menu, which opens over panels, has a second
 blur between backdrop and tint that takes care of those (`Glass::over`).
