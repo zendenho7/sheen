@@ -89,3 +89,11 @@ export function canWrite(question) {
 export function written(question, text) {
     return {say: question.yes_or_no ? 'no' : question.words ? 'text' : 'instead', text: text.trim()};
 }
+
+const plain = name => (name ?? '').toLowerCase().replace(/\.desktop$/, '').replace(/[^\p{L}\p{N}]/gu, '');
+
+/** Whether what a sound is called is what an app is called. Snaps are `spotify_spotify`, others `org.gnome.Music`. */
+export function belongs(sounds, names) {
+    const own = new Set(names.flatMap(name => [plain(name), plain((name ?? '').replace(/\.desktop$/, '').split(/[._]/).at(-1))]).filter(Boolean));
+    return sounds.some(sound => own.has(plain(sound)));
+}

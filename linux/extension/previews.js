@@ -5,6 +5,7 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {Level, soundOf} from './appSound.js';
 import {Glass} from './glass.js';
 import {Linger} from './linger.js';
 import {iconButton} from './musicTile.js';
@@ -15,6 +16,8 @@ import {pictureOf} from './switcher.js';
 
 /** How long the pointer rests before they show, and how long they stay without it, in milliseconds. */
 const RESTS = 450;
+/** The same after the wheel was turned. */
+const AFTER_WHEEL = 1400;
 const LINGER = 260;
 const PICTURE = {width: 218, height: 134};
 const MOST = 5;
@@ -40,10 +43,23 @@ export class Previews {
     /** The pointer came to `icon`, or to none of an app. */
     point(icon) {
         this._forget();
-        if (!icon?.app || icon === this._icon)
-            return;
+        this._next = icon?.app && icon !== this._icon ? icon : null;
         // Once they are open, the next app's follow at once.
-        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this._panel ? 60 : RESTS, () => {
+        if (this._next)
+            this._start(this._panel ? 60 : RESTS);
+    }
+
+    /** Not now: the person turns the wheel. */
+    wait() {
+        if (!this._timer)
+            return;
+        this._forget();
+        this._start(AFTER_WHEEL);
+    }
+
+    _start(ms) {
+        const icon = this._next;
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
             this._timer = 0;
             this._open(icon);
             return GLib.SOURCE_REMOVE;
@@ -54,7 +70,7 @@ export class Previews {
         this._forget();
         this._leaving.stop();
         const panel = this._panel;
-        this._panel = this._icon = null;
+        this._panel = this._icon = this.level = null;
         if (!panel)
             return;
         this._shown();
@@ -80,7 +96,13 @@ export class Previews {
         const glass = new Glass({radius: RADIUS, monitor: this._monitor});
         glass.colour(palette);
         const line = row('sheen-previews-row', ...windows.map(window => this._cell(icon, window)).filter(Boolean));
-        [new St.Widget({style_class: 'sheen-shade previews', x_expand: true, y_expand: true}), glass, line].forEach(part => panel.add_child(part));
+        const sound = soundOf(icon.app);
+        if (sound) {
+            this.level = new Level(icon.title, part => (sound.part = part));
+            this.level.put(sound.part);
+        }
+        const all = column('sheen-previews-all', line, ...this.level ? [this.level] : []);
+        [new St.Widget({style_class: 'sheen-shade previews', x_expand: true, y_expand: true}), glass, all].forEach(part => panel.add_child(part));
         this._ground.add_child(panel);
         [this._panel, this._icon] = [panel, icon];
         const [, , width, height] = panel.get_preferred_size(), {width: screen} = this._monitor;

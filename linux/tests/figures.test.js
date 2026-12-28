@@ -1,4 +1,4 @@
-import {agentWords, amount, canAllow, gigabytes, lengthText, money, tightest} from '../extension/figures.js';
+import {agentWords, amount, belongs, canAllow, canPick, canWrite, gigabytes, lengthText, money, tightest, written} from '../extension/figures.js';
 
 let failed = 0;
 function same(got, wanted, what) {
@@ -30,6 +30,15 @@ same(agentWords({asking: 0, working: 0, done: 0}), ['All quiet', 'Nobody works']
 const question = {text: 'cargo test', yes_or_no: true, cut: false};
 same([question, {...question, cut: true}, {...question, text: 'x\n'.repeat(12)}, {...question, text: 'x'.repeat(601)},
     {...question, yes_or_no: false}].map(canAllow), [true, false, false, false, false], 'only what can be read in full can be allowed');
+
+const spotify = ['Spotify', 'spotify_spotify.desktop', null], music = ['Music', 'org.gnome.Music.desktop', 'org.gnome.Music'];
+same([belongs(['spotify', null, 'audio-x'], spotify), belongs(['Google Chrome'], ['Google Chrome', 'google-chrome.desktop']), belongs(['Music'], music),
+    belongs(['Chromium', '', null], spotify), belongs([null, ''], ['', null])], [true, true, true, false, false], 'a sound finds its app by name');
+const choice = {text: 'Which?', yes_or_no: false, options: ['A', 'B'], words: false, cut: false};
+same([choice, {...choice, cut: true}, {...choice, options: ['x'.repeat(61)]}, question].map(canPick), [true, false, false, false], 'options stand here when they are short and the question is whole');
+same([question, {...question, cut: true}, choice, {...choice, cut: true}, {...choice, options: [], words: true}, {...choice, options: []}].map(canWrite),
+    [true, true, true, false, true, false], 'a no can always have a reason');
+same([question, choice, {...choice, options: [], words: true}].map(each => written(each, ' so ').say), ['no', 'instead', 'text'], 'own words mean what the question allows');
 
 if (failed)
     imports.system.exit(1);

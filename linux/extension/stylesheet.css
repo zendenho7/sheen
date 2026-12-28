@@ -433,5 +433,19 @@
 .sheen-previews { border-radius: 20px; }
 .sheen-shade.previews { border-radius: 20px; }
 .sheen-previews-row { padding: 6px; spacing: 2px; }
+.sheen-previews-all { spacing: 0; }
+.sheen-previews-all .sheen-level { margin: 0 12px 12px 12px; background-color: rgba(255, 255, 255, 0.13); }
+.sheen-light .sheen-previews-all .sheen-level { background-color: rgba(20, 30, 60, 0.1); }
+.sheen-level { min-width: 216px; height: 36px; border-radius: 18px; background-color: rgba(24, 27, 38, 0.94); color: #ffffff; }
+.sheen-light.sheen-level { background-color: rgba(250, 251, 254, 0.96); }
+.sheen-light.sheen-level, .sheen-light .sheen-level { color: #11141c; }
+.sheen-level-fill { border-radius: 18px; background-color: #6fdcc8; }
+.sheen-light.sheen-level .sheen-level-fill, .sheen-light .sheen-level-fill { background-color: #0b7f74; }
+.sheen-level-row { padding: 0 15px; spacing: 10px; }
+.sheen-level-row.on { color: #0d0f17; }
+.sheen-light.sheen-level .sheen-level-row.on, .sheen-light .sheen-level-row.on { color: #ffffff; }
+.sheen-level-row StIcon { icon-size: 16px; }
+.sheen-level-name { font-size: 13px; font-weight: 600; }
+.sheen-level-number { font-size: 13px; font-weight: 500; font-feature-settings: "tnum"; }
 .sheen-mini.small { width: 24px; height: 24px; border-radius: 12px; }
 .sheen-mini.small StIcon { icon-size: 13px; }

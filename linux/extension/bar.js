@@ -11,6 +11,7 @@ import St from 'gi://St';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {AgentsPanel, AgentsTile} from './agents.js';
+import {Level, STEP, soundOf} from './appSound.js';
 import {AppIcon, SIZE, Slot, drawing} from './appIcon.js';
 import {Edge} from './edge.js';
 import {Glass} from './glass.js';
@@ -23,6 +24,7 @@ import {Popup} from './popup.js';
 import {Previews} from './previews.js';
 import {takes} from './pace.js';
 import {UsagePanel, UsageTile} from './usage.js';
+import {notches} from './wheel.js';
 
 const SPOTIFY = 'spotify_spotify.desktop';
 const HEIGHT = 78;
@@ -81,6 +83,7 @@ export class Bar {
         Main.layoutManager.removeChrome(this._ground);
         this._ground.destroy();
         this._name.destroy();
+        this._level?.destroy();
         if (this._room) {
             Main.layoutManager.removeChrome(this._room);
             this._room.destroy();
@@ -141,6 +144,7 @@ export class Bar {
         this._popup.close();
         this._previews.close(true);
         this._name.opacity = 0;
+        this._hush();
         this._bar.ease({
             translation_y: HEIGHT + FROM_EDGE, duration: takes(200), mode: Clutter.AnimationMode.EASE_IN_CUBIC,
             onComplete: () => {
@@ -312,7 +316,20 @@ export class Bar {
             if (this._settings.get('previews'))
                 this._previews.point(icon.hover && !this._popup.isOpen ? icon : null);
         });
-        icon.connect('destroy', () => this._name.opacity = 0);
+        icon.connect('scroll-event', (_actor, event) => {
+            const by = notches(event), sound = by && icon.app ? soundOf(icon.app) : null;
+            if (!sound)
+                return Clutter.EVENT_PROPAGATE;
+            sound.part += by * STEP;
+            this._previews.wait();
+            this._tell(icon);
+            this._previews.level?.put(sound.part);
+            return Clutter.EVENT_STOP;
+        });
+        icon.connect('destroy', () => {
+            this._name.opacity = 0;
+            this._hush();
+        });
         return icon;
     }
 
@@ -321,8 +338,29 @@ export class Bar {
             this._told = icon.hover ? icon : this._told === icon ? null : this._told;
         if (this._told)
             this._name.text = this._told.title;
-        this._name.ease({opacity: this._told && !this._previews.isOpen ? 255 : 0, duration: takes(110), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        const shown = this._told && !this._previews.isOpen, sound = shown && this._told.app && soundOf(this._told.app);
+        // An app that makes a sound says how loud in the place of its name.
+        if (sound)
+            this._loud(sound);
+        else
+            this._hush();
+        this._name.ease({opacity: shown && !sound ? 255 : 0, duration: takes(110), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         this._placeName();
+    }
+
+    _loud(sound) {
+        if (this._level?.icon !== this._told) {
+            this._hush();
+            this._level = Object.assign(new Level(this._told.title), {icon: this._told});
+            this._level.add_style_class_name(paletteNow().name);
+            Main.layoutManager.uiGroup.add_child(this._level);
+        }
+        this._level.put(sound.part);
+    }
+
+    _hush() {
+        this._level?.destroy();
+        this._level = null;
     }
 
     _placeName() {
@@ -331,8 +369,9 @@ export class Bar {
         const [x, y] = this._told.get_transformed_position();
         const [, width] = this._name.get_preferred_width(-1);
         const [, height] = this._name.get_preferred_height(-1);
-        this._name.set_position(Math.round(x + this._told.width / 2 - width / 2),
-            Math.round(y - SIZE * (this._told.scale - 1) - height - 12));
+        const middle = x + this._told.width / 2, top = y - SIZE * (this._told.scale - 1) - 12;
+        this._name.set_position(Math.round(middle - width / 2), Math.round(top - height));
+        this._level?.set_position(Math.round(middle - this._level.width / 2), Math.round(top - this._level.height));
     }
 
     _animate() {

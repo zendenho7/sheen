@@ -10,6 +10,7 @@ import Pango from 'gi://Pango';
 import PangoCairo from 'gi://PangoCairo';
 import St from 'gi://St';
 import {takes} from './pace.js';
+import {notches} from './wheel.js';
 
 /** Pixels from one minute to the next, and how far one can turn it. */
 const STEP = 15;
@@ -116,16 +117,12 @@ class SheenDial extends St.DrawingArea {
     }
 
     vfunc_scroll_event(event) {
-        const way = event.get_scroll_direction(), {ScrollDirection} = Clutter;
-        // A wheel tells each notch twice: as itself, and in small steps.
-        if (event.get_flags() & Clutter.EventFlags.FLAG_POINTER_EMULATED)
-            return Clutter.EVENT_STOP;
-        const [, dy] = way === ScrollDirection.SMOOTH ? event.get_scroll_delta() : [0, {[ScrollDirection.UP]: -1, [ScrollDirection.DOWN]: 1}[way] ?? 0];
-        if (!dy)
-            return Clutter.EVENT_STOP;
-        this._stop();
-        this._move(this._at - dy);
-        this._rest(SCROLLED);
+        const by = notches(event);
+        if (by) {
+            this._stop();
+            this._move(this._at + by);
+            this._rest(SCROLLED);
+        }
         return Clutter.EVENT_STOP;
     }
 
