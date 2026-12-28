@@ -475,7 +475,7 @@ export function makeBeside(kind, now) {
     }
     if (kind === 'load') {
         const ring = new Ring(), holder = new St.Widget({layout_manager: new Clutter.BinLayout()});
-        [ring, new St.Icon({style_class: 'sheen-beside-load', icon_name: 'go-down-symbolic', x_align: CENTER, y_align: CENTER, x_expand: true, y_expand: true})]
+        [ring, new St.Icon({style_class: 'sheen-beside-load', icon_name: 'folder-download-symbolic', x_align: CENTER, y_align: CENTER, x_expand: true, y_expand: true})]
             .forEach(part => holder.add_child(part));
         return face(holder, () => now.downloads[0] && ring.show_part(now.downloads[0].part ?? 0));
     }

@@ -34,10 +34,12 @@ export function sizeText(bytes) {
     return `${n >= 100 || at < 3 ? Math.round(n) : Number(n.toFixed(1))} ${units[at]}`;
 }
 
-/** "42%  ·  12 GB  ·  3 min left", as far as each is known. */
-export function progressText({got, part, left, checking}) {
+/** "42%  ·  12 GB  ·  3 min left", or "12 GB so far  ·  31 MB a second" when nobody says how much it will be. */
+export function progressText({got, part, left, checking, speed}) {
     if (checking)
         return 'Nearly there, it is being checked';
+    if (part === null)
+        return [`${sizeText(got)} so far`, speed && `${sizeText(speed)} a second`].filter(Boolean).join('  ·  ');
     const time = left === null || left === undefined ? null : left < 60 ? 'less than a minute left' : left < 5400 ? `${Math.round(left / 60)} min left` : `${Math.round(left / 3600)} h left`;
-    return [part === null ? null : `${Math.floor(part * 100)}%`, part === null ? `${sizeText(got)} so far` : sizeText(got), time].filter(Boolean).join('  ·  ');
+    return [`${Math.floor(part * 100)}%`, sizeText(got), time].filter(Boolean).join('  ·  ');
 }

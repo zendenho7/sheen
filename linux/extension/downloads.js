@@ -2,8 +2,9 @@
  * What is on its way to this computer: files from a browser, and models that Perch Studios gets.
  *
  * A browser writes into a file of its own in the downloads folder and gives it its name at the end, so the folder tells
- * what arrives and what is here. How much there will be only the browser knows; Chrome tells it to docks. Nothing is
- * read while nothing arrives. Start at `Downloads`.
+ * what arrives and what is here. How much there will be only the browser knows. Some tell it to docks; Chrome does so
+ * only on Unity and KDE, so of its files one learns how much is here and how fast it comes. Nothing is read while
+ * nothing arrives. Start at `Downloads`.
  */
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -13,13 +14,17 @@ const {FileMonitorEvent} = Gio;
 /** How long one lasts before it is told, and how long it may rest until it counts as given up, in milliseconds. */
 const SOON = 1500;
 const RESTS = 20000;
+/** Others tell docks how far they are with something else. */
+const BROWSERS = /chrom|firefox|brave|edge|vivaldi|opera/i;
 const LAUNCHER = 'com.canonical.Unity.LauncherEntry';
+/** Programs tell their progress only while somebody has this name. Ubuntu's own dock does, which is off while Sheen is on. */
+const LISTENER = 'com.canonical.Unity';
 
 export class Downloads {
     /** `changed` is called when `list` differs, and `here` with each {name, size, uri} that has arrived; `uri` is null for a model. */
     constructor(feed, changed, here) {
         Object.assign(this, {_feed: feed, _changed: changed, _here: here, _files: new Map(), _browsers: new Map(), _ticks: 0, _models: []});
-        /** Each {id, name, got, part, left, checking}: bytes, 0 to 1 or null, and seconds or null. The one that began first comes first. */
+        /** Each {id, name, got, part, left, checking, speed}: bytes, 0 to 1 or null, seconds or null, and bytes a second of a file. The one that began first comes first. */
         this.list = [];
         this._folder = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD);
         // Some have it set to their home, where it would be anybody's file.
@@ -27,6 +32,7 @@ export class Downloads {
             this._watch = Gio.File.new_for_path(this._folder).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
             this._watch.connect('changed', (_watch, file, other, event) => this._heard(file, other, event));
         }
+        this._name = Gio.bus_own_name(Gio.BusType.SESSION, LISTENER, Gio.BusNameOwnerFlags.ALLOW_REPLACEMENT, null, null, null);
         this._told = Gio.DBus.session.signal_subscribe(null, LAUNCHER, 'Update', null, null, Gio.DBusSignalFlags.NONE,
             (_bus, _sender, _path, _name, _signal, values) => this._browser(...values.recursiveUnpack()));
         feed.connectObject('changed', (_feed, name) => name === 'perch' && this._perch(), this);
@@ -35,6 +41,7 @@ export class Downloads {
     destroy() {
         this._watch?.cancel();
         Gio.DBus.session.signal_unsubscribe(this._told);
+        Gio.bus_unown_name(this._name);
         this._feed.disconnectObject(this);
         this._stop();
     }
@@ -61,6 +68,8 @@ export class Downloads {
 
     /** What a program tells docks: `progress` is that of all its downloads together. */
     _browser(program, {progress, 'progress-visible': visible}) {
+        if (!BROWSERS.test(program))
+            return;
         if (visible === false)
             this._browsers.delete(program);
         else if (progress !== undefined)
@@ -124,7 +133,7 @@ export class Downloads {
         files.forEach(each => (each.told = true));
         const part = partOf([...this._browsers.values()]);
         const list = files.map(({file, got, speed}) => ({
-            id: file.get_uri(), name: titleOf(file.get_basename()), got, checking: false,
+            id: file.get_uri(), name: titleOf(file.get_basename()), got, checking: false, speed: Math.round(speed),
             // What the browser tells is of all of them together.
             part, left: part && files.length === 1 && speed ? Math.round((got / part - got) / speed) : null,
         })).concat(this._models.map(({id, name, got, size, left, checking}) => ({id, name, got, checking, left, part: size ? got / size : null})));

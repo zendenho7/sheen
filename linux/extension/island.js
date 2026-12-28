@@ -287,7 +287,7 @@ export class Island {
             this._turn(first, grown, thin, tabs);
         [this._key, this._told, this._first] = [key, told, first];
         this._above.visible = this._called && !thin;
-        this._body.style_class = `sheen-isle sheen-dark ${thin ? `thin ${first}` : ''}`;
+        this._body.style_class = `sheen-isle sheen-dark ${thin ? `thin ${first === 'rest' && beside ? beside : first}` : ''}`;
         this._body.accessible_name = TABS[first]?.[1] ?? 'News';
         this._put(thin || grown ? null : beside);
         this._type();
