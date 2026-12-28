@@ -297,8 +297,8 @@ impl Overlay {
         };
         self.style = GlassStyle::new(&self.gfx, backdrop, self.scale, Self::shadow(st))?;
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens, pal: st.pal };
-        for (i, s) in &mut self.bar {
-            s.redo(&cx, Self::style_of(self.apart, *i, &self.style, &self.dark, &self.tile))?;
+        for (_, s) in &mut self.bar {
+            s.redo(&cx, Self::style_of(self.apart, &s.what, &self.style, &self.dark, &self.tile))?;
         }
         if let Some((g, _)) = &self.base {
             g.style(&self.style, &st.pal)?;
@@ -310,11 +310,11 @@ impl Overlay {
         Ok(())
     }
 
-    fn style_of<'a>(apart: bool, i: Island, style: &'a GlassStyle, dark: &'a GlassStyle, tile: &'a GlassStyle) -> &'a GlassStyle {
-        match i {
-            _ if !apart => style,
-            i if i.top() => dark,
-            _ => tile,
+    fn style_of<'a>(apart: bool, w: &What, style: &'a GlassStyle, dark: &'a GlassStyle, tile: &'a GlassStyle) -> &'a GlassStyle {
+        match w {
+            What::Island(i) if apart && i.top() => dark,
+            What::Island(_) if apart => tile,
+            _ => style,
         }
     }
     /// The glass under the tiles of the dock follows their width.
@@ -441,7 +441,11 @@ impl Overlay {
                         None if r.w <= s.rect.w && r.h <= s.rect.h => motion.retreat(),
                         _ => motion.panel(),
                     };
+                    let closes = !matches!(s.what, What::Island(_)) && matches!(what, What::Island(_));
                     s.update(&cx, &what, *r, dirty, spring)?;
+                    if self.apart && (opens || closes) {
+                        s.turn(&cx, Self::style_of(true, &what, &self.style, &self.dark, &self.tile))?;
+                    }
                     if opens || held {
                         s.glass.lift(0.0, motion.feedback())?;
                         // Panels lie above the other islands.
@@ -454,7 +458,7 @@ impl Overlay {
                 }
                 None => {
                     let top = self.apart && i.top();
-                    let s = Surface::new(&cx, Self::style_of(self.apart, *i, &self.style, &self.dark, &self.tile), size, &what, *r, if top { hanging } else { edge })?;
+                    let s = Surface::new(&cx, Self::style_of(self.apart, &what, &self.style, &self.dark, &self.tile), size, &what, *r, if top { hanging } else { edge })?;
                     let c = Carrier::new(&self.gfx, &s.glass)?;
                     self.bars.Children()?.InsertAtTop(&c.visual)?;
                     if first || !self.shows(*i) {

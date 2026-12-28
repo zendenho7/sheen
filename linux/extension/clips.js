@@ -8,10 +8,13 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
-import {addClip, clipLine, findClips, kindOf, wanted} from './clipList.js';
+import {KINDS, addClip, clipLine, fileNames, findClips, kindOf, wanted} from './clipList.js';
+import {segments} from './controls.js';
 import {lengthText} from './figures.js';
 import {Finder} from './finder.js';
+import {column, pill, row, words} from './parts.js';
 
 /** Nothing larger is remembered, in bytes. */
 const LARGEST = 16 * 2 ** 20;
@@ -123,24 +126,65 @@ function picture({kind, text, bytes}) {
     return new St.Icon({icon_name: ICONS[kind], style_class: 'sheen-found-icon'});
 }
 
+/** How much of a long text is shown beside the list. */
+const MOST_SHOWN = 900;
+
+/** The whole of it, as far as there is room. */
+function whole({kind, text, bytes}) {
+    if (kind === 'picture')
+        return new St.Icon({gicon: Gio.BytesIcon.new(bytes), style_class: 'sheen-whole-picture'});
+    if (kind === 'colour')
+        return new St.Widget({style_class: 'sheen-whole-colour', style: `background-color: ${text.trim()};`});
+    const label = words('sheen-whole-text', kind === 'files' ? fileNames(text).slice(0, 12).join('\n') : text.trim().slice(0, MOST_SHOWN), true);
+    label.clutter_text.line_alignment = Pango.Alignment.CENTER;
+    return label;
+}
+
 /** The list to choose from. `close` closes the panel it is on. */
 export function clipsPanel(clips, close) {
-    const rows = query => findClips(clips.list, query).map(clip => ({
+    let only = 'All';
+    const rows = query => findClips(clips.list, query, only).map(clip => ({
         id: clip.id, clip, title: clipLine(clip), picture: () => picture(clip), mark: clip.kept ? 'view-pin-symbolic' : '',
         note: clip.kept ? 'Kept' : lengthText(Date.now() - clip.at),
     }));
+    const again = () => finder.show_rows(rows(finder.query));
+    const use = (clip, copies) => {
+        close();
+        if (copies)
+            clips.copy(clip);
+        else
+            clips.paste(clip);
+    };
+    const key = (icon, name, pressed) => {
+        const button = new St.Button({style_class: 'sheen-key', accessible_name: name, y_align: Clutter.ActorAlign.CENTER, child: new St.Icon({icon_name: icon})});
+        button.connect('clicked', pressed);
+        return button;
+    };
+    const kinds = segments(Object.keys(KINDS), only, name => {
+        only = name;
+        again();
+        finder.entry.grab_key_focus();
+    });
     const finder = new Finder({
+        kinds,
+        beside: ({clip}) => {
+            const shown = whole(clip), paste = pill('Paste', () => use(clip, false), 'go');
+            // A text needs the whole width, or its height is that of a wider one.
+            const {CENTER, FILL} = Clutter.ActorAlign;
+            shown.set({x_expand: true, y_expand: true, x_align: shown instanceof St.Label ? FILL : CENTER, y_align: CENTER});
+            paste.x_expand = true;
+            const change = does => () => {
+                does.call(clips, clip);
+                again();
+            };
+            return column('sheen-whole-parts', shown, row('sheen-whole-keys', paste, key('edit-copy-symbolic', 'Only copy', () => use(clip, true)),
+                key('view-pin-symbolic', clip.kept ? 'Keep no longer' : 'Keep', change(clips.keep)), key('user-trash-symbolic', 'Delete', change(clips.forget))));
+        },
         placeholder: 'Search what you copied',
-        empty: query => query ? 'Nothing you copied has that in it.' : 'What you copy from now on is here. Passwords from a password manager are left out.',
+        empty: query => query || only !== 'All' ? 'Nothing you copied is like that.' : 'What you copy from now on is here. Passwords from a password manager are left out.',
         hint: 'Enter pastes   ·   Ctrl Enter only copies   ·   Ctrl P keeps   ·   Delete removes',
         typed: query => finder.show_rows(rows(query)),
-        chosen: ({clip}, {control}) => {
-            close();
-            if (control)
-                clips.copy(clip);
-            else
-                clips.paste(clip);
-        },
+        chosen: ({clip}, {control}) => use(clip, control),
         keys: ({clip}, key, control) => {
             if (key === Clutter.KEY_Delete)
                 clips.forget(clip);
@@ -148,7 +192,7 @@ export function clipsPanel(clips, close) {
                 clips.keep(clip);
             else
                 return false;
-            finder.show_rows(rows(finder.query));
+            again();
             return true;
         },
     });

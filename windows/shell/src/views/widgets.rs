@@ -189,7 +189,7 @@ fn music(ui: &mut Ui, mut a: Rect) {
     ui.text(if t.artist.is_empty() { tr("Unknown artist") } else { &t.artist }, rect(top.x, top.y + 24.0, top.w, 20.0), 13.0, 400, c.dim);
     let line = a.cut_top(34.0);
     if t.duration > 0.0 {
-        let tint = music_color(st);
+        let tint = music_color(st, c.accent);
         let (now, bar) = (t.now(), rect(line.x, line.y + 5.0, line.w, 5.0));
         let v = (now / t.duration) as f32;
         ui.p.fill(bar, 2.5, c.track);
@@ -632,7 +632,7 @@ fn preview(ui: &mut Ui, w: &Win, r: Rect, closes: bool, player: Option<&Player>)
         if let (Some(p), Some(t), Some(cover)) = (player, &ui.st.track, &ui.st.cover) {
             if shot.h > 24.0 && p.app.eq_ignore_ascii_case(&t.app) {
                 let side = (shot.h - 16.0).min(104.0);
-                let tint = music_color(ui.st);
+                let tint = music_color(ui.st, ui.c.accent);
                 ui.p.fill_gradient(shot, 9.0, &[(0.0, tint.alpha(0.26)), (1.0, tint.alpha(0.08))], true);
                 ui.p.image(&cover.1, shot.center(side, side), 10.0, 1.0);
                 return;

@@ -66,12 +66,15 @@ export function clipLine({kind, text}) {
     return text.trimStart().slice(0, 300).replace(/\s+/g, ' ').trim();
 }
 
-/** Those that hold every word of `query`; what was kept by hand comes first. */
-export function findClips(clips, query) {
+/** What the list can be cut down to: a name, and the kinds of clips under it. */
+export const KINDS = {All: null, Pictures: ['picture', 'colour'], Texts: ['text', 'link'], Files: ['files']};
+
+/** Those under the name `only` in `KINDS` that hold every word of `query`; what was kept by hand comes first. */
+export function findClips(clips, query, only = 'All') {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const found = clips.filter(({kind, text}) => {
         const all = `${kind} ${kind === 'files' ? fileNames(text).join(' ') : (text ?? '').slice(0, 20000)}`.toLowerCase();
-        return words.every(word => all.includes(word));
+        return (KINDS[only]?.includes(kind) ?? true) && words.every(word => all.includes(word));
     });
     return [...found.filter(clip => clip.kept), ...found.filter(clip => !clip.kept)];
 }

@@ -612,7 +612,6 @@ impl State {
                 let tint = if *i == Island::Apps { clear } else { self.pal.track.alpha(self.pal.track.a * 0.85) };
                 Palette { tint: (tint, tint), rim: clear, ..self.pal }
             }
-            w if crate::overlay::panel_owner(w) == Some(Island::Pill) => self.isle,
             _ => self.pal,
         }
     }

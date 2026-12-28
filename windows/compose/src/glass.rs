@@ -109,7 +109,11 @@ pub struct Glass {
     fade_until: Cell<Option<Instant>>,
     /// Blurs what other glass of the same window shows underneath.
     frost: RefCell<Option<SpriteVisual>>,
+    paints: RefCell<Vec<Paint>>,
 }
+
+/// Something of the glass with a `Color`, and which one of a palette it has.
+type Paint = (CompositionObject, fn(&Palette) -> Color);
 
 const NAMES: [&HSTRING; 5] = [h!("px"), h!("py"), h!("w"), h!("h"), h!("r")];
 
@@ -185,6 +189,7 @@ impl Glass {
             lifted: Cell::new(0.0),
             fade_until: Cell::new(None),
             frost: RefCell::new(None),
+            paints: RefCell::new(vec![]),
         })
     }
 
@@ -207,6 +212,7 @@ impl Glass {
 
     pub fn style(&self, s: &GlassStyle, p: &Palette) -> Result<()> {
         let c = &self.gfx.compositor;
+        let mut paints: Vec<Paint> = vec![];
         match &s.backdrop {
             Backdrop::Live => {
                 if let Ok(behind) = c.CreateHostBackdropBrush() {
@@ -221,7 +227,11 @@ impl Glass {
                 }
             }
             Backdrop::Wallpaper(b) => self.backdrop.SetBrush(b)?,
-            Backdrop::Solid => self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?,
+            Backdrop::Solid => {
+                let solid = c.CreateColorBrushWithColor(ui_color(p.solid))?;
+                self.backdrop.SetBrush(&solid)?;
+                paints.push((solid.cast()?, |p| p.solid));
+            }
             Backdrop::None => {}
         }
         self.backdrop.SetIsVisible(!matches!(s.backdrop, Backdrop::None))?;
@@ -246,24 +256,39 @@ impl Glass {
             self.backdrop.StartAnimation(h!("Offset"), &expr(h!("Vector3(g.px - g.w * g.ax, g.py - g.h * g.ay, 0)"))?)?;
             self.backdrop.StartAnimation(h!("Size"), &expr(h!("Vector2(g.w, g.h)"))?)?;
         }
-        let tint = c.CreateLinearGradientBrush()?;
-        tint.SetStartPoint(Vector2 { X: 0.0, Y: 0.0 })?;
-        tint.SetEndPoint(Vector2 { X: 0.0, Y: 1.0 })?;
-        tint.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(0.0, ui_color(p.tint.0))?)?;
-        tint.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(1.0, ui_color(p.tint.1))?)?;
-        self.tint.SetBrush(&tint)?;
-
-        let rim = c.CreateLinearGradientBrush()?;
-        rim.SetStartPoint(Vector2 { X: 0.0, Y: 0.0 })?;
-        rim.SetEndPoint(Vector2 { X: 0.0, Y: 1.0 })?;
-        rim.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(0.0, ui_color(p.rim))?)?;
-        rim.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(1.0, ui_color(p.rim.alpha(p.rim.a * 0.3)))?)?;
+        // From the top to the bottom, each end in a colour of its own.
+        let gradient = |ends: [fn(&Palette) -> Color; 2], paints: &mut Vec<Paint>| -> Result<CompositionLinearGradientBrush> {
+            let brush = c.CreateLinearGradientBrush()?;
+            brush.SetStartPoint(Vector2 { X: 0.0, Y: 0.0 })?;
+            brush.SetEndPoint(Vector2 { X: 0.0, Y: 1.0 })?;
+            for (at, of) in ends.into_iter().enumerate() {
+                let stop = c.CreateColorGradientStopWithOffsetAndColor(at as f32, ui_color(of(p)))?;
+                brush.ColorStops()?.Append(&stop)?;
+                paints.push((stop.cast()?, of));
+            }
+            Ok(brush)
+        };
+        self.tint.SetBrush(&gradient([|p| p.tint.0, |p| p.tint.1], &mut paints)?)?;
+        let rim = gradient([|p| p.rim, |p| p.rim.alpha(p.rim.a * 0.3)], &mut paints)?;
         self.rim.Shapes()?.GetAt(0)?.cast::<CompositionSpriteShape>()?.SetStrokeBrush(&rim)?;
+        self.paints.replace(paints);
 
         self.shadow.SetBrush(&s.shadow)?;
         let r = s.shadow_reach;
         self.shadow.StartAnimation(h!("Offset"), &expr(&HSTRING::from(format!("Vector3(g.px - g.w * g.ax - {r}, g.py - g.h * g.ay - {r} + {}, 0)", (r * 0.18).round())))?)?;
         self.shadow.StartAnimation(h!("Size"), &expr(&HSTRING::from(format!("Vector2(g.w + {}, g.h + {})", r * 2.0, r * 2.0)))?)
+    }
+
+    /// Go over to the colours of another palette. What is behind the glass stays as `style` made it.
+    pub fn colour(&self, p: &Palette, time: Duration) -> Result<()> {
+        for (what, of) in &*self.paints.borrow() {
+            let a = self.gfx.compositor.CreateColorKeyFrameAnimation()?;
+            a.InsertKeyFrame(1.0, ui_color(of(p)))?;
+            // The shortest there is; see `put`.
+            a.SetDuration(time.max(Duration::from_millis(1)).into())?;
+            what.StartAnimation(h!("Color"), &a)?;
+        }
+        Ok(())
     }
 
     /// Whether it casts a shadow. Something as thin as a line looks smeared with one.

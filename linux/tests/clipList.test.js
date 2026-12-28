@@ -33,6 +33,7 @@ same([{kind: 'files', text: files}, {kind: 'text', text: '  two\n  lines '}, {ki
 const list = [text('cargo test'), text('Cargo build', true), {id: 'f', kind: 'files', text: files}];
 same([ids(findClips(list, '')), ids(findClips(list, 'TEST car')), ids(findClips(list, 'plan')), ids(findClips(list, 'zebra'))],
     ['Cargo build cargo test f', 'cargo test', 'f', ''], 'searching');
+same([ids(findClips(list, '', 'Files')), ids(findClips(list, 'test', 'Texts')), ids(findClips(list, '', 'Pictures'))], ['f', 'cargo test', ''], 'only one kind');
 
 if (failed)
     imports.system.exit(1);

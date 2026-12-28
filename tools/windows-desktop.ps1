@@ -46,6 +46,8 @@ function Win($key) { foreach ($k in @(0x5B, 0), @($key, 0), @($key, 2), @(0x5B, 
 function Ours($x, $y) { [Hand]::Owner($x, $y) -eq $script:sheen.Id }
 # Between its islands the bar lets clicks through.
 function Bar { [bool](200..($screen.Width - 200) | Where-Object { $_ % 20 -eq 0 -and (Ours $_ ($screen.Height - 30)) }) }
+# How bright the screen is at a place, from 0 to 1.
+function Bright($x, $y) { $b = New-Object System.Drawing.Bitmap 1, 1; $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($x, $y, 0, 0, $b.Size); $b.GetPixel(0, 0).GetBrightness(); $g.Dispose(); $b.Dispose() }
 function Expect($what, $is, $want) { if ($is -eq $want) { "ok     $what" } else { "wrong  ${what}: $is"; $script:wrong++ } }
 
 $env:SHEEN_HOME = Join-Path ([IO.Path]::GetTempPath()) ('sheen-' + [guid]::NewGuid())
@@ -133,7 +135,10 @@ Expect 'the first run is shown' (Ours $mid $middle) $true
 Expect 'and ends' (Ours $mid ($middle + 150)) $false
 Win 0x4E; Start-Sleep -Milliseconds 1500; Shot 'today'
 Expect 'Win+N opens Today at the island' (Ours $mid 200) $true
-Win 0x4E; Start-Sleep 1
+# Its text is dark now, as Windows is light here.
+Expect 'and it is as light as Windows' ((Bright $mid 20) -gt 0.6) $true
+Win 0x4E; Start-Sleep 1; Shot 'today-closed'
+Expect 'closed, the island is dark again' ((Bright $mid 12) -lt 0.2) $true
 Win 0x41; Start-Sleep -Milliseconds 1500; Shot 'quick-settings'
 Win 0x41; Start-Sleep 1
 # Two things that go on: a timer, begun from the search, and a long command, as somebody types it in a terminal.

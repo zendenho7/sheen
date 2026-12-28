@@ -183,7 +183,7 @@ With `bar.island` on, and the bar at the bottom, the pill is an island of its ow
   while the island is a line, the host window asks for raw mouse input (`win::listen_for_push`), which goes on when the pointer cannot:
   50 counts upwards within half a second are a push, as on Ubuntu. Over a remote connection there are no such counts, and being at the
   edge for some moves has to do.
-- **It has colours of its own** (`State::pal_of`), dark whatever the theme, and copies nothing from behind it. What grows out of it has them too.
+- **It has colours of its own** (`State::pal_of`), dark whatever the theme, and copies nothing from behind it. A panel that grows out of it follows the theme.
 - **What belongs to it hangs under it and does not call the dock** (`at_the_top`). Everything else stands on the dock.
 - **A second thing that goes on has a bubble beside it** (`Island::Bubble`). What goes on, and in which order it matters, is in
   `State::lasting`: the same order as in `moments.js` on Ubuntu. The first is the island's, the next one the bubble's.

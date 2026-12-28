@@ -11,7 +11,7 @@ $views = 'bar', 'home', 'shelf', 'quick', 'agents', 'agents-unpaired', 'widget-m
 foreach ($theme in 'dark', 'light') {
     foreach ($view in $views) {
         $to = Join-Path (Resolve-Path $out) "$view-$theme.png"
-        $p = Start-Process $exe (@('--render', $view, "`"$to`"") + $(if ($theme -eq 'light') { 'light' })) -PassThru -NoNewWindow -RedirectStandardError "$to.txt"
+        $p = Start-Process $exe (@('--render', $view, "`"$to`"", 'accent=#6fdcc8') + $(if ($theme -eq 'light') { 'light' })) -PassThru -NoNewWindow -RedirectStandardError "$to.txt"
         if (-not $p.WaitForExit(30000)) { $p.Kill() }
         if (Test-Path $to) { $said = Get-Content "$to.txt"; if ($said) { "note   ${view}: $said" } } else { "wrong  $view was not painted: $(Get-Content "$to.txt")"; $wrong++ }
         Remove-Item "$to.txt" -ErrorAction SilentlyContinue

@@ -41,6 +41,13 @@ for pair in 'n today' 'a quick' 'v clips'; do
     super "$(code "$key")"
     expect 'and closes it' 'String(global.isle()._opened)' '"null"'
 done
+quietly 'const {St} = imports.gi; St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, "https://sheen.example/a")'; sleep 0.5
+super "$(code v)"
+quietly 'global.found = global.isle()._popup._panel.get_children().at(-1); global.kinds = global.found.get_first_child().get_last_child().get_children()'
+expect 'what was copied is shown whole beside the list' 'global.found._side.child.get_first_child().text' '"https://sheen.example/a"'
+quietly 'global.kinds[3].emit("clicked", 1)'
+expect 'and can be cut down to one kind' 'global.found._rows.length' 0
+super "$(code v)"
 super 0x20
 quietly 'global.isle()._popup._panel.get_children().at(-1).entry.set_text("agent fix the tests")'; sleep 0.5
 tap $ENTER; sleep 0.6

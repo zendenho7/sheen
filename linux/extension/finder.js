@@ -16,11 +16,12 @@ class SheenFinder extends St.BoxLayout {
      * `typed(query)` is called when the text changes, and answers with `show_rows`. `chosen(row, {control})` is called for
      * Enter or a click, and `keys(row, key, control)` for other keys; it returns whether it was one of its own. `empty(query)`
      * says what stands there when nothing is found, and `hint` is a line at the bottom. `start` and `foot` are actors
-     * that stand above and below the list for as long as nothing is typed.
+     * that stand above and below the list for as long as nothing is typed. `kinds` is an actor beside the field, and
+     * `beside(row)` makes what stands beside the list for the selected row.
      */
-    constructor({placeholder, hint, empty, typed, chosen, keys = () => false, start = null, foot = null}) {
-        super({style_class: 'sheen-finder', orientation: Clutter.Orientation.VERTICAL});
-        Object.assign(this, {_empty: empty, _chosen: chosen, _keys: keys, _rows: [], _at: 0});
+    constructor({placeholder, hint, empty, typed, chosen, keys = () => false, start = null, foot = null, kinds = null, beside = null}) {
+        super({style_class: `sheen-finder ${beside ? 'wide' : ''}`, orientation: Clutter.Orientation.VERTICAL});
+        Object.assign(this, {_empty: empty, _chosen: chosen, _keys: keys, _beside: beside, _rows: [], _at: 0});
         this.entry = new St.Entry({
             style_class: 'sheen-find', hint_text: placeholder, can_focus: true, x_expand: true,
             primary_icon: new St.Icon({icon_name: 'system-search-symbolic', style_class: 'sheen-found-icon'}),
@@ -29,7 +30,8 @@ class SheenFinder extends St.BoxLayout {
         this._scroll = new St.ScrollView({style_class: 'sheen-found-scroll', child: this._list, hscrollbar_policy: St.PolicyType.NEVER, overlay_scrollbars: true});
         this._quiet = words('sheen-quiet', '', true);
         const idle = [start, foot].filter(Boolean);
-        [this.entry, start, this._scroll, this._quiet, foot, words('sheen-find-hint', hint)].filter(Boolean).forEach(part => this.add_child(part));
+        const list = beside ? row('sheen-found-both', this._scroll, this._side = new St.Bin({style_class: 'sheen-whole', x_expand: false})) : this._scroll;
+        [kinds ? row('sheen-find-line', this.entry, kinds) : this.entry, start, list, this._quiet, foot, words('sheen-find-hint', hint)].filter(Boolean).forEach(part => this.add_child(part));
         this.entry.clutter_text.connect('text-changed', () => {
             this._at = 0;
             idle.forEach(part => (part.visible = !this.query));
@@ -53,6 +55,8 @@ class SheenFinder extends St.BoxLayout {
         this._lines = rows.map((each, index) => this._line(each, index));
         this._lines.forEach(line => this._list.add_child(line));
         this._scroll.visible = rows.length > 0;
+        if (this._side)
+            this._side.visible = rows.length > 0;
         this._quiet.text = rows.length ? '' : this._empty(this.query);
         this._quiet.visible = !!this._quiet.text;
         this._mark();
@@ -84,6 +88,13 @@ class SheenFinder extends St.BoxLayout {
 
     _mark() {
         this._lines.forEach((line, index) => (line.checked = index === this._at));
+        const each = this._rows[this._at];
+        if (!this._side || each === this._told)
+            return;
+        this._told = each;
+        this._side.child?.destroy();
+        this._side.child = each ? this._beside(each) : null;
+        this._side.child?.set({x_expand: true, y_expand: true});
     }
 
     _key(key, control) {

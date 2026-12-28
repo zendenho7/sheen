@@ -785,6 +785,8 @@ pub struct Surface {
     old: Vec<(Page, Instant)>,
     /// Where it is or is heading, in units of the interface.
     pub rect: Rect,
+    /// The colours of its glass.
+    pal: Palette,
 }
 
 impl Surface {
@@ -798,7 +800,7 @@ impl Surface {
         glass.style(style, &cx.pal)?;
         glass.set_anchor(anchor.0, anchor.1)?;
         glass.shade(!cx.flat(what), Duration::ZERO)?;
-        let mut s = Surface { what: what.clone(), key: views::key(cx.st, cx.ctx, what), swapped: false, page: Page::new(cx, &glass)?, glass, old: vec![], rect: r };
+        let mut s = Surface { what: what.clone(), key: views::key(cx.st, cx.ctx, what), swapped: false, page: Page::new(cx, &glass)?, glass, old: vec![], rect: r, pal: cx.pal };
         s.glass.move_to(s.shape(cx, r), None)?;
         s.page.paint(cx, &s.glass, what, r, false)?;
         Ok(s)
@@ -857,10 +859,19 @@ impl Surface {
         self.glass.shade(!cx.flat(what), cx.motion.content_in())?;
         self.glass.move_to(self.shape(cx, r), spring)
     }
+    /// The island becomes a panel, or the other way round: other glass, whose colours come over from the old ones.
+    pub fn turn(&mut self, cx: &Cx, style: &GlassStyle) -> Result<()> {
+        let to = cx.of(&self.what).pal;
+        self.glass.style(style, &Palette { dark: to.dark, ..self.pal })?;
+        self.glass.colour(&to, cx.motion.content_in())?;
+        self.pal = to;
+        Ok(())
+    }
     /// Colours or sizes changed: start over, without a transition.
     pub fn redo(&mut self, cx: &Cx, style: &GlassStyle) -> Result<()> {
         let cx = &cx.of(&self.what);
         self.glass.style(style, &cx.pal)?;
+        self.pal = cx.pal;
         for (p, _) in self.old.drain(..) {
             p.remove(&self.glass);
         }
