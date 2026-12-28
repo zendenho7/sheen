@@ -89,14 +89,18 @@ pub struct Agent {
 }
 
 /// What an agent waits for.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Question {
     pub request: String,
     /// Which opening of the agent asked. It goes back with the answer.
     pub generation: u64,
     pub text: String,
-    /// It can be answered with yes or no. Any other question is answered in Starling.
+    /// It can be answered with yes or no.
     pub yes_or_no: bool,
+    /// It is answered with one of these, word for word.
+    pub options: Vec<String>,
+    /// It is answered in one's own words. What is neither of the three is answered in Starling.
+    pub words: bool,
     /// The end of `text` is missing, so a person can't see all of what they would allow.
     pub cut: bool,
 }
@@ -105,8 +109,54 @@ impl Question {
     /// Whether it can be allowed right in the dock: only when a person can read all of it there.
     /// The GNOME extension has the same rule in `figures.js`.
     pub fn can_allow(&self) -> bool {
-        self.yes_or_no && !self.cut && self.text.chars().count() <= 600 && self.text.lines().count() <= 12
+        self.yes_or_no && self.readable()
     }
+    /// Whether its options can stand in the dock: a few short ones, under a question that can be read in full.
+    pub fn can_pick(&self) -> bool {
+        !self.options.is_empty() && self.options.len() <= MOST_OPTIONS && self.options.iter().all(|o| o.chars().count() <= 60) && self.readable()
+    }
+    /// Whether one can write back. A no with a reason is always safe; anything else is written to what can be read.
+    pub fn can_write(&self) -> bool {
+        self.yes_or_no || (self.words || !self.options.is_empty()) && self.readable()
+    }
+    /// What one's own words mean as an answer to it.
+    pub fn written(&self, text: &str) -> Reply {
+        let text = text.trim().chars().take(MOST_WORDS).collect();
+        match () {
+            () if self.yes_or_no => Reply::No { text },
+            () if self.words => Reply::Text { text },
+            () => Reply::Instead { text },
+        }
+    }
+    fn readable(&self) -> bool {
+        !self.cut && self.text.chars().count() <= 600 && self.text.lines().count() <= 12
+    }
+}
+pub const MOST_OPTIONS: usize = 6;
+const MOST_WORDS: usize = 4000;
+
+/// An answer to an agent.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(tag = "say", rename_all = "snake_case")]
+pub enum Reply {
+    Yes,
+    /// The agent is told `text`, if there is any, as the reason or as what to do instead.
+    No {
+        #[serde(default)]
+        text: String,
+    },
+    /// One of its options.
+    Choice {
+        option: String,
+    },
+    /// To a question that wants words.
+    Text {
+        text: String,
+    },
+    /// Words to a question with options: none of them is chosen, and the agent goes on with this.
+    Instead {
+        text: String,
+    },
 }
 
 /// What is left of one account.
@@ -219,8 +269,8 @@ pub enum Ask {
         #[serde(default)]
         link: String,
     },
-    /// Say yes or no to what an agent asked.
-    Answer { agent: String, request: String, generation: u64, yes: bool },
+    /// Answer what an agent asked.
+    Answer { agent: String, request: String, generation: u64, reply: Reply },
     /// Begin a session in a folder, as the newest one there was begun. It asks before it runs a command or changes a file.
     Begin { folder: Folder, task: String },
     /// Open Starling: at this session, or where it opens by itself when there is none.
@@ -254,9 +304,21 @@ mod tests {
 
     #[test]
     fn only_what_can_be_read_in_full_is_allowed_in_the_dock() {
-        let ask = |text: &str, yes_or_no, cut| Question { request: "r".into(), generation: 1, text: text.into(), yes_or_no, cut }.can_allow();
+        let ask = |text: &str, yes_or_no, cut| Question { request: "r".into(), generation: 1, text: text.into(), yes_or_no, cut, ..Default::default() }.can_allow();
         assert!(ask("cargo test", true, false) && ask(&"é".repeat(600), true, false));
         assert!(!ask("Which one?", false, false) && !ask("cargo test", true, true));
         assert!(!ask(&"a".repeat(601), true, false) && !ask(&"a\n".repeat(13), true, false));
+    }
+
+    #[test]
+    fn own_words_are_an_answer_of_the_kind_that_was_asked_for() {
+        let run = Question { yes_or_no: true, cut: true, ..Default::default() };
+        assert!(run.can_write() && !run.can_allow());
+        assert_eq!(run.written(" only the fast ones "), Reply::No { text: "only the fast ones".into() });
+        let pick = Question { options: vec!["a".into(), "b".into()], ..Default::default() };
+        assert!(pick.can_pick() && pick.can_write());
+        assert_eq!(pick.written("both"), Reply::Instead { text: "both".into() });
+        assert_eq!(Question { words: true, ..Default::default() }.written("blue"), Reply::Text { text: "blue".into() });
+        assert!(!Question::default().can_write() && !Question { options: vec!["x".repeat(61)], ..Default::default() }.can_pick());
     }
 }

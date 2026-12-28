@@ -1,14 +1,15 @@
 /**
- * The agents: who needs a person, who works, and saying yes or no without leaving what one does.
+ * The agents: who needs a person, who works, and answering without leaving what one does.
  *
- * Nothing is allowed here that can't be read here: a question that is too long, or not a yes or no,
- * is answered in Starling. Also pairs the dock with Starling, since this is the first tile it brings.
+ * Nothing is allowed here that can't be read here: a question that is too long is answered in Starling, but no can
+ * always be said, with what to do instead. Also pairs the dock with Starling, since this is the first tile it brings.
  */
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
-import {agentWords, canAllow, lengthText} from './figures.js';
+import {field} from './controls.js';
+import {agentWords, canAllow, canPick, canWrite, lengthText, written} from './figures.js';
 import {Pairing} from './pairing.js';
 import {LiveTile, column, heading, pill, row, trouble, words} from './parts.js';
 
@@ -45,19 +46,46 @@ class SheenAgentsTile extends LiveTile {
     }
 });
 
+/** Options longer than this, in characters, or more of them, stand one below the other. */
+const WIDE = 18;
+const SIDE_BY_SIDE = 3;
+
 /**
- * The buttons that answer an agent's question. `open` shows it in Starling. `ready` is asked at each answer,
- * which is sent only when it returns true.
+ * What answers an agent's question: `keys`, `actor` with them in it, and `entry` to write back or null. `open` shows it
+ * in Starling. `ready` is asked at each answer, which is sent only when it returns true; `sent` hears what was said.
  */
-export function answerKeys(feed, {id: agent, question}, open, ready) {
-    const {request, generation} = question;
-    const answer = yes => () => ready() && feed.ask({ask: 'answer', agent, request, generation, yes});
+export function answers(feed, {id: agent, question}, {open, ready, sent = () => {}}) {
+    const {request, generation, options = []} = question;
+    const answer = (reply, said) => {
+        if (!ready())
+            return false;
+        feed.ask({ask: 'answer', agent, request, generation, reply});
+        sent(said);
+        return true;
+    };
+    const deny = pill('Deny', () => answer({say: 'no'}, 'Denied')), pick = canPick(question);
+    let keys = [];
     if (canAllow(question))
-        return [pill('Allow', answer(true), 'ask'), pill('Deny', answer(false))];
-    const keys = [pill(question.yes_or_no ? 'Read it in Starling' : 'Answer in Starling', open, 'ask')];
-    if (question.yes_or_no)
-        keys.push(pill('Deny', answer(false)));
-    return keys;
+        keys = [pill('Allow', () => answer({say: 'yes'}, 'Allowed'), 'ask'), deny];
+    else if (pick)
+        keys = options.map(option => pill(option, () => answer({say: 'choice', option}, option)));
+    else if (question.yes_or_no)
+        keys = [pill('Read it in Starling', open, 'ask'), deny];
+    else if (!question.words || !canWrite(question))
+        keys = [pill('Answer in Starling', open, 'ask')];
+    const below = pick && (options.length > SIDE_BY_SIDE || options.some(option => option.length > WIDE));
+    const actor = column('sheen-answers');
+    if (below)
+        keys.forEach(key => key.set({x_expand: true, x_align: Clutter.ActorAlign.FILL}));
+    if (keys.length)
+        actor.add_child((below ? column : row)('sheen-answer-keys', ...keys));
+    let entry = null;
+    if (canWrite(question)) {
+        entry = field(question.yes_or_no ? 'Or say what to do instead' : pick ? 'Or write back' : 'Write back', 'document-edit-symbolic',
+            text => answer(written(question, text), text));
+        actor.add_child(entry);
+    }
+    return {actor, keys, entry};
 }
 
 /** As much of a question as is shown here. */
@@ -153,24 +181,18 @@ class SheenAgentsPanel extends St.BoxLayout {
         const actor = column(`sheen-agent ${agent.doing}`, line);
         const tick = () => (when.text = agent.since ? lengthText(Date.now() - agent.since) : '');
         tick();
-        let buttons = [];
+        let wake = () => {};
         if (agent.question) {
-            buttons = this._makeButtons(agent);
-            actor.add_child(words('sheen-question', questionText(agent.question), true));
-            const keys = row('sheen-answers', ...buttons);
-            actor.add_child(keys);
+            const made = answers(this._feed, agent, {open: () => this._open(agent.id), ready: () => {
+                if (GLib.get_monotonic_time() - this._moved < SETTLES)
+                    return false;
+                made.keys.forEach(key => (key.reactive = false));
+                this._trouble.say('');
+                return true;
+            }});
+            wake = () => made.keys.forEach(key => (key.reactive = true));
+            [words(agent.question.yes_or_no ? 'sheen-question' : 'sheen-asked', questionText(agent.question), true), made.actor].forEach(part => actor.add_child(part));
         }
-        return {says, actor, tick, wake: () => buttons.forEach(button => (button.reactive = true))};
-    }
-
-    _makeButtons(agent) {
-        const buttons = answerKeys(this._feed, agent, () => this._open(agent.id), () => {
-            if (GLib.get_monotonic_time() - this._moved < SETTLES)
-                return false;
-            buttons.forEach(button => (button.reactive = false));
-            this._trouble.say('');
-            return true;
-        });
-        return buttons;
+        return {says, actor, tick, wake};
     }
 });

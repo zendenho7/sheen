@@ -8,7 +8,7 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {SETTLES, answerKeys, questionText} from './agents.js';
+import {SETTLES, answers, questionText} from './agents.js';
 import {lengthText} from './figures.js';
 import {clockGone, clockLeft, codeIn, progress, untilText} from './moments.js';
 import {iconButton, showCover} from './musicTile.js';
@@ -166,6 +166,9 @@ const SMALL = {
         return face(row('sheen-isle-row tall news', picture('object-select-symbolic'), said.actor,
             pill('Done', () => now.finish(), 'go'), dismiss(() => now.away('due'))));
     },
+    sent({now}) {
+        return face(row('sheen-isle-row', mark('working'), text('sheen-isle-text', now.reply.title), text('sheen-isle-note', now.reply.note)));
+    },
     working({now}) {
         const title = text();
         return face(row('sheen-isle-row', mark('working'), title),
@@ -262,21 +265,25 @@ const BIG = {
     },
     ask({now, open}) {
         const holder = column('sheen-isle-big ask'), put = changing(holder);
+        let said;
         return face(holder, () => {
             const [agent] = now.asking;
             if (!agent)
                 return;
-            put(JSON.stringify([agent.id, agent.title, agent.question, now.asking.length]), () => {
-                const since = GLib.get_monotonic_time(), said = lines(), wrong = trouble();
-                const others = now.asking.length - 1;
-                said.say(agent.title, [agent.project, others && `${others} more after this`].filter(Boolean).join('  ·  '));
-                const keys = answerKeys(now.feed, agent, () => open(agent.id), () => {
-                    if (GLib.get_monotonic_time() - since < SETTLES)
-                        return false;
-                    keys.forEach(key => (key.reactive = false));
-                    wrong.say('');
-                    return true;
+            // Made anew only for another question: somebody may be writing.
+            put(JSON.stringify([agent.id, agent.title, agent.question]), () => {
+                const since = GLib.get_monotonic_time(), wrong = trouble();
+                said = lines();
+                const {actor, keys, entry} = answers(now.feed, agent, {
+                    open: () => open(agent.id), sent: note => now.sent(agent.title, note), ready: () => {
+                        if (GLib.get_monotonic_time() - since < SETTLES)
+                            return false;
+                        keys.forEach(key => (key.reactive = false));
+                        wrong.say('');
+                        return true;
+                    },
                 });
+                holder.entry = entry;
                 holder.answer = yes => {
                     // The keys follow what is offered: a question that can't be read here is not allowed here.
                     const label = yes ? 'Allow' : 'Deny';
@@ -286,9 +293,12 @@ const BIG = {
                     wrong.say(why);
                     keys.forEach(key => (key.reactive = true));
                 };
-                return [row('sheen-isle-head', mark('asking'), said.actor),
-                    words('sheen-question', questionText(agent.question), true), row('sheen-answers', ...keys), wrong];
+                return [row('sheen-isle-head', mark('asking'), said.actor), agent.question.yes_or_no
+                    ? words('sheen-question', questionText(agent.question), true)
+                    : words('sheen-asked', questionText(agent.question), true), actor, wrong];
             });
+            const others = now.asking.length - 1;
+            said.say(agent.title, [agent.project, others && `${others} more after this`].filter(Boolean).join('  ·  '));
         });
     },
     meet({now, link}) {

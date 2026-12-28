@@ -70,7 +70,7 @@ impl Helper {
                 Ask::Pair { link } => starling.pair(&link).map(|()| {
                     let _ = paired.try_send(());
                 }),
-                Ask::Answer { agent, request, generation, yes } => starling.answer(&agent, &request, generation, yes),
+                Ask::Answer { agent, request, generation, reply } => starling.answer(&agent, &request, generation, &reply),
                 Ask::Begin { folder, task } => starling.begin(&folder, &task),
                 Ask::Open { agent } => starling.show(&agent),
                 Ask::Serve { model, on } => perch::serve(&model, on),

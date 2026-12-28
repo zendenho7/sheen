@@ -7,6 +7,7 @@
  */
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {clipsPanel} from './clips.js';
@@ -38,7 +39,7 @@ const RUNS = 20;
 /** Where the shelf stands, from the top of the screen. Its window has a clear edge of its own. */
 const BELOW = FROM_EDGE + HEIGHT;
 /** These never change once they are told, so another one gets a face of its own. All other faces are refreshed. */
-const ONCE = ['message', 'ran', 'limit', 'buds', 'update'];
+const ONCE = ['sent', 'message', 'ran', 'limit', 'buds', 'update'];
 /** How long it stays without the pointer, in milliseconds, and how far down the pointer still counts as on its way. */
 const LINGER = 900;
 const NEAR = 72;
@@ -102,6 +103,7 @@ export class Island {
         now.feed.connectObject('failed', (_feed, ask, why) => {
             if (ask !== 'answer')
                 return;
+            now.away('sent');
             this._face?.failed?.(why);
             this._fit();
         }, this);
@@ -110,6 +112,7 @@ export class Island {
 
     destroy() {
         this._popup.close(true);
+        this._stopTyping();
         this._now.disconnectObject(this);
         this._now.feed.disconnectObject(this);
         this._now.hold(this, false);
@@ -255,6 +258,9 @@ export class Island {
         const {first, beside} = pick(order, this._chosen);
         if (this._chosen && !order.includes(this._chosen))
             this._chosen = null;
+        // Once an answer has been told, the next question comes by itself; when none is left the island is small again.
+        if (this._first === 'sent' && !['sent', 'ask'].includes(first))
+            this._grown = this._called = false;
         const grown = this._grown && grows(first);
         const thin = shrinks({first, covered: this._covered.yes && this._settings.get('isleThin'), called: this._called || grown, fresh: now.fresh});
         const tabs = grown ? choices(order) : [];
@@ -269,6 +275,7 @@ export class Island {
         this._body.style_class = `sheen-isle sheen-dark ${thin ? `thin ${first}` : ''}`;
         this._body.accessible_name = TABS[first]?.[1] ?? 'News';
         this._put(thin || grown ? null : beside);
+        this._type();
     }
 
     /** Puts another face on, and takes its size. */
@@ -317,6 +324,40 @@ export class Island {
         this._face?.refresh();
         this._besideFace?.refresh();
         this._fit();
+        this._type();
+    }
+
+    /** Gives the keyboard to the field on the face, if there is one, as long as that is there. */
+    _type() {
+        const entry = this._face?.entry ?? null;
+        if (entry === this._entry)
+            return;
+        this._stopTyping();
+        if (!entry)
+            return;
+        const grab = Main.pushModal(this._body, {actionMode: Shell.ActionMode.POPUP});
+        if (grab.is_revoked()) {
+            Main.popModal(grab);
+            return;
+        }
+        [this._entry, this._grab] = [entry, grab];
+        global.stage.set_key_focus(entry.clutter_text);
+        this._typed = [this._body.connect('captured-event', (_actor, event) => {
+            const escape = event.type() === Clutter.EventType.KEY_PRESS && event.get_key_symbol() === Clutter.KEY_Escape;
+            const outside = event.type() === Clutter.EventType.BUTTON_PRESS && !this._body.contains(global.stage.get_event_actor(event));
+            if (!escape && !outside)
+                return Clutter.EVENT_PROPAGATE;
+            this._shrink();
+            return Clutter.EVENT_STOP;
+        })];
+    }
+
+    _stopTyping() {
+        if (!this._grab)
+            return;
+        this._typed.forEach(id => this._body.disconnect(id));
+        Main.popModal(this._grab);
+        this._grab = this._entry = null;
     }
 
     /** Takes the size of what is on it. */
@@ -406,7 +447,7 @@ export class Island {
     /** Whether the pointer is on it, or may be on its way: whoever called it is somewhere along the top. */
     _near() {
         const [x, y] = global.get_pointer(), {x: left, y: top, width} = this._monitor;
-        return this.pointed() || this._called && x >= left && x < left + width && y >= top && y < top + NEAR;
+        return !!this._grab || this._first === 'sent' || this.pointed() || this._called && x >= left && x < left + width && y >= top && y < top + NEAR;
     }
 
     /**

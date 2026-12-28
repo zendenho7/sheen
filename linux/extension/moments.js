@@ -3,7 +3,7 @@
  */
 
 /** What comes and goes by itself. It is told at once, whatever was chosen. */
-const PASSING = ['level', 'message', 'shot', 'ran', 'due', 'limit', 'buds', 'update', 'over'];
+const PASSING = ['level', 'sent', 'message', 'shot', 'ran', 'due', 'limit', 'buds', 'update', 'over'];
 /** What waits for the person. It opens when it is new, and shrinks again over a window. */
 const WAITING = ['ask', 'meet'];
 /** What goes on. */

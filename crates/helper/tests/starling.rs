@@ -2,7 +2,7 @@
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde_json::{json, Value};
 use sheen_helper::{
-    feed::{Ask, Folder, Link, News},
+    feed::{Ask, Folder, Link, News, Reply},
     Helper,
 };
 use std::io::{Read, Write};
@@ -164,10 +164,21 @@ fn once_paired_it_shows_who_asks_and_brings_the_answer_back() {
     let question = agent.question.unwrap();
     assert_eq!((machine.as_str(), agent.title.as_str(), question.text.as_str()), ("Box", "Tides", "cargo test"));
 
-    dock.helper.ask(Ask::Answer { agent: agent.id, request: question.request, generation: question.generation, yes: false });
+    dock.helper.ask(Ask::Answer { agent: agent.id, request: question.request, generation: question.generation, reply: Reply::No { text: String::new() } });
     let act = acts.recv_timeout(Duration::from_secs(10)).unwrap();
     assert_eq!((&act["method"], &act["thread"], &act["command"]["generation"]), (&json!("thread"), &json!("a1"), &json!(4)));
     assert_eq!(act["command"]["action"], json!({"kind": "answer", "request": "r2", "answer": {"kind": "no"}}));
+}
+
+#[test]
+fn own_words_to_a_question_with_options_follow_once_it_is_gone() {
+    let ((fake, acts), dock) = (Fake::start(), Dock::open("instead"));
+    dock.pair(&fake, CODE);
+    dock.hears_link(Link::Up);
+    dock.helper.ask(Ask::Answer { agent: "a1".into(), request: "r2".into(), generation: 4, reply: Reply::Instead { text: "Both".into() } });
+    let mut next = || acts.recv_timeout(Duration::from_secs(10)).unwrap()["command"]["action"].take();
+    assert_eq!(next(), json!({"kind": "answer", "request": "r2", "answer": {"kind": "dismiss"}}));
+    assert_eq!(next(), json!({"kind": "steer", "text": "Both"}));
 }
 
 #[test]
@@ -199,7 +210,7 @@ fn another_program_at_its_address_is_not_trusted_and_the_key_stays() {
     dock.pair(&fake, CODE);
     dock.hears_link(Link::Up);
     *fake.key.lock().unwrap() = SigningKey::from_bytes(&[8; 32]);
-    dock.helper.ask(Ask::Answer { agent: "a1".into(), request: "r2".into(), generation: 4, yes: true });
+    dock.helper.ask(Ask::Answer { agent: "a1".into(), request: "r2".into(), generation: 4, reply: Reply::Yes });
     let text = dock.hears(|n| if let News::Failed { text, .. } = n { Some(text) } else { None });
     assert!(text.ends_with("is not the Starling this dock was paired with."), "{text}");
     assert!(acts.try_recv().is_err() && dock.folder.join("starling.json").exists());

@@ -220,14 +220,22 @@ fn agent(row: &Value, now: i64) -> Option<Agent> {
 
 fn question(row: &Value) -> Option<Question> {
     let (request, ask) = (&row["ask"], &row["ask"]["ask"]);
-    let (words, yes_or_no) = match ask["kind"].as_str()? {
-        "approval" => (text(&ask["detail"], "text"), true),
-        "confirm" => (format!("{}\n{}", text(ask, "title"), text(ask, "message")), true),
-        _ => (text(ask, "title"), false),
+    let kind = ask["kind"].as_str()?;
+    let words = match kind {
+        "approval" => text(&ask["detail"], "text"),
+        "confirm" => format!("{}\n{}", text(ask, "title"), text(ask, "message")),
+        _ => text(ask, "title"),
     };
     let words = words.trim().to_string();
-    let words = if words.is_empty() { format!("Use {}", text(ask, "tool")) } else { words };
-    Some(Question { request: text(request, "id"), generation: row["generation"].as_u64()?, text: words, yes_or_no, cut: ask["detail"]["cut"] == true })
+    Some(Question {
+        request: text(request, "id"),
+        generation: row["generation"].as_u64()?,
+        text: if words.is_empty() { format!("Use {}", text(ask, "tool")) } else { words },
+        yes_or_no: ["approval", "confirm"].contains(&kind),
+        options: if kind == "select" { list(ask, "options").iter().filter_map(|o| Some(o.as_str()?.to_string())).collect() } else { vec![] },
+        words: kind == "text",
+        cut: ask["detail"]["cut"] == true,
+    })
 }
 
 #[cfg(test)]
@@ -285,17 +293,19 @@ mod tests {
     }
 
     #[test]
-    fn only_a_yes_or_no_question_can_be_answered_from_the_dock() {
+    fn a_question_says_how_it_can_be_answered() {
         let ask = |ask: Value| {
             let row = json!([{"id": "a", "title": "T", "folder": "~/x", "status": "needs_you", "generation": 3, "ask": {"id": "r2", "ask": ask}}]);
             seen(&[rows(row)]).agents[0].question.clone().unwrap()
         };
         let run = ask(json!({"kind": "approval", "tool": "bash", "detail": {"text": "cargo test", "cut": true}}));
-        assert_eq!(run, Question { request: "r2".into(), generation: 3, text: "cargo test".into(), yes_or_no: true, cut: true });
+        assert_eq!(run, Question { request: "r2".into(), generation: 3, text: "cargo test".into(), yes_or_no: true, cut: true, ..Default::default() });
         let sure = ask(json!({"kind": "confirm", "title": "Sure?", "message": "It goes for good."}));
         assert_eq!((sure.text.as_str(), sure.yes_or_no), ("Sure?\nIt goes for good.", true));
         let pick = ask(json!({"kind": "select", "title": "Which?", "options": ["a", "b"]}));
-        assert_eq!((pick.text.as_str(), pick.yes_or_no), ("Which?", false));
+        assert_eq!((pick.text.as_str(), pick.yes_or_no, pick.options.len(), pick.words), ("Which?", false, 2, false));
+        let say = ask(json!({"kind": "text", "title": "What name?"}));
+        assert!(say.words && !say.yes_or_no && say.options.is_empty());
     }
 
     #[test]

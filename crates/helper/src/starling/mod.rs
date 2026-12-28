@@ -2,12 +2,12 @@
 //!
 //! One thread holds a lasting connection and only reads on it. An answer to an agent goes over a connection of its
 //! own, so it leaves at once and nothing has to be woken up; so does a new session. Of all that Starling lets a device do,
-//! the dock does three things: look, answer a question with yes or no, and begin a session that asks before it acts.
+//! the dock does three things: look, answer what an agent asked, and begin a session that asks before it acts.
 //! Start at [`follow`].
 mod pass;
 mod view;
 
-use crate::feed::{Folder, Link, News, Starling};
+use crate::feed::{Folder, Link, News, Reply, Starling};
 use crate::{now, socket, Tell};
 use pass::{No, Pass, Safe};
 use serde_json::{json, Value};
@@ -62,11 +62,13 @@ impl Home {
         crate::launch(opener.into(), &[&format!("{}/{place}", pass.address)])
     }
 
-    /// Tells an agent yes or no. Starling refuses it when the question was answered or withdrawn meanwhile.
-    pub fn answer(&self, agent: &str, request: &str, generation: u64, yes: bool) -> Result<(), String> {
-        let answer = if yes { json!({"kind": "yes"}) } else { json!({"kind": "no"}) };
-        let action = json!({"kind": "answer", "request": request, "answer": answer});
-        self.call("your answer", json!({"op": "act", "thread": agent, "command": {"id": fresh_id()?, "generation": generation, "action": action}}))
+    /// Answers an agent. Starling refuses it when the question was answered or withdrawn meanwhile.
+    pub fn answer(&self, agent: &str, request: &str, generation: u64, reply: &Reply) -> Result<(), String> {
+        let act = |action: Value| self.call("your answer", json!({"op": "act", "thread": agent, "command": {"id": fresh_id()?, "generation": generation, "action": action}}));
+        act(json!({"kind": "answer", "request": request, "answer": answer(reply)}))?;
+        // The question is gone, so the agent works again and can be told. Not every agent listens in the middle of its work.
+        let Reply::Instead { text } = reply else { return Ok(()) };
+        act(json!({"kind": "steer", "text": text})).or_else(|_| act(json!({"kind": "queue", "text": text})))
     }
 
     /// Begins a session with `task` as its first message.
@@ -111,6 +113,18 @@ impl Home {
             }
         }
         Err(lost())
+    }
+}
+
+/// An answer in Starling's words.
+fn answer(reply: &Reply) -> Value {
+    match reply {
+        Reply::Yes => json!({"kind": "yes"}),
+        Reply::No { text } if text.is_empty() => json!({"kind": "no"}),
+        Reply::No { text } => json!({"kind": "no", "reason": text}),
+        Reply::Choice { option } => json!({"kind": "choice", "option": option}),
+        Reply::Text { text } => json!({"kind": "text", "text": text}),
+        Reply::Instead { .. } => json!({"kind": "dismiss"}),
     }
 }
 

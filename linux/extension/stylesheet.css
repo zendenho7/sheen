@@ -107,7 +107,8 @@
 .sheen-light .sheen-agent-note, .sheen-light .sheen-when, .sheen-light .sheen-measure-said, .sheen-light .sheen-unit { color: rgba(17, 20, 28, 0.76); }
 .sheen-question { margin: 2px 12px 0 36px; padding: 9px 12px; border-radius: 10px; font-family: monospace; font-size: 12.5px; color: #ffffff; background-color: rgba(8, 10, 18, 0.6); }
 .sheen-light .sheen-question { background-color: rgba(20, 26, 44, 0.9); }
-.sheen-answers { spacing: 8px; margin: 10px 12px 13px 36px; }
+.sheen-answers { spacing: 10px; margin: 10px 12px 13px 36px; }
+.sheen-answer-keys { spacing: 8px; }
 .sheen-quiet { font-size: 13.5px; color: rgba(255, 255, 255, 0.84); padding: 0 8px 8px 8px; }
 .sheen-light .sheen-quiet { color: rgba(17, 20, 28, 0.8); }
 .sheen-pairing { spacing: 10px; }
@@ -182,6 +183,8 @@
 .sheen-isle-big.list { spacing: 12px; }
 .sheen-isle-big .sheen-question, .sheen-isle-big .sheen-answers { margin: 0; }
 .sheen-isle-big .sheen-trouble { padding: 0; }
+.sheen-asked { font-size: 15px; font-weight: 600; margin: 2px 12px 0 36px; }
+.sheen-isle-big .sheen-asked { font-size: 17px; margin: 0; }
 .sheen-isle-big .sheen-question { background-color: rgba(255, 255, 255, 0.09); }
 .sheen-isle-head { spacing: 12px; }
 .sheen-isle-clock { font-size: 28px; font-weight: 600; font-feature-settings: "tnum"; }

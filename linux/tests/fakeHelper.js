@@ -50,12 +50,12 @@ const does = {
             [perch, roost].forEach(say);
     },
     pair: ({link}) => link.includes('bad') ? say({from: 'failed', ask: 'pair', text: 'That is not a link or code from “starlingd pair”.'}) : sayStarling(),
-    answer: ({agent: id, yes}) => {
+    answer: ({agent: id, reply: {say: said, text = '', option}}) => {
         if (id === 'lost') {
             say({from: 'failed', ask: 'answer', text: 'Starling didn’t take the answer: thread.not_found.'});
             return;
         }
-        Object.assign(starling.agents.find(each => each.id === id), {doing: 'working', since: Date.now(), note: yes ? 'cargo test --workspace' : 'Thinking', question: null});
+        Object.assign(starling.agents.find(each => each.id === id), {doing: 'working', since: Date.now(), note: option ?? (text || (said === 'yes' ? 'cargo test --workspace' : 'Thinking')), question: null});
         sayStarling();
     },
     begin: ({folder, task}) => {

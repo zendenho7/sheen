@@ -23,6 +23,7 @@ import {Using} from './using.js';
 const MESSAGE = 6000;
 const LEVEL = 1500;
 const NEWS = 8000;
+const SENT = 1800;
 /** How long paused music stays, so that it can be played on. */
 const PAUSED = 60000;
 /** How long what waits for the person is new. */
@@ -105,6 +106,7 @@ export class Now extends EventEmitter {
         this._message = new Passing(changed, MESSAGE, () => held() || away());
         const news = () => new Passing(changed, NEWS, () => held() || away());
         [this._limit, this._ran, this._buds, this._update, this._shot, this._due] = [...Array(6)].map(news);
+        this._sent = new Passing(changed, SENT, () => false);
         this._using = new Using(changed);
         this._banners = new Banners({
             show: message => this._tell(message), level: value => this._level.put(value), seen,
@@ -174,7 +176,7 @@ export class Now extends EventEmitter {
         const there = {
             level: this._level.value, message: this._message.value, limit: this._limit.value,
             ran: this._ran.value, buds: this._buds.value, update: this._update.value, over: this.timer?.done,
-            shot: this._shot.value, due: this._due.value,
+            shot: this._shot.value, due: this._due.value, sent: this._sent.value,
             ask: this.asking.length, meet: this.meeting, use: this.using.length, run: this.runs.length, timer: this.timer && !this.timer.done,
             music: this.song.player?.playing || this.song.player && this._pause, working: this.working.length,
         };
@@ -189,6 +191,11 @@ export class Now extends EventEmitter {
     /** The notification that is shown. */
     get message() {
         return this._message.value;
+    }
+
+    /** {title, note} of what was just answered to an agent. */
+    get reply() {
+        return this._sent.value;
     }
 
     /** {account, window} of the limit that is nearly used up. */
@@ -268,12 +275,17 @@ export class Now extends EventEmitter {
 
     /** Sends away all that is only told for a moment, for what the person asks to see. */
     hush() {
-        [this._level, this._message, this._limit, this._ran, this._buds, this._update, this._shot, this._due].forEach(passing => passing.clear());
+        [this._level, this._sent, this._message, this._limit, this._ran, this._buds, this._update, this._shot, this._due].forEach(passing => passing.clear());
     }
 
     /** The island was opened: a newer version that is out by now shows its button there. */
     glance() {
         this.updates.glance(() => this.emit('changed'));
+    }
+
+    /** Tells what was answered to the agent called `title`. */
+    sent(title, note) {
+        this._sent.put({title, note: note.replace(/\s+/g, ' ')});
     }
 
     /** Tells something in two short lines, for a moment. */

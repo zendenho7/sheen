@@ -67,7 +67,25 @@ export function agentWords({asking, working, done}) {
     return [says[0] ?? 'All quiet', says[1] ?? (says.length ? 'Nothing else' : 'Nobody works')];
 }
 
+const readable = question => !question.cut && question.text.length <= 600 && question.text.split('\n').length <= 12;
+
 /** Whether a question can be allowed here: only when a person can read all of it. */
 export function canAllow(question) {
-    return question.yes_or_no && !question.cut && question.text.length <= 600 && question.text.split('\n').length <= 12;
+    return question.yes_or_no && readable(question);
+}
+
+/** Whether its options can stand here: a few short ones, under a question that can be read in full. */
+export function canPick(question) {
+    const {options = []} = question;
+    return options.length > 0 && options.length <= 6 && options.every(option => option.length <= 60) && readable(question);
+}
+
+/** Whether one can write back. A no with a reason is always safe; anything else is written to what can be read. */
+export function canWrite(question) {
+    return question.yes_or_no || (question.words || !!question.options?.length) && readable(question);
+}
+
+/** What one's own words mean as an answer to it. */
+export function written(question, text) {
+    return {say: question.yes_or_no ? 'no' : question.words ? 'text' : 'instead', text: text.trim()};
 }
