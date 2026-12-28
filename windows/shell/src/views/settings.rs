@@ -3,12 +3,12 @@ use super::bar::{limit, utc};
 use super::welcome::mark;
 use crate::state::*;
 use crate::ui::*;
-use smooth_core::config::*;
-use smooth_core::date::minutes;
-use smooth_core::i18n::{plural, tr};
-use smooth_core::release::Version;
-use smooth_core::usage::seats;
-use smooth_core::{rect, Rect};
+use sheen_core::config::*;
+use sheen_core::date::minutes;
+use sheen_core::i18n::{plural, tr};
+use sheen_core::release::Version;
+use sheen_core::usage::seats;
+use sheen_core::{rect, Rect};
 use std::rc::Rc;
 
 pub const W: f32 = 880.0;
@@ -41,7 +41,7 @@ pub fn draw(ui: &mut Ui, p: Page) {
     top.cut_left(8.0);
     mark(ui, top.cut_left(22.0).center(20.0, 20.0));
     top.cut_left(10.0);
-    ui.text(smooth_core::APP, top, 15.0, 600, c.text);
+    ui.text(sheen_core::APP, top, 15.0, 600, c.text);
     nav.cut_top(6.0);
     for x in Page::ALL {
         let r = nav.cut_top(40.0).inset(0.0, 1.5);
@@ -201,8 +201,8 @@ fn rows(l: &mut List, p: Page) {
     match p {
         Page::General => {
             l.section(tr("Basics"));
-            let all = smooth_core::i18n::locales();
-            let label = smooth_core::i18n::find(&cfg.general.language).map_or(tr("Auto"), |l| l.name());
+            let all = sheen_core::i18n::locales();
+            let label = sheen_core::i18n::find(&cfg.general.language).map_or(tr("Auto"), |l| l.name());
             let widest = all.iter().map(|l| l.name()).chain([tr("Auto")]).map(|n| l.ui.p.measure(n, 13.0, 600)).fold(0.0, f32::max);
             l.select(tr("Language"), "", label, widest, Menu::Language);
             l.field(tr("What to call you"), "", Field::Name, st.user.split(' ').next().unwrap_or(""));
@@ -390,7 +390,7 @@ fn rows(l: &mut List, p: Page) {
             l.choose("Claude", sub, &ways.into_iter().map(|(n, c)| (n.to_string(), now == c, Act::Claude(c))).collect::<Vec<_>>());
             l.toggle("Codex", tr("Reads what it writes down on this PC"), cfg.ai.codex, |c| c.ai.codex ^= true);
             for (i, s) in cfg.ai.sources.iter().enumerate() {
-                let name = if s.starts_with("https://") { short_url(s) } else { smooth_platform::util::file_stem(s) };
+                let name = if s.starts_with("https://") { short_url(s) } else { sheen_platform::util::file_stem(s) };
                 let sub = match st.found.own.get(i) {
                     Some(0) => tr("No limits in there").to_string(),
                     Some(n) => plural(*n as u64, "account with limits", "accounts with limits"),
@@ -460,20 +460,20 @@ fn rows(l: &mut List, p: Page) {
         Page::Privacy => {
             l.section(tr("What stays here"));
             l.note(tr("There is no account and no tracking. Notes, clipboard and screen time live in one folder on this PC and are never sent anywhere."));
-            l.note(tr("Login codes are forgotten when Smooth closes, unless you pin one. Notifications are only read while the home panel, the pill or login codes need them."));
+            l.note(tr("Login codes are forgotten when Sheen closes, unless you pin one. Notifications are only read while the home panel, the pill or login codes need them."));
             l.toggle(tr("Remember what I copy"), tr("Passwords from password managers are always skipped"), cfg.feeds.clipboard, |c| c.feeds.clipboard ^= true);
             l.section(tr("What goes online"));
             l.note(tr("GitHub is asked for new versions, unless you switch that off. The rest only if you switch it on: weather (Open-Meteo), calendars at the addresses you add, public contributions from GitHub. Web searches open in your browser."));
-            l.button(tr("Your data"), "", tr("Open folder"), Act::Url(smooth_platform::util::data_dir().to_string_lossy().into_owned()));
+            l.button(tr("Your data"), "", tr("Open folder"), Act::Url(sheen_platform::util::data_dir().to_string_lossy().into_owned()));
         }
         Page::About => {
-            l.section(smooth_core::APP);
+            l.section(sheen_core::APP);
             let u = &st.update;
             let title = format!("{} {}", tr("Version"), Version::own());
             let last = || u.looked.map_or(String::new(), |t| tr("looked at {}").replace("{}", &st.clock(minutes(t))));
             match (&u.stage, u.newer()) {
                 (Stage::Fetching(_) | Stage::Ready, _) => drop(l.row(&title, tr("Fetching the new version"), 0.0)),
-                (_, Some(r)) => l.button(&title, &tr("Smooth {} is here").replace("{}", &r.version.to_string()), tr("See what is new"), Act::Open(What::Update)),
+                (_, Some(r)) => l.button(&title, &tr("Sheen {} is here").replace("{}", &r.version.to_string()), tr("See what is new"), Act::Open(What::Update)),
                 (Stage::Looking, _) => drop(l.row(&title, tr("Looking for a new version…"), 0.0)),
                 (Stage::Failed(e), _) => l.button(&title, e, tr("Look again"), Act::LookForUpdate),
                 (Stage::Rest, None) if u.looked.is_some() => l.button(&title, &format!("{} · {}", tr("This is the newest version"), last()), tr("Look again"), Act::LookForUpdate),
@@ -504,11 +504,11 @@ fn accent(l: &mut List) {
             "windows" => "W",
             _ => "",
         };
-        let own = st.look.accent.filter(|_| *hex == "windows").map(|c| smooth_core::color::readable(smooth_core::color::rgb(c)));
-        let col = own.or(smooth_core::color::Color::parse(hex)).unwrap_or(st.accent);
+        let own = st.look.accent.filter(|_| *hex == "windows").map(|c| sheen_core::color::readable(sheen_core::color::rgb(c)));
+        let col = own.or(sheen_core::color::Color::parse(hex)).unwrap_or(st.accent);
         l.ui.p.circle(r.cx(), r.cy(), 10.0, col);
         if !letter.is_empty() {
-            l.ui.center(letter, r, 11.0, 600, smooth_core::color::rgb(0x101014));
+            l.ui.center(letter, r, 11.0, 600, sheen_core::color::rgb(0x101014));
         }
         if *hex == cur {
             l.ui.p.ring(r.cx(), r.cy(), 12.6, 1.8, 1.0, c.text, c.text);

@@ -1,4 +1,4 @@
-# Murmur
+# Sheen
 
 A floating glass dock for GNOME on Ubuntu, for one who works with agents and local models. Beside
 your apps it has live tiles that open into panels. The first tile controls Spotify.

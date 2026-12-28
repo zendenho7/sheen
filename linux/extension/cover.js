@@ -19,7 +19,7 @@ const MOST_KEPT = 60;
 
 export class Covers {
     constructor() {
-        this._folder = GLib.build_filenamev([GLib.get_user_cache_dir(), 'murmur', 'covers']);
+        this._folder = GLib.build_filenamev([GLib.get_user_cache_dir(), 'sheen', 'covers']);
         GLib.mkdir_with_parents(this._folder, 0o700);
         this._session = new Soup.Session({timeout: 8});
         this._gone = new Gio.Cancellable();
@@ -46,7 +46,7 @@ export class Covers {
             };
         } catch (error) {
             if (!this._gone.is_cancelled())
-                console.warn(`Murmur: no cover: ${error.message}`);
+                console.warn(`Sheen: no cover: ${error.message}`);
             return null;
         }
     }

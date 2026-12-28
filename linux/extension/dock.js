@@ -59,22 +59,22 @@ export class Dock {
 
     _build() {
         this._bar = new St.Widget({
-            name: 'murmurDock', style_class: 'murmur-dock', reactive: true, height: HEIGHT,
+            name: 'sheenDock', style_class: 'sheen-dock', reactive: true, height: HEIGHT,
             layout_manager: new Clutter.BinLayout(),
         });
-        this._shade = new St.Widget({style_class: 'murmur-shade', x_expand: true, y_expand: true});
+        this._shade = new St.Widget({style_class: 'sheen-shade', x_expand: true, y_expand: true});
         this._glass = new Glass({radius: RADIUS});
-        this._row = new St.BoxLayout({style_class: 'murmur-row', y_align: Clutter.ActorAlign.END});
+        this._row = new St.BoxLayout({style_class: 'sheen-row', y_align: Clutter.ActorAlign.END});
         [this._shade, this._glass, this._row].forEach(part => this._bar.add_child(part));
 
-        this._apps = new St.BoxLayout({style_class: 'murmur-apps', reactive: true, track_hover: true});
+        this._apps = new St.BoxLayout({style_class: 'sheen-apps', reactive: true, track_hover: true});
         this._row.add_child(this._apps);
-        this._row.add_child(new St.Widget({style_class: 'murmur-line', y_align: Clutter.ActorAlign.CENTER}));
+        this._row.add_child(new St.Widget({style_class: 'sheen-line', y_align: Clutter.ActorAlign.CENTER}));
         this._music = new MusicTile(this._song, () => this._openSpotify());
         this._music.connect('clicked', () => this._popup.toggle(this._music, () => new MusicPanel(this._song)));
         this._row.add_child(this._music);
 
-        this._name = new St.Label({style_class: 'murmur-name', opacity: 0});
+        this._name = new St.Label({style_class: 'sheen-name', opacity: 0});
         Main.layoutManager.uiGroup.add_child(this._name);
 
         this._room = new St.Widget({height: HEIGHT + 2 * FROM_EDGE});
@@ -119,8 +119,8 @@ export class Dock {
     _dress() {
         const {name, tint, rim} = paletteNow();
         for (const part of [this._bar, this._name]) {
-            part.remove_style_class_name('murmur-dark');
-            part.remove_style_class_name('murmur-light');
+            part.remove_style_class_name('sheen-dark');
+            part.remove_style_class_name('sheen-light');
             part.add_style_class_name(name);
         }
         this._glass.colour(tint, rim);

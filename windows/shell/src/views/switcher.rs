@@ -1,8 +1,8 @@
 //! Alt+Tab: live pictures of every window, numbered, filtered by typing.
 use crate::state::*;
 use crate::ui::*;
-use smooth_core::i18n::tr;
-use smooth_core::rect;
+use sheen_core::i18n::tr;
+use sheen_core::rect;
 
 const PAD: f32 = 16.0;
 const HEAD: f32 = 32.0;
@@ -92,16 +92,16 @@ mod tests {
         // The compositor wants one on its thread.
         let queue = DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA };
         let _queue = unsafe { CreateDispatcherQueueController(queue) }.unwrap();
-        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+        let look = sheen_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         let mut st = State::new(Default::default(), look);
         for (hwnd, minimized) in [(1, false), (2, true)] {
-            st.wins.push(smooth_platform::wins::Win { hwnd, title: "Files".into(), aumid: String::new(), exe: String::new(), pid: 1, minimized, monitor: 0 });
+            st.wins.push(sheen_platform::wins::Win { hwnd, title: "Files".into(), aumid: String::new(), exe: String::new(), pid: 1, minimized, monitor: 0 });
             st.switch.push(hwnd);
         }
         let ctx = Ctx { apps: 0, monitor: 0, w: 1920.0, h: 1080.0 };
         let (w, h) = size(&st, ctx);
         let mut shown = vec![];
-        let gfx = smooth_compose::Gfx::new().unwrap();
+        let gfx = sheen_compose::Gfx::new().unwrap();
         gfx.offscreen(w.ceil() as u32, h.ceil() as u32, 1.0, |p| {
             p.inner(rect(0.0, 0.0, w, h), |p| {
                 let mut ui = Ui::new(p, &st, ctx);

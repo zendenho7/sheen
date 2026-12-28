@@ -32,10 +32,10 @@ const ON_WHITE = ['google-chrome.desktop', 'code_code.desktop'];
 
 /** A slot in the dock that can swell. `picture` fills it; a dot under it says `running`. */
 export const Slot = GObject.registerClass(
-class MurmurSlot extends St.Button {
+class SheenSlot extends St.Button {
     constructor(name, picture) {
         super({
-            style_class: 'murmur-slot', can_focus: true, accessible_name: name, width: SIZE, height: SIZE,
+            style_class: 'sheen-slot', can_focus: true, accessible_name: name, width: SIZE, height: SIZE,
             button_mask: St.ButtonMask.ONE | St.ButtonMask.TWO, y_align: Clutter.ActorAlign.END,
         });
         this.title = name;
@@ -45,7 +45,7 @@ class MurmurSlot extends St.Button {
         picture.set_position(0, SIZE - DRAWN);
         picture.set_pivot_point(0, 1);
         floor.add_child(picture);
-        this._dot = new St.Widget({style_class: 'murmur-dot', opacity: 0});
+        this._dot = new St.Widget({style_class: 'sheen-dot', opacity: 0});
         floor.add_child(this._dot);
         this.swell(1);
     }
@@ -86,13 +86,13 @@ function pictureOf(app, folder) {
     if (!ON_WHITE.includes(id))
         return new St.Icon({gicon: app.get_icon(), icon_size: DRAWN});
     return new St.Bin({
-        style_class: 'murmur-plate', width: DRAWN, height: DRAWN,
+        style_class: 'sheen-plate', width: DRAWN, height: DRAWN,
         child: new St.Icon({gicon: app.get_icon(), icon_size: 60}),
     });
 }
 
 export const AppIcon = GObject.registerClass(
-class MurmurAppIcon extends Slot {
+class SheenAppIcon extends Slot {
     constructor(app, folder) {
         super(app.get_name(), pictureOf(app, folder));
         this.app = app;

@@ -14,31 +14,31 @@ import {iconButton, showCover} from './musicTile.js';
 import {clockText} from './track.js';
 
 export const MusicPanel = GObject.registerClass(
-class MurmurMusicPanel extends St.Widget {
+class SheenMusicPanel extends St.Widget {
     constructor(song) {
         super({layout_manager: new Clutter.BinLayout()});
         this._song = song;
         const {media} = song;
-        this._glow = new St.Widget({style_class: 'murmur-glow', x_expand: true, y_expand: true});
+        this._glow = new St.Widget({style_class: 'sheen-glow', x_expand: true, y_expand: true});
         this.add_child(this._glow);
-        const column = new St.BoxLayout({style_class: 'murmur-music', orientation: Clutter.Orientation.VERTICAL});
+        const column = new St.BoxLayout({style_class: 'sheen-music', orientation: Clutter.Orientation.VERTICAL});
         this.add_child(column);
 
-        this._cover = new St.Widget({style_class: 'murmur-cover'});
-        this._title = new St.Label({style_class: 'murmur-title'});
-        this._artist = new St.Label({style_class: 'murmur-artist'});
+        this._cover = new St.Widget({style_class: 'sheen-cover'});
+        this._title = new St.Label({style_class: 'sheen-title'});
+        this._artist = new St.Label({style_class: 'sheen-artist'});
         this._title.clutter_text.ellipsize = this._artist.clutter_text.ellipsize = Pango.EllipsizeMode.END;
 
         this._place = this._slider('Position in song', value => media.seek(value * this._length()));
-        const times = new St.BoxLayout({style_class: 'murmur-times'});
+        const times = new St.BoxLayout({style_class: 'sheen-times'});
         this._past = new St.Label({x_expand: true});
         this._left = new St.Label();
         times.add_child(this._past);
         times.add_child(this._left);
 
-        const keys = new St.BoxLayout({style_class: 'murmur-keys', x_align: Clutter.ActorAlign.CENTER});
+        const keys = new St.BoxLayout({style_class: 'sheen-keys', x_align: Clutter.ActorAlign.CENTER});
         this._shuffle = iconButton('media-playlist-shuffle-symbolic', 'Shuffle', () => media.toggleShuffle());
-        this._play = iconButton('media-playback-start-symbolic', 'Play or pause', () => media.playPause(), 'murmur-key main');
+        this._play = iconButton('media-playback-start-symbolic', 'Play or pause', () => media.playPause(), 'sheen-key main');
         this._repeat = iconButton('media-playlist-repeat-symbolic', 'Repeat', () => media.cycleRepeat());
         [this._shuffle,
             iconButton('media-skip-backward-symbolic', 'Previous song', () => media.previous()),
@@ -46,7 +46,7 @@ class MurmurMusicPanel extends St.Widget {
             iconButton('media-skip-forward-symbolic', 'Next song', () => media.next()),
             this._repeat].forEach(key => keys.add_child(key));
 
-        this._loudness = new St.BoxLayout({style_class: 'murmur-volume'});
+        this._loudness = new St.BoxLayout({style_class: 'sheen-volume'});
         this._volume = this._slider('Volume', value => media.setVolume(value));
         this._loudness.add_child(new St.Icon({icon_name: 'audio-volume-high-symbolic', y_align: Clutter.ActorAlign.CENTER}));
         this._loudness.add_child(this._volume);

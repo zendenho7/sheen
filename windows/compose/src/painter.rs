@@ -1,8 +1,8 @@
 //! A small vocabulary for drawing interface: rounded boxes, text, icons, rings, charts.
 //! All coordinates are device-independent pixels.
 use crate::gfx::Gfx;
-use smooth_shapes::color::Color;
-use smooth_shapes::{rect, Rect};
+use sheen_shapes::color::Color;
+use sheen_shapes::{rect, Rect};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;

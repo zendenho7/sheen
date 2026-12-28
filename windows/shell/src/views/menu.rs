@@ -2,11 +2,11 @@
 use crate::search;
 use crate::state::*;
 use crate::ui::*;
-use smooth_compose::painter::Shared;
-use smooth_core::i18n::tr;
-use smooth_core::rect;
-use smooth_core::removal::{self, Remove};
-use smooth_core::stash::StashKind;
+use sheen_compose::painter::Shared;
+use sheen_core::i18n::tr;
+use sheen_core::rect;
+use sheen_core::removal::{self, Remove};
+use sheen_core::stash::StashKind;
 
 struct Item {
     glyph: char,
@@ -60,7 +60,7 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
                 v.push(None);
                 v.push(i(g::CLOSE, if windows > 1 { tr("Close all windows") } else { tr("Close") }, Act::CloseApp(id.clone())));
                 // Explorer is also the desktop.
-                if !id.eq_ignore_ascii_case(smooth_core::tasks::EXPLORER) {
+                if !id.eq_ignore_ascii_case(sheen_core::tasks::EXPLORER) {
                     v.push(bad(g::STOP, tr("End task"), Act::EndTask(id.clone())));
                 }
             }
@@ -89,7 +89,7 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
         Menu::Bar => {
             let mut v = vec![];
             if st.update.newer().is_some() {
-                v = vec![i(g::DOWNLOAD, tr("Update Smooth"), Act::Open(What::Update)), None];
+                v = vec![i(g::DOWNLOAD, tr("Update Sheen"), Act::Open(What::Update)), None];
             }
             v.extend([
                 i(g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General))),
@@ -106,11 +106,11 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
             let now = st.cfg.general.language.as_str();
             let line = |code: &str, label: &str| {
                 let chosen = code.to_string();
-                let act = Act::Set(std::rc::Rc::new(move |c: &mut smooth_core::config::Config| c.general.language = chosen.clone()));
+                let act = Act::Set(std::rc::Rc::new(move |c: &mut sheen_core::config::Config| c.general.language = chosen.clone()));
                 i(if now == code { g::CHECK } else { NONE }, label, act)
             };
-            let mut v = vec![line(smooth_core::i18n::AUTO, tr("Auto"))];
-            v.extend(smooth_core::i18n::locales().iter().map(|l| line(l.code, l.name())));
+            let mut v = vec![line(sheen_core::i18n::AUTO, tr("Auto"))];
+            v.extend(sheen_core::i18n::locales().iter().map(|l| line(l.code, l.name())));
             v
         }
         Menu::Power => vec![

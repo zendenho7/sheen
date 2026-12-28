@@ -1,11 +1,11 @@
 /**
- * Switches Murmur on and off. Everything it shows belongs to `Dock`.
+ * Switches Sheen on and off. Everything it shows belongs to `Dock`.
  */
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Dock} from './dock.js';
 
-export default class Murmur extends Extension {
+export default class Sheen extends Extension {
     enable() {
         // GNOME opens the overview at login; Ubuntu's own dock prevents that too.
         if (Main.layoutManager._startingUp && Main.sessionMode.hasOverview) {

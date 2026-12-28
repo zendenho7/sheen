@@ -133,7 +133,7 @@ export class Media extends EventEmitter {
                 const proxy = this._finish(() => Gio.DBusProxy.new_finish(result));
                 if (!proxy || !this._proxies.has(name))
                     return;
-                proxy.murmurChanged = proxy.connect('g-properties-changed', () => this.emit('changed'));
+                proxy.sheenChanged = proxy.connect('g-properties-changed', () => this.emit('changed'));
                 this._proxies.set(name, proxy);
                 this.emit('changed');
             });
@@ -141,7 +141,7 @@ export class Media extends EventEmitter {
 
     _forget(name) {
         const proxy = this._proxies.get(name);
-        proxy?.disconnect(proxy.murmurChanged);
+        proxy?.disconnect(proxy.sheenChanged);
         this._proxies.delete(name);
     }
 
@@ -170,7 +170,7 @@ export class Media extends EventEmitter {
             return finish();
         } catch (error) {
             if (!error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
-                console.warn(`Murmur: a media player did not answer: ${error.message}`);
+                console.warn(`Sheen: a media player did not answer: ${error.message}`);
             return null;
         }
     }

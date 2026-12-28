@@ -1,52 +1,52 @@
 /* Sizes that code needs too (the dock's padding and spacing) stand in dock.js. */
-.murmur-dark { color: #ffffff; }
-.murmur-light { color: #11141c; }
+.sheen-dark { color: #ffffff; }
+.sheen-light { color: #11141c; }
 
-.murmur-shade { border-radius: 27px; background-color: rgba(20, 23, 34, 0.6); box-shadow: 0 10px 34px 0 rgba(0, 0, 8, 0.45); }
-.murmur-row { padding: 11px; }
-.murmur-apps { spacing: 8px; }
-.murmur-slot, .murmur-slot:hover, .murmur-slot:focus { padding: 0; border: none; background-color: transparent; }
-.murmur-plate { border-radius: 20px; background-color: #f4f7fb; }
-.murmur-dot { width: 4px; height: 4px; border-radius: 2px; background-color: #ffffff; }
-.murmur-light .murmur-dot { background-color: #11141c; }
-.murmur-line { width: 1px; height: 40px; margin: 0 13px; background-color: rgba(255, 255, 255, 0.2); }
-.murmur-light .murmur-line { background-color: rgba(20, 30, 60, 0.18); }
-.murmur-name { padding: 6px 12px; border-radius: 10px; background-color: rgba(24, 27, 38, 0.94); color: #ffffff; font-size: 13px; font-weight: 500; }
+.sheen-shade { border-radius: 27px; background-color: rgba(20, 23, 34, 0.6); box-shadow: 0 10px 34px 0 rgba(0, 0, 8, 0.45); }
+.sheen-row { padding: 11px; }
+.sheen-apps { spacing: 8px; }
+.sheen-slot, .sheen-slot:hover, .sheen-slot:focus { padding: 0; border: none; background-color: transparent; }
+.sheen-plate { border-radius: 20px; background-color: #f4f7fb; }
+.sheen-dot { width: 4px; height: 4px; border-radius: 2px; background-color: #ffffff; }
+.sheen-light .sheen-dot { background-color: #11141c; }
+.sheen-line { width: 1px; height: 40px; margin: 0 13px; background-color: rgba(255, 255, 255, 0.2); }
+.sheen-light .sheen-line { background-color: rgba(20, 30, 60, 0.18); }
+.sheen-name { padding: 6px 12px; border-radius: 10px; background-color: rgba(24, 27, 38, 0.94); color: #ffffff; font-size: 13px; font-weight: 500; }
 
-.murmur-tile { height: 56px; border-radius: 16px; padding: 0; border: none; background-color: rgba(255, 255, 255, 0.1); transition-duration: 160ms; }
-.murmur-tile:hover, .murmur-tile:open { background-color: rgba(255, 255, 255, 0.18); }
-.murmur-tile:focus { box-shadow: inset 0 0 0 2px #6fdcc8; }
-.murmur-light .murmur-tile { background-color: rgba(20, 30, 60, 0.08); }
-.murmur-light .murmur-tile:hover, .murmur-light .murmur-tile:open { background-color: rgba(20, 30, 60, 0.14); }
-.murmur-tile-row { spacing: 9px; padding: 0 6px 0 8px; }
-.murmur-music-tile { width: 296px; }
-.murmur-tile-title { font-size: 13.5px; font-weight: 600; }
-.murmur-tile-note { font-size: 12px; color: rgba(255, 255, 255, 0.72); }
-.murmur-light .murmur-tile-note { color: rgba(17, 20, 28, 0.74); }
-.murmur-cover-small { width: 40px; height: 40px; border-radius: 10px; background-size: cover; background-color: #1fae5a; }
-.murmur-mini { width: 32px; height: 40px; border-radius: 10px; padding: 0; border: none; background-color: transparent; color: inherit; transition-duration: 140ms; }
-.murmur-mini:hover, .murmur-mini:focus { background-color: rgba(255, 255, 255, 0.18); }
-.murmur-light .murmur-mini:hover, .murmur-light .murmur-mini:focus { background-color: rgba(20, 30, 60, 0.13); }
-.murmur-mini StIcon { icon-size: 17px; }
+.sheen-tile { height: 56px; border-radius: 16px; padding: 0; border: none; background-color: rgba(255, 255, 255, 0.1); transition-duration: 160ms; }
+.sheen-tile:hover, .sheen-tile:open { background-color: rgba(255, 255, 255, 0.18); }
+.sheen-tile:focus { box-shadow: inset 0 0 0 2px #6fdcc8; }
+.sheen-light .sheen-tile { background-color: rgba(20, 30, 60, 0.08); }
+.sheen-light .sheen-tile:hover, .sheen-light .sheen-tile:open { background-color: rgba(20, 30, 60, 0.14); }
+.sheen-tile-row { spacing: 9px; padding: 0 6px 0 8px; }
+.sheen-music-tile { width: 296px; }
+.sheen-tile-title { font-size: 13.5px; font-weight: 600; }
+.sheen-tile-note { font-size: 12px; color: rgba(255, 255, 255, 0.72); }
+.sheen-light .sheen-tile-note { color: rgba(17, 20, 28, 0.74); }
+.sheen-cover-small { width: 40px; height: 40px; border-radius: 10px; background-size: cover; background-color: #1fae5a; }
+.sheen-mini { width: 32px; height: 40px; border-radius: 10px; padding: 0; border: none; background-color: transparent; color: inherit; transition-duration: 140ms; }
+.sheen-mini:hover, .sheen-mini:focus { background-color: rgba(255, 255, 255, 0.18); }
+.sheen-light .sheen-mini:hover, .sheen-light .sheen-mini:focus { background-color: rgba(20, 30, 60, 0.13); }
+.sheen-mini StIcon { icon-size: 17px; }
 
-.murmur-panel { border-radius: 28px; }
-.murmur-glow { border-radius: 28px; }
-.murmur-music { width: 290px; padding: 20px; }
-.murmur-cover { width: 290px; height: 290px; border-radius: 18px; background-size: cover; background-color: rgba(255, 255, 255, 0.1); }
-.murmur-title { font-size: 18px; font-weight: 700; margin-top: 18px; }
-.murmur-artist { font-size: 14.5px; font-weight: 500; color: rgba(255, 255, 255, 0.74); margin-bottom: 8px; }
-.murmur-light .murmur-artist, .murmur-light .murmur-times { color: rgba(17, 20, 28, 0.74); }
-.murmur-times { font-size: 11.5px; font-weight: 500; font-feature-settings: "tnum"; color: rgba(255, 255, 255, 0.72); }
-.murmur-panel .slider { height: 20px; color: #ffffff; -barlevel-height: 6px; -barlevel-background-color: rgba(255, 255, 255, 0.2); -barlevel-active-background-color: #ffffff; -slider-handle-radius: 7px; -slider-handle-border-width: 0; }
-.murmur-light .slider { color: #11141c; -barlevel-background-color: rgba(20, 30, 60, 0.16); -barlevel-active-background-color: #11141c; }
-.murmur-keys { spacing: 7px; margin: 4px 0 6px 0; }
-.murmur-key { width: 46px; height: 46px; border-radius: 23px; padding: 0; border: none; background-color: transparent; color: inherit; transition-duration: 140ms; }
-.murmur-key:hover, .murmur-key:focus { background-color: rgba(255, 255, 255, 0.14); }
-.murmur-light .murmur-key:hover, .murmur-light .murmur-key:focus { background-color: rgba(20, 30, 60, 0.1); }
-.murmur-key:checked { color: #6fdcc8; }
-.murmur-light .murmur-key:checked { color: #0b7f74; }
-.murmur-key StIcon { icon-size: 20px; }
-.murmur-key.main { width: 60px; height: 60px; border-radius: 30px; }
-.murmur-key.main StIcon { icon-size: 32px; }
-.murmur-volume { spacing: 12px; }
-.murmur-volume StIcon { icon-size: 16px; }
+.sheen-panel { border-radius: 28px; }
+.sheen-glow { border-radius: 28px; }
+.sheen-music { width: 290px; padding: 20px; }
+.sheen-cover { width: 290px; height: 290px; border-radius: 18px; background-size: cover; background-color: rgba(255, 255, 255, 0.1); }
+.sheen-title { font-size: 18px; font-weight: 700; margin-top: 18px; }
+.sheen-artist { font-size: 14.5px; font-weight: 500; color: rgba(255, 255, 255, 0.74); margin-bottom: 8px; }
+.sheen-light .sheen-artist, .sheen-light .sheen-times { color: rgba(17, 20, 28, 0.74); }
+.sheen-times { font-size: 11.5px; font-weight: 500; font-feature-settings: "tnum"; color: rgba(255, 255, 255, 0.72); }
+.sheen-panel .slider { height: 20px; color: #ffffff; -barlevel-height: 6px; -barlevel-background-color: rgba(255, 255, 255, 0.2); -barlevel-active-background-color: #ffffff; -slider-handle-radius: 7px; -slider-handle-border-width: 0; }
+.sheen-light .slider { color: #11141c; -barlevel-background-color: rgba(20, 30, 60, 0.16); -barlevel-active-background-color: #11141c; }
+.sheen-keys { spacing: 7px; margin: 4px 0 6px 0; }
+.sheen-key { width: 46px; height: 46px; border-radius: 23px; padding: 0; border: none; background-color: transparent; color: inherit; transition-duration: 140ms; }
+.sheen-key:hover, .sheen-key:focus { background-color: rgba(255, 255, 255, 0.14); }
+.sheen-light .sheen-key:hover, .sheen-light .sheen-key:focus { background-color: rgba(20, 30, 60, 0.1); }
+.sheen-key:checked { color: #6fdcc8; }
+.sheen-light .sheen-key:checked { color: #0b7f74; }
+.sheen-key StIcon { icon-size: 20px; }
+.sheen-key.main { width: 60px; height: 60px; border-radius: 30px; }
+.sheen-key.main StIcon { icon-size: 32px; }
+.sheen-volume { spacing: 12px; }
+.sheen-volume StIcon { icon-size: 16px; }

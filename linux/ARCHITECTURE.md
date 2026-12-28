@@ -1,6 +1,6 @@
 # Architecture
 
-Murmur is one GNOME Shell extension. It runs inside the desktop's own process, so it does little,
+Sheen is one GNOME Shell extension. It runs inside the desktop's own process, so it does little,
 waits for nothing, and leaves nothing behind when it is switched off.
 
 ## Code map
@@ -18,7 +18,7 @@ Each module uses only those below it.
 | `palette.js` | The tint for dark and for light. Other colours are in `stylesheet.css` |
 | `song.js` | The song that tile and panel share, with its cover |
 | `media.js` | The adapter to media players, over MPRIS on the session bus |
-| `cover.js` | Downloading covers and keeping at most 60 of them, in `~/.cache/murmur/covers` |
+| `cover.js` | Downloading covers and keeping at most 60 of them, in `~/.cache/sheen/covers` |
 | `track.js` | Rules without a desktop: reading a song, times, repeat, a cover's colour |
 
 `tools/desktop` runs all of it in a desktop of its own, `tests/fakePlayer.js` stands in for Spotify

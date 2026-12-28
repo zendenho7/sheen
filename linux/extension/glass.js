@@ -38,7 +38,7 @@ cogl_color_out = vec4(min(seen, vec3(1.0)), 1.0) * (1.0 - smoothstep(-0.8, 0.2, 
 `;
 
 const GlassEffect = GObject.registerClass(
-class MurmurGlassEffect extends Shell.GLSLEffect {
+class SheenGlassEffect extends Shell.GLSLEffect {
     vfunc_build_pipeline() {
         this.add_glsl_snippet(Cogl.SnippetHook.FRAGMENT, DECLARATIONS, CODE, false);
     }
@@ -50,7 +50,7 @@ class MurmurGlassEffect extends Shell.GLSLEffect {
 });
 
 export const Glass = GObject.registerClass(
-class MurmurGlass extends St.Widget {
+class SheenGlass extends St.Widget {
     /**
      * `radius` is in pixels. With `windows`, those open now show through as well as the wallpaper,
      * which draws each a second time: only for what is open for a short time.

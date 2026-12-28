@@ -1,6 +1,6 @@
 {
-  "uuid": "murmur@zen.local",
-  "name": "Murmur",
+  "uuid": "sheen@zen.local",
+  "name": "Sheen",
   "description": "A floating glass dock whose live tiles open into panels. The first tile controls Spotify.",
   "shell-version": ["50"],
   "url": ""

@@ -1,17 +1,17 @@
 //! Work done away from the interface: files, network, pictures. Each job sends its result back.
-use smooth_core::agents::Agent;
-use smooth_core::color::Color;
-use smooth_core::date::{self, Date};
-use smooth_core::feeds::{self, Town, Weather};
-use smooth_core::i18n::tr;
-use smooth_core::ics::{self, Event};
-use smooth_core::removal::Remove;
-use smooth_core::stash::{is_shot, Picture, StashKind};
-use smooth_core::usage::{self, Plan};
-use smooth_platform as os;
-use smooth_platform::image::Pixels;
-use smooth_platform::util::{data_dir, hwnd, thread, to_local};
-use smooth_platform::Post;
+use sheen_core::agents::Agent;
+use sheen_core::color::Color;
+use sheen_core::date::{self, Date};
+use sheen_core::feeds::{self, Town, Weather};
+use sheen_core::i18n::tr;
+use sheen_core::ics::{self, Event};
+use sheen_core::removal::Remove;
+use sheen_core::stash::{is_shot, Picture, StashKind};
+use sheen_core::usage::{self, Plan};
+use sheen_platform as os;
+use sheen_platform::image::Pixels;
+use sheen_platform::util::{data_dir, hwnd, thread, to_local};
+use sheen_platform::Post;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -47,7 +47,7 @@ pub enum Msg {
     /// Installed apps changed on this computer.
     AppsChanged,
     /// What is pinned to the Windows taskbar.
-    Pins(Vec<smooth_core::tasks::Shortcut>),
+    Pins(Vec<sheen_core::tasks::Shortcut>),
     Name(String, String),
     Recent(Vec<(String, String)>),
     Files(String, Vec<os::files::Hit>),
@@ -180,7 +180,7 @@ fn keep_picture(p: &Pixels, png: Option<&[u8]>, from: &str) -> Option<Copied> {
             let what = if shot { tr("Screenshot") } else { tr("Picture") };
             let path = own.join(format!("{what} {}.png", date::stamp(os::util::local_now())));
             match png {
-                Some(b) => smooth_core::store::write_atomic(&path, b).ok()?,
+                Some(b) => sheen_core::store::write_atomic(&path, b).ok()?,
                 None => os::image::save_png(&path, p).ok()?,
             }
             path
@@ -235,7 +235,7 @@ pub fn apps(link: &Link) {
         let mut v = os::apps::installed();
         for g in os::apps::steam() {
             // Keep the Start shortcut and let the manifest supply the game folder.
-            if let Some(a) = v.iter_mut().find(|a| smooth_core::tasks::same_steam_game(&a.id, &a.name, &g.id, &g.name)) {
+            if let Some(a) = v.iter_mut().find(|a| sheen_core::tasks::same_steam_game(&a.id, &a.name, &g.id, &g.name)) {
                 if a.id == g.id && a.place.is_empty() {
                     a.place = g.place;
                 }
@@ -243,7 +243,7 @@ pub fn apps(link: &Link) {
                 v.push(g);
             }
         }
-        v.sort_by_key(|a| a.name.chars().flat_map(|c| smooth_core::search::fold(c).to_lowercase()).collect::<String>());
+        v.sort_by_key(|a| a.name.chars().flat_map(|c| sheen_core::search::fold(c).to_lowercase()).collect::<String>());
         // A newer scan has started in the meantime.
         if APPS.load(SeqCst) == turn {
             link.send(Msg::Apps(v));
@@ -326,8 +326,8 @@ pub fn weather(link: &Link, t: &Town) {
 }
 pub fn towns(link: &Link, name: &str) {
     // It knows `zh`, but not `zh-tw`.
-    let lang = smooth_core::i18n::language_code().split('-').next().unwrap_or("en");
-    let url = format!("https://geocoding-api.open-meteo.com/v1/search?count=6&language={lang}&name={}", smooth_core::search::encode(name));
+    let lang = sheen_core::i18n::language_code().split('-').next().unwrap_or("en");
+    let url = format!("https://geocoding-api.open-meteo.com/v1/search?count=6&language={lang}&name={}", sheen_core::search::encode(name));
     let link = link.clone();
     thread("towns", move || link.send(Msg::Towns(os::web::get(&url).map(|j| feeds::towns(&j)).unwrap_or_default())));
 }
@@ -343,7 +343,7 @@ pub fn calendars(link: &Link, urls: Vec<String>) {
             let copy = dir.join(format!("{:016x}.ics", hash(u)));
             let text = match os::web::get(u) {
                 Ok(t) if t.contains("BEGIN:VCALENDAR") => {
-                    let _ = smooth_core::store::write_atomic(&copy, t.as_bytes());
+                    let _ = sheen_core::store::write_atomic(&copy, t.as_bytes());
                     t
                 }
                 _ => std::fs::read_to_string(&copy).unwrap_or_default(),
@@ -401,11 +401,11 @@ pub fn agents(link: &Link) {
     let link = link.clone();
     thread("agents", move || {
         let rows = os::agents::root().and_then(|r| os::agents::read(&r));
-        link.send(Msg::Agents(rows.map(|r| smooth_core::agents::agents(&r))));
+        link.send(Msg::Agents(rows.map(|r| sheen_core::agents::agents(&r))));
     });
 }
 /// Reads the limits the tools left on this computer, and whatever else the settings name.
-pub fn limits(link: &Link, cfg: &smooth_core::config::Ai) {
+pub fn limits(link: &Link, cfg: &sheen_core::config::Ai) {
     let (link, cfg) = (link.clone(), cfg.clone());
     thread("limits", move || {
         let f = claude_file();
@@ -515,7 +515,7 @@ pub fn wallpaper(link: &Link, main: (i32, i32), screens: Vec<(isize, i32, i32, i
     let link = link.clone();
     thread("wallpaper", move || {
         let small = os::wallpaper::pixels(&os::wallpaper::current(main.0, main.1), 320, 180);
-        let accent = smooth_core::color::accent(&small.rgba());
+        let accent = sheen_core::color::accent(&small.rgba());
         let blurred = screens
             .into_iter()
             .map(|(id, x, y, w, h)| {

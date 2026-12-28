@@ -1,7 +1,7 @@
 //! Every parser gets damaged versions of what it expects. None may panic or run for long: what
 //! they read comes from the network, from other programs and from people.
-use smooth_core::date::Date;
-use smooth_core::*;
+use sheen_core::date::Date;
+use sheen_core::*;
 
 /// Small and repeatable (xorshift).
 struct Dice(u64);
@@ -74,7 +74,7 @@ fn network_answers() {
 fn releases() {
     feed(
         &[
-            r##"{"tag_name":"v0.3.0","html_url":"https://github.com/fursonek/smooth/releases/tag/v0.3.0","body":"Hi\n## New\n- **a** [b](c) `d`\n  e","assets":[{"name":"smooth.exe","size":3000000,"digest":"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","url":"https://api.github.com/repos/fursonek/smooth/releases/assets/1","browser_download_url":"https://github.com/fursonek/smooth/releases/download/v0.3.0/smooth.exe"}]}"##,
+            r##"{"tag_name":"v0.3.0","html_url":"https://github.com/zendenho7/sheen/releases/tag/v0.3.0","body":"Hi\n## New\n- **a** [b](c) `d`\n  e","assets":[{"name":"sheen.exe","size":3000000,"digest":"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","url":"https://api.github.com/repos/zendenho7/sheen/releases/assets/1","browser_download_url":"https://github.com/zendenho7/sheen/releases/download/v0.3.0/sheen.exe"}]}"##,
         ],
         |t| drop(release::read(t)),
     );
@@ -101,8 +101,8 @@ fn plan_limits() {
         ],
         |t| usage::own(t, "file", 0).into_iter().for_each(look),
     );
-    feed(&[r#"<toast><visual><image placement="appLogoOverride" hint-crop="circle" src="file:///C%3A/a%C4%85.png"/></visual></toast>"#], |t| drop(smooth_core::toast::face(t)));
-    feed(&[r#"<toast activationType="protocol" launch="ms-settings:a&amp;b"><visual/></toast>"#], |t| drop(smooth_core::toast::link(t)));
+    feed(&[r#"<toast><visual><image placement="appLogoOverride" hint-crop="circle" src="file:///C%3A/a%C4%85.png"/></visual></toast>"#], |t| drop(sheen_core::toast::face(t)));
+    feed(&[r#"<toast activationType="protocol" launch="ms-settings:a&amp;b"><visual/></toast>"#], |t| drop(sheen_core::toast::link(t)));
     feed(
         &[
             r#"{"timestamp":"2026-12-24T10:00:00Z","type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":81.0,"window_minutes":300,"resets_at":1782300000},"secondary":{"used_percent":61.0,"window_minutes":10080,"resets_in_seconds":4000},"plan_type":"plus"}}}"#,
@@ -130,7 +130,7 @@ fn typed_text() {
 }
 
 fn toml_of(c: &config::Config) -> String {
-    let p = std::env::temp_dir().join(format!("smooth-garbage-{}.toml", std::process::id()));
+    let p = std::env::temp_dir().join(format!("sheen-garbage-{}.toml", std::process::id()));
     c.save(&p).unwrap();
     let t = std::fs::read_to_string(&p).unwrap();
     let _ = std::fs::remove_file(p);

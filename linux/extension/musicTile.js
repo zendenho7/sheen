@@ -7,7 +7,7 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 /** A round button with a symbolic icon. */
-export function iconButton(icon, name, pressed, styleClass = 'murmur-key') {
+export function iconButton(icon, name, pressed, styleClass = 'sheen-key') {
     const button = new St.Button({
         style_class: styleClass, can_focus: true, accessible_name: name, y_align: Clutter.ActorAlign.CENTER,
         child: new St.Icon({icon_name: icon}),
@@ -23,25 +23,25 @@ export function showCover(actor, path) {
 }
 
 export const MusicTile = GObject.registerClass(
-class MurmurMusicTile extends St.Button {
+class SheenMusicTile extends St.Button {
     /** `song` is the shared `Song`; `openSpotify` runs when there is nothing to play. */
     constructor(song, openSpotify) {
-        super({style_class: 'murmur-tile murmur-music-tile', can_focus: true, accessible_name: 'Now playing'});
-        const row = new St.BoxLayout({style_class: 'murmur-tile-row', x_expand: true});
+        super({style_class: 'sheen-tile sheen-music-tile', can_focus: true, accessible_name: 'Now playing'});
+        const row = new St.BoxLayout({style_class: 'sheen-tile-row', x_expand: true});
         this.set_child(row);
-        this._cover = new St.Widget({style_class: 'murmur-cover-small', y_align: Clutter.ActorAlign.CENTER});
+        this._cover = new St.Widget({style_class: 'sheen-cover-small', y_align: Clutter.ActorAlign.CENTER});
         const words = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER,
         });
-        this._title = new St.Label({style_class: 'murmur-tile-title'});
-        this._artist = new St.Label({style_class: 'murmur-tile-note'});
+        this._title = new St.Label({style_class: 'sheen-tile-title'});
+        this._artist = new St.Label({style_class: 'sheen-tile-note'});
         for (const label of [this._title, this._artist]) {
             label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             words.add_child(label);
         }
         this._play = iconButton('media-playback-start-symbolic', 'Play or pause',
-            () => song.player ? song.media.playPause() : openSpotify(), 'murmur-mini');
-        this._next = iconButton('media-skip-forward-symbolic', 'Next song', () => song.media.next(), 'murmur-mini');
+            () => song.player ? song.media.playPause() : openSpotify(), 'sheen-mini');
+        this._next = iconButton('media-skip-forward-symbolic', 'Next song', () => song.media.next(), 'sheen-mini');
         [this._cover, words, this._play, this._next].forEach(part => row.add_child(part));
 
         song.connectObject('changed', () => this._show(song), this);

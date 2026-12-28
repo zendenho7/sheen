@@ -115,56 +115,56 @@ dependencies = [
 ]
 
 [[package]]
-name = "smooth-compose"
+name = "sheen-compose"
 version = "0.6.0"
 dependencies = [
- "smooth-motion",
- "smooth-shapes",
+ "sheen-motion",
+ "sheen-shapes",
  "windows",
  "windows-core",
  "windows-numerics",
 ]
 
 [[package]]
-name = "smooth-core"
+name = "sheen-core"
 version = "0.6.0"
 dependencies = [
  "serde",
  "serde_json",
- "smooth-shapes",
+ "sheen-shapes",
  "toml 0.9.12+spec-1.1.0",
 ]
 
 [[package]]
-name = "smooth-motion"
+name = "sheen-motion"
 version = "0.6.0"
 
 [[package]]
-name = "smooth-platform"
+name = "sheen-platform"
 version = "0.6.0"
 dependencies = [
- "smooth-core",
+ "sheen-core",
  "windows",
  "windows-collections",
  "windows-core",
 ]
 
 [[package]]
-name = "smooth-shapes"
+name = "sheen-shapes"
 version = "0.6.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
-name = "smooth-shell"
+name = "sheen-shell"
 version = "0.6.0"
 dependencies = [
  "serde_json",
- "smooth-compose",
- "smooth-core",
- "smooth-motion",
- "smooth-platform",
+ "sheen-compose",
+ "sheen-core",
+ "sheen-motion",
+ "sheen-platform",
  "windows",
  "windows-core",
  "windows-numerics",

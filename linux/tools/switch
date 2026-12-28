@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Puts Murmur in the place of Ubuntu's dock, or Ubuntu's dock back.
+# Puts Sheen in the place of Ubuntu's dock, or Ubuntu's dock back.
 #   tools/switch install   copy it into your account; nothing changes on the screen
-#   tools/switch on        Murmur from the next login on
+#   tools/switch on        Sheen from the next login on
 #   tools/switch off       Ubuntu's dock again, at once
 set -euo pipefail
-id=murmur@zen.local ubuntu=ubuntu-dock@ubuntu.com
+id=sheen@zen.local ubuntu=ubuntu-dock@ubuntu.com
 place=${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/$id
 root=$(cd "$(dirname "$0")/.." && pwd)
 
@@ -28,7 +28,7 @@ install)
 on)
     [ -d "$place" ] || { echo "Run tools/switch install first."; exit 1; }
     swap "$ubuntu" "$id"
-    echo "Murmur is on. Log out and in to see it. Until then there is no dock on the screen." ;;
+    echo "Sheen is on. Log out and in to see it. Until then there is no dock on the screen." ;;
 off)
     swap "$id" "$ubuntu"
     echo "Ubuntu's dock is back." ;;

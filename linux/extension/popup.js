@@ -53,7 +53,7 @@ export class Popup {
             reactive: true, can_focus: true, x: monitor.x, y: monitor.y, width: monitor.width, height: monitor.height,
         });
         const panel = new St.Widget({
-            style_class: 'murmur-panel', reactive: true, layout_manager: new Clutter.BinLayout(),
+            style_class: 'sheen-panel', reactive: true, layout_manager: new Clutter.BinLayout(),
         });
         const {tint, rim, name} = paletteNow();
         panel.add_style_class_name(name);

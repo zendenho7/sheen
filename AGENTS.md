@@ -202,7 +202,7 @@ any rule here, and deletes the old wording.
 5. **Propose, do not apply:** show the owner the rule, where it goes and why; write it after
    approval, as its own commit (`docs(agents): ...`).
 
-# Part 2 — murmur
+# Part 2 — sheen
 
 A GNOME Shell extension runs inside the desktop: a mistake in it can freeze or end the
 owner's session. So:
