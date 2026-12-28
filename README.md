@@ -2,10 +2,9 @@
 
 A floating glass desktop for Ubuntu and Windows 11, for one who works with agents and local models.
 
-> **Status:** early. On Linux, the dock, its tiles for music, agents, limits, local models and modes, and the
-> island are built. The Windows shell is [Smooth](https://github.com/fursonek/smooth) 0.6.0 under a new name, without
-> its readers for T3 Code, Claude and Codex, and with agents and limits from Starling instead. It still has Smooth's look
-> and icon, and has not been run on Windows yet.
+> **Status:** early. Ubuntu and Windows have the same dock and the same island. The Windows shell is made from
+> [Smooth](https://github.com/fursonek/smooth) 0.6.0 and still has its icon. GitHub runs every change on a Windows desktop,
+> but nobody has worked with it on Windows for a day yet.
 
 ## On Ubuntu
 
@@ -74,16 +73,20 @@ $ gsettings set org.gnome.desktop.background picture-uri "file://$PWD/design/wal
 
 ## On Windows 11
 
-There is no download yet. On the Ubuntu computer, `tools/share-windows` builds it and prints a line to paste into
-PowerShell on another computer in your Tailscale network; no GitHub account is needed there. Or
-[build it](CONTRIBUTING.md#building) on Windows, then start it beside your taskbar, which hides nothing and
-takes no keys:
+It is one file, `sheen.exe`. Open it, and it asks: **Install** puts it into your own programs, without an administrator,
+and starts it with Windows. **Only try it** leaves it beside your taskbar and changes nothing. Later versions come with a
+button in the island. To remove it, use *Installed apps* in Windows.
 
-```console
-> sheen.exe --try
-> sheen.exe --install     # copy it to your programs
-> sheen.exe --restore     # bring the Windows taskbar back
-```
+The file is not signed, so Windows may say that it protected your PC. *More info*, then *Run anyway*, opens it; a computer
+managed by a company may not allow that.
+
+There is no download before the first release. Until then `tools/share-windows` on the Ubuntu computer builds it and offers
+it to your other computers over Tailscale.
+
+- **The dock** comes when the pointer touches the bottom edge and leaves after it. **The island** is at the top. Over a window
+  it is a thin line that lets every click through; push the pointer against the top to get it back.
+- Smooth's bar with the pill in the middle is still there: switch off *Island at the top* under Settings → Bar.
+- If something goes wrong, `sheen.exe --restore` brings the Windows taskbar back.
 
 ## More
 

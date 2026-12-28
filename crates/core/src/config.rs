@@ -186,6 +186,8 @@ pub struct Look {
 #[serde(default)]
 pub struct Bar {
     pub edge: Edge,
+    /// The pill floats at the top of the screen instead of standing in the bar. Only with the bar at the bottom.
+    pub island: bool,
     pub order: Vec<Island>,
     pub all_screens: bool,
     /// Only with a bar on every screen.
@@ -211,6 +213,10 @@ pub struct Bar {
 }
 
 impl Bar {
+    /// Whether the pill is an island of its own, apart from the bar.
+    pub fn apart(&self) -> bool {
+        self.island && self.edge == Edge::Bottom
+    }
     pub fn toggle_tray_pin(&mut self, key: &str) {
         if self.tray_pins.iter().any(|k| k == key) {
             self.tray_pins.retain(|k| k != key);
@@ -337,11 +343,12 @@ impl Default for Bar {
         use Island::*;
         Self {
             edge: Edge::Bottom,
-            order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Island::Agents, Ai],
+            island: true,
+            order: vec![Apps, Island::Agents, Ai, Pill, Memory, Cpu, Status],
             all_screens: true,
             apps_on: AppsOn::Everywhere,
             floating_panels: false,
-            hide: Hide::Never,
+            hide: Hide::Always,
             reserve_space: true,
             icon_size: 26.0,
             magnify: true,

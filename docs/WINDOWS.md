@@ -173,6 +173,28 @@ The bar reserves its strip as an ordinary app bar, so maximised windows end abov
 When our tray host forwards an app bar message to Explorer, it re-allocates the shared `APPBARDATA` block for Explorer's process and
 copies Explorer's updated rectangle back, so in-process, elevated, and third-party app bars work without spawning helper processes.
 
+## The island and the dock
+
+With `bar.island` on, and the bar at the bottom, the pill is an island of its own at the top (`Bar::apart` in `core/config.rs`). What holds:
+
+- **It is whole, a line, or gone** (`Isle` in `shell/overlay.rs`). A window under it makes it a line of 130 by 5 that lets clicks through.
+  What passes, such as a message or the volume, brings it back; so does the pointer. In full screen only the volume does.
+- **The top is pushed, not touched.** A thread along the edge, as at the bottom, would take clicks from the tabs of a maximised browser. So
+  while the island is a line, the host window asks for raw mouse input (`win::listen_for_push`), which goes on when the pointer cannot:
+  50 counts upwards within half a second are a push, as on Ubuntu. Over a remote connection there are no such counts, and being at the
+  edge for some moves has to do.
+- **It has colours of its own** (`State::pal_of`), dark whatever the theme, and copies nothing from behind it. What grows out of it has them too.
+- **What belongs to it hangs under it and does not call the dock** (`at_the_top`). Everything else stands on the dock.
+- **The dock is one glass** (`lay_base`) with the islands as flat tiles on it, and comes and goes as one. Its measures are Ubuntu's.
+
+With `bar.island` off, everything is as in Smooth, and as described below.
+
+## Installing
+
+A file that was only downloaded asks on its first page whether to install it (`install::offered`). Until then it runs as with `--try`. The
+installed copy is written anew, not copied, or Windows' mark for downloads would come along. It is started with `--after <pid>` and waits for
+the download to end. A download that is opened while there is an installed copy takes its place. `--here` starts a file as it is.
+
 ## Hiding
 
 What a screen shows of the bar is one of four things (`Side` in `shell/overlay.rs`): all of it, only the pill, only a panel in the middle
@@ -287,6 +309,10 @@ Every file is written next to the old one and then swapped in, so a power cut le
 
 ## Trying things
 
+- `tools/windows-desktop.ps1` drives a real desktop with the mouse, checks the island, the dock and the installation, and keeps a picture of
+  each step. GitHub runs it for `main` and for branches named `try/…`; the pictures are under `pictures` there:
+  `gh run download -n pictures`. It installs Sheen for the current user, so do not run it on a computer in use. That computer has no
+  graphics card, so glass looks solid there.
 - `sheen --try` starts beside the taskbar and takes no keys.
 - `sheen --render <view> out.png [light] [pl|ru] [scale=1.5] [wall=picture.jpg]` paints one view with made-up data and no window: `bar`, `home`,
   `month`, `notes`, `start`, `search`, `clips`, `clips-pictures`, `shot`, `quick`, `wifi`, `sound`, `weather`, `switcher`, `settings-look`, `widget-ai`, `agents`, `agents-unpaired`, `pill-timer`, `update`, `updating`…

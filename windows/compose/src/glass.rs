@@ -35,6 +35,8 @@ pub enum Backdrop {
     /// The wallpaper, blurred once. Placed at the origin of the overlay.
     Wallpaper(CompositionBrush),
     Solid,
+    /// Nothing: it lies on other glass and only tints it.
+    None,
 }
 
 pub struct GlassStyle {
@@ -102,6 +104,7 @@ pub struct Glass {
     values: RefCell<[Animated; 5]>,
     visible: Cell<bool>,
     pressed: Cell<bool>,
+    shaded: Cell<bool>,
     lifted: Cell<f32>,
     fade_until: Cell<Option<Instant>>,
     /// Blurs what other glass of the same window shows underneath.
@@ -178,6 +181,7 @@ impl Glass {
             values: RefCell::new([Animated::new(0.0); 5]),
             visible: Cell::new(false),
             pressed: Cell::new(false),
+            shaded: Cell::new(true),
             lifted: Cell::new(0.0),
             fade_until: Cell::new(None),
             frost: RefCell::new(None),
@@ -218,7 +222,9 @@ impl Glass {
             }
             Backdrop::Wallpaper(b) => self.backdrop.SetBrush(b)?,
             Backdrop::Solid => self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?,
+            Backdrop::None => {}
         }
+        self.backdrop.SetIsVisible(!matches!(s.backdrop, Backdrop::None))?;
         if let Some(f) = &*self.frost.borrow() {
             let live = matches!(s.backdrop, Backdrop::Live);
             if live {
@@ -260,6 +266,13 @@ impl Glass {
         self.shadow.StartAnimation(h!("Size"), &expr(&HSTRING::from(format!("Vector2(g.w + {}, g.h + {})", r * 2.0, r * 2.0)))?)
     }
 
+    /// Whether it casts a shadow. Something as thin as a line looks smeared with one.
+    pub fn shade(&self, on: bool, time: Duration) -> Result<()> {
+        if self.shaded.replace(on) == on {
+            return Ok(());
+        }
+        fade(&self.shadow, None, on as u8 as f32, time, Duration::ZERO)
+    }
     pub fn resize_overlay(&self, w: f32, h: f32) -> Result<()> {
         let s = Vector2 { X: w, Y: h };
         self.rim.SetSize(s)?;

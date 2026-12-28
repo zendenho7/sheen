@@ -2,7 +2,7 @@
 //! what the change touched. Between events it sleeps.
 use crate::icons::FACE;
 use crate::jobs::{self, Link, Loader, Msg, StatsAsk};
-use crate::overlay::{in_the_middle, Overlay, Panel, Scene, Shown, Side, Slot};
+use crate::overlay::{at_the_top, in_the_middle, Isle, Overlay, Panel, Scene, Shown, Side, Slot};
 use crate::state::*;
 use crate::surface::{Place, Poke, LEAP};
 use crate::update::Answer;
@@ -92,6 +92,8 @@ struct TrayMenu {
 
 /// After this many failures the taskbar comes back while we keep trying.
 const GIVE_BACK: u32 = 3;
+/// How long the island stays after the pointer has left the top.
+const LINGER: Duration = Duration::from_millis(900);
 /// How long a login code is offered.
 const CODE: Duration = Duration::from_secs(45);
 /// How often to look for a new version, in milliseconds.
@@ -145,6 +147,8 @@ impl Services {
 pub struct Run {
     /// Beside the Windows taskbar: no keys taken, nothing hidden.
     pub trial: bool,
+    /// It was only downloaded, so it asks whether to install itself.
+    pub offer: bool,
     /// Never take the keyboard; for automatic checks.
     pub hands_off: bool,
     /// Only on these screens: the first is bit 0. None of them means whatever the settings say.
@@ -199,6 +203,10 @@ pub struct App {
     reached: Vec<isize>,
     /// The screen where the pointer called the bar back.
     pub revealed: Option<isize>,
+    /// Screens where a window lies under the island at the top.
+    under: Vec<isize>,
+    /// The screen where the pointer was pushed against the top, and until when that counts without it.
+    called: Option<(isize, Instant)>,
     pub game: bool,
     visible: bool,
     /// The player whose sound moves the bars.
@@ -308,6 +316,8 @@ impl App {
             covered: vec![],
             reached: vec![],
             revealed: None,
+            under: vec![],
+            called: None,
             game: false,
             visible: true,
             listening: None,
@@ -354,7 +364,8 @@ impl App {
             a.at(t, now);
         }
         a.arrived();
-        if !a.st.cfg.general.welcomed && !run.hands_off {
+        a.st.offer = run.offer;
+        if (run.offer || !a.st.cfg.general.welcomed) && !run.hands_off {
             a.open(What::Welcome(0), None, None);
         }
         Ok(a)
@@ -799,6 +810,7 @@ impl App {
             }
             Ev::Call(Call::Quit) => self.quit(),
             Ev::Call(Call::Show) => self.open(What::Settings(Page::General), None, None),
+            Ev::Pushed(x, y) => self.pushed(x, y),
             Ev::Drop(h, files, text) => self.dropped(h, files, text),
             Ev::Drag(h, at) => self.dragged(h, at),
             Ev::Ask(h, n, a) => self.asked(h, n, a),
@@ -1177,6 +1189,7 @@ impl App {
             reduced: !sys.animations,
         };
         self.st.pal = Palette::new(dark, accent, cfg.look.tint);
+        self.st.isle = Palette::island(accent);
     }
     /// Without transparency in Windows there is nothing to blur.
     fn solid(&self) -> bool {
@@ -1325,7 +1338,7 @@ impl App {
     /// Keep maximised windows off the bar, or keep an eye on whether they reach it.
     fn reserve(&mut self) {
         let c = &self.st.cfg;
-        wins::FOLLOW.store(c.bar.hide == Hide::Covered, Relaxed);
+        wins::FOLLOW.store(c.bar.hide == Hide::Covered || c.bar.apart(), Relaxed);
         let on = c.bar.reserve_space && c.bar.hide == Hide::Never && c.general.replace_taskbar && !self.run.trial;
         for s in &mut self.screens {
             s.reserve(&self.st, on);
@@ -1429,7 +1442,11 @@ impl App {
         let front = if self.game && self.panel().is_some() && self.before != 0 && self.screens.iter().any(|s| s.input == foreground) { self.before } else { foreground };
         let mut covered: Vec<isize> = vec![];
         self.reached.clear();
+        self.under.clear();
         for s in &self.screens {
+            if self.st.cfg.bar.apart() && self.st.wins.iter().any(|w| !w.minimized && wins::reaches(w.hwnd, s.m.id, s.top_area())) {
+                self.under.push(s.m.id);
+            }
             let reaches = |w: &wins::Win| !w.minimized && wins::reaches(w.hwnd, s.m.id, s.area(&self.st));
             if self.st.cfg.bar.hide == Hide::Covered && self.st.wins.iter().any(reaches) {
                 self.reached.push(s.m.id);
@@ -1470,6 +1487,15 @@ impl App {
                 self.after(Tick::Look, 400);
             }
         }
+        if let Some((m, until)) = self.called {
+            // It stays while the pointer is anywhere along the top: whoever called it is on the way to it.
+            let near = self.screens.iter().any(|s| s.m.id == m && self.height(s).is_some_and(|y| (y as f32) < 72.0 * s.scale));
+            let now = Instant::now();
+            self.called = if near { Some((m, now + LINGER)) } else { self.called.filter(|_| now < until) }.filter(|_| !covered.contains(&m));
+            if self.called.is_some() {
+                self.after(Tick::Look, 250);
+            }
+        }
         self.covered = covered;
         // The settings stay open next to other windows, but not on top of a video.
         if self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Settings(_)) && wins::fullscreen(front) == Some(p.monitor)) {
@@ -1491,28 +1517,47 @@ impl App {
                 self.after(Tick::Look, 400);
             }
             let s = &self.screens[n];
+            let apart = self.st.cfg.bar.apart();
+            let top = |p: &Option<Panel>| p.as_ref().is_some_and(|p| p.monitor == id && at_the_top(&self.st, s.ctx, p));
+            let (panel_top, menu_top) = (top(&self.shown.panel), top(&self.shown.menu));
             let panel = self.shown.panel.as_ref().filter(|p| p.monitor == id).map(|p| in_the_middle(&p.what));
             let cargo = self.shown.cargo.as_ref().is_some_and(|c| s.concerns(c)) || self.taking.as_ref().is_some_and(|t| s.touches(t.size, t.at));
             let menu = self.shown.menu.as_ref().is_some_and(|p| p.monitor == id);
             // A screenshot preview can float above the pill while the other islands stay hidden.
             let shot = panel.is_some() && self.panel() == Some(&What::Shot);
             // Nor does the pill, while it is pointed at.
-            let pointed = s.side == Side::Pill && matches!(self.hover, Some((w, Slot::Bar(Island::Pill), _)) if w == s.input);
+            let pointed = (s.side == Side::Pill || apart && s.isle == Isle::Whole && !full) && matches!(self.hover, Some((w, Slot::Bar(Island::Pill), _)) if w == s.input);
             let side = Side::of(Scene {
                 away,
                 revealed: self.revealed == Some(id),
-                used: panel == Some(false) && !shot || panel.is_none() && menu,
+                used: panel == Some(false) && !shot && !panel_top || panel.is_none() && menu && !menu_top,
                 middle: panel == Some(true) || cargo || self.shown.picker.as_ref().is_some_and(|p| p.monitor == id),
-                news: pointed || shot || self.news(full),
+                news: !apart && (pointed || shot || self.news(full)),
             });
-            if s.side != side {
+            let isle = match () {
+                _ if !apart || pointed || panel_top || menu_top || self.news(full) => Isle::Whole,
+                _ if full => Isle::Gone,
+                _ if self.under.contains(&id) && self.called.is_none_or(|c| c.0 != id) => Isle::Line,
+                _ => Isle::Whole,
+            };
+            if s.side != side || s.isle != isle {
                 let from = self.along(&self.screens[n]);
-                self.screens[n].step_aside(&self.st, self.motion, side, from);
+                self.screens[n].step_aside(&self.st, self.motion, side, isle, from);
                 self.dirty |= topic::CLOCK;
             }
             if pointed {
                 self.after(Tick::Look, 400);
             }
+        }
+        let lines = self.screens.iter().filter(|s| s.isle == Isle::Line && self.visible && !self.game);
+        win::listen_for_push(self.host, lines.map(|s| (s.m.x, s.m.x + s.m.w, s.m.y)).collect());
+    }
+    /// The pointer was pushed against the top of a screen, where the island is only a line.
+    fn pushed(&mut self, x: i32, y: i32) {
+        let m = util::monitor_at(x, y);
+        if self.screens.iter().any(|s| s.m.id == m && s.isle == Isle::Line) {
+            self.called = Some((m, Instant::now() + LINGER));
+            self.look_around();
         }
     }
     /// Has the pill something to say that is worth coming out for? Over a video only the volume is.
@@ -1537,6 +1582,11 @@ impl App {
         let (x, y) = self.pointer();
         (util::monitor_at(x, y) == s.m.id).then_some(if self.st.cfg.bar.edge == Edge::Bottom { s.m.y + s.m.h - y } else { y - s.m.y })
     }
+    /// How far the pointer is from the top, if it is on that screen.
+    fn height(&self, s: &Overlay) -> Option<i32> {
+        let (x, y) = self.pointer();
+        (util::monitor_at(x, y) == s.m.id).then_some(y - s.m.y)
+    }
     /// Where along the bar the pointer is, if it is on that screen.
     fn along(&self, s: &Overlay) -> Option<f32> {
         let (x, y) = self.pointer();
@@ -1546,7 +1596,7 @@ impl App {
         self.depth(s).is_some_and(|d| (d as f32) <= (6.0 * s.scale).max(4.0))
     }
     fn near(&self, s: &Overlay) -> bool {
-        self.depth(s).is_some_and(|d| (d as f32) < 80.0 * s.scale)
+        self.depth(s).is_some_and(|d| (d as f32) < if self.st.cfg.bar.apart() { 112.0 } else { 80.0 } * s.scale)
     }
 
     fn power(&mut self) -> bool {
@@ -1608,13 +1658,17 @@ impl App {
         let island = match &what {
             What::Widget(i) => *i,
             What::Weather | What::Quick(_) => Island::Status,
-            What::Start if self.st.cfg.bar.floating_panels => Island::Apps,
+            What::Start if self.st.cfg.bar.floating_panels && !self.st.cfg.bar.apart() => Island::Apps,
             What::Windows(_) => Island::Apps,
             _ => Island::Pill,
         };
         let from = from.or_else(|| {
             let s = self.screen(monitor)?;
-            if !self.st.cfg.bar.floating_panels || crate::overlay::panel_owner(&what).is_none() {
+            // The agents are told at the top too, and there they open while the bar is away.
+            if self.st.cfg.bar.apart() && s.side != Side::Here && what == What::Widget(Island::Agents) {
+                return s.island(Island::Pill);
+            }
+            if crate::overlay::panel_owner(&what).is_none() || crate::overlay::grows_from(&self.st, &what).is_some() {
                 return s.island(island).or_else(|| s.island(Island::Pill));
             }
             // Keyboard shortcuts and deeper Quick settings pages use the same button as a click.
@@ -1735,7 +1789,7 @@ impl App {
         self.commit_field();
         self.set_field(None);
         self.forget_password();
-        if matches!(p.what, What::Welcome(_)) && !self.st.cfg.general.welcomed {
+        if matches!(p.what, What::Welcome(_)) && !self.st.cfg.general.welcomed && !self.st.offer {
             self.set(|c| c.general.welcomed = true);
         }
         let _ = self.to.audio.send(audio::Cmd::Watch(false));
@@ -2079,7 +2133,7 @@ impl App {
             }
             self.after(Tick::Restyle, 25);
         }
-        if was.general.size != now.general.size || was.bar.edge != now.bar.edge || was.bar.all_screens != now.bar.all_screens {
+        if was.general.size != now.general.size || was.bar.edge != now.bar.edge || was.bar.island != now.bar.island || was.bar.all_screens != now.bar.all_screens {
             let open = self.shown.panel.clone();
             self.start_over();
             // Stay in the settings while trying things out.

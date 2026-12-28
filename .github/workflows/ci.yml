@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [main]
+    branches: [main, "try/**"]
   pull_request:
 
 permissions:
@@ -40,6 +40,14 @@ jobs:
         with:
           name: sheen-x64
           path: target/release/sheen.exe
+      # On the desktop of this computer, with its mouse. The pictures are kept.
+      - timeout-minutes: 5
+        run: tools\windows-desktop.ps1 target\release\sheen.exe pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: pictures
 
   linux:
     runs-on: ubuntu-latest

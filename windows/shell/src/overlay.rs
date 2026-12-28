@@ -8,7 +8,7 @@ use crate::views;
 use crate::win;
 use sheen_compose::parts::{Frame, Lens};
 use sheen_compose::play::{Away, Carrier, Held, Touch};
-use sheen_compose::{Backdrop, Bitmap, Gfx, GlassStyle, Layer, Thumbs};
+use sheen_compose::{Backdrop, Bitmap, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
 use sheen_core::config::{Edge, Island};
 use sheen_core::{rect, Rect};
 use sheen_motion::Motion;
@@ -46,11 +46,8 @@ pub struct Cargo {
 
 /// Which island a panel grows out of, if it does.
 pub fn grows_from(st: &State, w: &What) -> Option<Island> {
-    if st.cfg.bar.floating_panels {
-        None
-    } else {
-        panel_owner(w)
-    }
+    // The island at the top has no neighbours that would have to make room, and the tiles of the dock stay as they are.
+    panel_owner(w).filter(|i| if st.cfg.bar.apart() { *i == Island::Pill } else { !st.cfg.bar.floating_panels })
 }
 
 /// The island that normally expands, even when the panel is set to float.
@@ -63,6 +60,20 @@ pub fn panel_owner(w: &What) -> Option<Island> {
 }
 pub fn in_the_middle(w: &What) -> bool {
     matches!(w, What::Settings(_) | What::Welcome(_) | What::Switcher)
+}
+
+/// Whether something open belongs to the island at the top, so that it does not call the bar.
+pub fn at_the_top(st: &State, ctx: Ctx, p: &Panel) -> bool {
+    st.cfg.bar.apart() && !in_the_middle(&p.what) && (panel_owner(&p.what) == Some(Island::Pill) || layout::hangs(st, ctx, p.from))
+}
+
+/// How much a screen shows of an island that floats at the top, apart from the bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Isle {
+    Whole,
+    /// A thin line over a window, which lets every click through.
+    Line,
+    Gone,
 }
 
 /// How much of the bar a screen shows.
@@ -142,6 +153,11 @@ pub struct Overlay {
     panels: ContainerVisual,
     touch: Touch,
     style: GlassStyle,
+    /// For the island at the top.
+    dark: GlassStyle,
+    /// For the tiles of the dock, and the glass they lie on.
+    tile: GlassStyle,
+    base: Option<(Glass, Carrier)>,
     wall: Option<Layer>,
     lens: Lens,
     thumbs: Thumbs,
@@ -168,6 +184,9 @@ pub struct Overlay {
     held: Option<Held>,
     region: Vec<(i32, i32, i32, i32, i32)>,
     pub side: Side,
+    /// The pill floats at the top, and how much of it there is.
+    apart: bool,
+    pub isle: Isle,
     /// The pill is out without the others, so it takes the middle of the screen.
     alone: bool,
     /// What was out of sight goes to its new place unseen.
@@ -199,7 +218,7 @@ impl Overlay {
         root.Children()?.InsertAtTop(&bars)?;
         root.Children()?.InsertAtTop(&panels)?;
         let o = Overlay {
-            ctx: Ctx { apps: 0, monitor: m.id, w: m.w as f32 / scale, h: m.h as f32 / scale },
+            ctx: Ctx { apps: 0, monitor: m.id, w: m.w as f32 / scale, h: m.h as f32 / scale, line: false },
             m: m.clone(),
             scale,
             show,
@@ -211,6 +230,9 @@ impl Overlay {
             panels,
             touch,
             style: GlassStyle::new(gfx, Backdrop::Solid, scale, Self::shadow(st))?,
+            dark: GlassStyle::new(gfx, Backdrop::Solid, scale, 0.45)?,
+            tile: GlassStyle::new(gfx, Backdrop::None, scale, 0.0)?,
+            base: None,
             wall: None,
             lens: Lens::new(gfx)?,
             thumbs: Thumbs::new(show),
@@ -232,6 +254,8 @@ impl Overlay {
             held: None,
             region: vec![],
             side: Side::Here,
+            apart: st.cfg.bar.apart(),
+            isle: Isle::Whole,
             alone: false,
             unseen: false,
             kept_off: false,
@@ -272,14 +296,45 @@ impl Overlay {
             None => Backdrop::Live,
         };
         self.style = GlassStyle::new(&self.gfx, backdrop, self.scale, Self::shadow(st))?;
-        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
-        for s in self.bar.iter_mut().map(|b| &mut b.1).chain([&mut self.pop, &mut self.sheet, &mut self.menu, &mut self.tip, &mut self.cargo].into_iter().flatten()) {
+        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens, pal: st.pal };
+        for (i, s) in &mut self.bar {
+            s.redo(&cx, Self::style_of(self.apart, *i, &self.style, &self.dark, &self.tile))?;
+        }
+        if let Some((g, _)) = &self.base {
+            g.style(&self.style, &st.pal)?;
+        }
+        for s in [&mut self.pop, &mut self.sheet, &mut self.menu, &mut self.tip, &mut self.cargo].into_iter().flatten() {
             s.redo(&cx, &self.style)?;
         }
         self.target = None;
         Ok(())
     }
 
+    fn style_of<'a>(apart: bool, i: Island, style: &'a GlassStyle, dark: &'a GlassStyle, tile: &'a GlassStyle) -> &'a GlassStyle {
+        match i {
+            _ if !apart => style,
+            Island::Pill => dark,
+            _ => tile,
+        }
+    }
+    /// The glass under the tiles of the dock follows their width.
+    fn lay_base(&mut self, st: &State, motion: Motion, places: &[(Island, Rect)]) -> Result<()> {
+        let Some(r) = layout::dock(st, places) else { return Ok(()) };
+        let to = Shape { rect: px(r, self.scale), radius: layout::DOCK_ROUND * self.scale };
+        if let Some((g, _)) = &self.base {
+            return g.move_to(to, motion.panel());
+        }
+        let g = Glass::new(&self.gfx, (self.m.w as f32, self.m.h as f32))?;
+        g.style(&self.style, &st.pal)?;
+        g.set_anchor(0.5, 1.0)?;
+        g.move_to(to, None)?;
+        let c = Carrier::new(&self.gfx, &g)?;
+        self.bars.Children()?.InsertAtBottom(&c.visual)?;
+        c.stow()?;
+        g.show()?;
+        self.base = Some((g, c));
+        Ok(())
+    }
     /// Keep maximised windows off the bar.
     pub fn reserve(&mut self, st: &State, on: bool) {
         if !on {
@@ -287,7 +342,7 @@ impl Overlay {
             self.strip_at = None;
             return;
         }
-        let height = (layout::STRIP * self.scale).round() as i32;
+        let height = (layout::strip(st) * self.scale).round() as i32;
         self.strip.get_or_insert_with(|| Strip::new(self.show, win::STRIP)).set(&self.m, st.cfg.bar.edge == Edge::Top, height);
         self.strip_at = Some(Instant::now());
     }
@@ -296,7 +351,7 @@ impl Overlay {
         if self.strip.is_none() || self.strip_at.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
             return;
         }
-        let height = (layout::STRIP * self.scale).round() as i32;
+        let height = (layout::strip(st) * self.scale).round() as i32;
         let top = st.cfg.bar.edge == Edge::Top;
         if sheen_platform::taskbar::work_area(self.m.id).is_some_and(|w| sheen_platform::taskbar::strip_uncovered(w, &self.m, top, height)) {
             self.reserve(st, true);
@@ -304,11 +359,31 @@ impl Overlay {
     }
     /// The part of the monitor the bar needs, down to the edge: `left, top, right, bottom`.
     pub fn area(&self, st: &State) -> (i32, i32, i32, i32) {
-        let (m, h) = (&self.m, ((layout::STRIP + 4.0 - layout::MARGIN) * self.scale).round() as i32);
+        let (m, h) = (&self.m, ((layout::strip(st) + 4.0 - layout::MARGIN) * self.scale).round() as i32);
         match st.cfg.bar.edge {
             Edge::Bottom => (m.x, m.y + m.h - h, m.x + m.w, m.y + m.h),
             Edge::Top => (m.x, m.y, m.x + m.w, m.y + h),
         }
+    }
+    /// The part of the monitor that has to be free of windows for the island at the top to stay whole.
+    pub fn top_area(&self) -> (i32, i32, i32, i32) {
+        let (mid, half, h) = (self.m.x + self.m.w / 2, (130.0 * self.scale) as i32, ((layout::MARGIN + layout::ISLE_H) * self.scale) as i32);
+        (mid - half, self.m.y, mid + half, self.m.y + h)
+    }
+    /// Whether an island can be seen now, and whether it takes clicks.
+    pub fn shows(&self, i: Island) -> bool {
+        if self.apart && i == Island::Pill {
+            self.isle != Isle::Gone
+        } else {
+            self.side.shows(i)
+        }
+    }
+    fn takes(&self, i: Island) -> bool {
+        self.shows(i) && !(self.apart && i == Island::Pill && self.isle == Isle::Line)
+    }
+    /// Nothing of ours is on this screen.
+    fn empty(&self) -> bool {
+        self.side == Side::Gone && !(self.apart && self.isle != Isle::Gone)
     }
     pub fn forget_strip(&mut self) {
         self.strip = None;
@@ -345,11 +420,13 @@ impl Overlay {
         }
         let bottom = st.cfg.bar.edge == Edge::Bottom;
         let edge = if bottom { (0.5, 1.0) } else { (0.5, 0.0) };
-        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
+        let hanging = (0.5, 0.0);
         let size = (self.m.w as f32, self.m.h as f32);
         let first = self.bar.is_empty();
         let unseen = std::mem::take(&mut self.unseen);
 
+        self.lay_base(st, motion, &places)?;
+        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens, pal: st.pal };
         let mut old = std::mem::take(&mut self.bar);
         for (i, r) in &places {
             let what = panel.as_ref().map(|p| &p.what).filter(|_| grown.is_some_and(|(owner, _)| owner == *i)).cloned().unwrap_or(What::Island(*i));
@@ -379,10 +456,11 @@ impl Overlay {
                     self.bar.push((*i, s));
                 }
                 None => {
-                    let s = Surface::new(&cx, &self.style, size, &what, *r, edge)?;
+                    let top = self.apart && *i == Island::Pill;
+                    let s = Surface::new(&cx, Self::style_of(self.apart, *i, &self.style, &self.dark, &self.tile), size, &what, *r, if top { hanging } else { edge })?;
                     let c = Carrier::new(&self.gfx, &s.glass)?;
                     self.bars.Children()?.InsertAtTop(&c.visual)?;
-                    if first || !self.side.shows(*i) {
+                    if first || !self.shows(*i) {
                         c.stow()?;
                         s.glass.show()?;
                     } else {
@@ -400,9 +478,9 @@ impl Overlay {
         }
 
         if first {
-            self.carry(st, motion, None, |i| self.side.shows(i).then_some(true));
+            self.carry(st, motion, None, |i| self.shows(i).then_some(true));
         }
-        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
+        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens, pal: st.pal };
 
         // What floats: at most one popover, one sheet, one menu, one tooltip.
         let floating = |p: &Option<Panel>, sheet: bool| p.clone().filter(|p| grown.is_none() && in_the_middle(&p.what) == sheet);
@@ -418,7 +496,9 @@ impl Overlay {
                 _ => layout::above(st, cx.ctx, p.from, s, 10.0),
             }
         };
-        let slots = [(&mut self.pop, floating(&panel, false), edge), (&mut self.sheet, floating(&panel, true), (0.5, 0.5)), (&mut self.menu, menu, (0.0, 0.0)), (&mut self.tip, tip, edge)];
+        let foot = |p: &Option<Panel>| if p.as_ref().is_some_and(|p| layout::hangs(st, cx.ctx, p.from)) { hanging } else { edge };
+        let (pop_foot, tip_foot) = (foot(&panel), foot(&tip));
+        let slots = [(&mut self.pop, floating(&panel, false), pop_foot), (&mut self.sheet, floating(&panel, true), (0.5, 0.5)), (&mut self.menu, menu, (0.0, 0.0)), (&mut self.tip, tip, tip_foot)];
         for (slot, want, anchor) in slots {
             match (slot.as_mut(), want) {
                 (Some(s), Some(p)) => {
@@ -435,7 +515,7 @@ impl Overlay {
                     let at = match &p.what {
                         What::Menu(_) => (p.from.x, p.from.y),
                         _ if anchor == (0.5, 0.5) => (r.cx(), r.cy()),
-                        _ => (p.from.cx(), if bottom { r.bottom() } else { r.y }),
+                        _ => (p.from.cx(), if anchor == hanging { r.y } else { r.bottom() }),
                     };
                     let time = if p.what == What::Switcher { motion.popover().mul_f32(0.6) } else { motion.popover() };
                     s.glass.pop_in((at.0 * self.scale, at.1 * self.scale), time)?;
@@ -473,7 +553,7 @@ impl Overlay {
         if cargo.is_none() && self.cargo.is_none() && self.target.is_none() {
             return Ok(());
         }
-        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
+        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens, pal: st.pal };
         let size = (self.m.w as f32, self.m.h as f32);
         let card = cargo.and_then(|c| Some((What::Carried(c.win), self.card(c)?)));
         match (self.cargo.as_mut(), &card) {
@@ -591,20 +671,27 @@ impl Overlay {
     fn mask(&mut self, st: &State) {
         let k = self.scale;
         let mut v: Vec<_> = vec![];
-        if self.side != Side::Here && !self.kept_off {
+        // Together with something open at the top, the thread would make our window as large as the screen.
+        let grown = self.apart && self.bar.iter().any(|b| b.0 == Island::Pill && !matches!(b.1.what, What::Island(_)));
+        if self.side != Side::Here && !self.kept_off && !grown {
             // A thread at the edge brings the bar back.
             let strip = (2.0 * k).round().max(2.0) as i32;
             let y = if st.cfg.bar.edge == Edge::Bottom { self.m.h - strip } else { 0 };
             v.push((0, y, self.m.w, y + strip, 0));
         }
-        let resting: Vec<Rect> = self.bar.iter().filter(|b| self.side.shows(b.0) && matches!(b.1.what, What::Island(_))).map(|b| self.to_the_edge(st, b.0, b.1.rect)).collect();
+        let resting: Vec<Rect> = self.bar.iter().filter(|b| self.takes(b.0) && matches!(b.1.what, What::Island(_))).map(|b| self.to_the_edge(st, b.0, b.1.rect)).collect();
         for r in resting {
             let r = px(r, k);
             v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, 0));
         }
-        for s in self.bar.iter().filter(|b| self.side.shows(b.0)).map(|b| &b.1).chain([&self.pop, &self.sheet, &self.menu].into_iter().flatten()) {
+        if let Some(r) = self.base.as_ref().and(layout::dock(st, &self.bar.iter().map(|b| (b.0, b.1.rect)).collect::<Vec<_>>())).filter(|_| self.side == Side::Here) {
+            // What is between its tiles belongs to the dock too.
+            let r = px(r, k);
+            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (layout::DOCK_ROUND * k) as i32));
+        }
+        for s in self.bar.iter().filter(|b| self.takes(b.0)).map(|b| &b.1).chain([&self.pop, &self.sheet, &self.menu].into_iter().flatten()) {
             let r = px(s.rect, k);
-            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (views::radius(&s.what, s.rect.h) * k) as i32));
+            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (views::radius(st, &s.what, s.rect.h) * k) as i32));
         }
         if v != self.region {
             let bounds = sheen_core::layout::input_bounds(&v, self.m.w, self.m.h);
@@ -624,6 +711,7 @@ impl Overlay {
         let corner = i == Island::ShowDesktop && r.right() > self.ctx.w - layout::MARGIN - 1.0;
         let r = if corner { rect(r.x, r.y, self.ctx.w - r.x, r.h) } else { r };
         match st.cfg.bar.edge {
+            _ if self.apart && i == Island::Pill => rect(r.x, 0.0, r.w, r.cy()),
             Edge::Bottom => rect(r.x, r.cy(), r.w, self.ctx.h - r.cy()),
             Edge::Top => rect(r.x, 0.0, r.w, r.cy()),
         }
@@ -659,7 +747,7 @@ impl Overlay {
     }
     /// Do something to a surface that may paint.
     pub fn with<R>(&mut self, st: &State, motion: Motion, s: Slot, f: impl FnOnce(&Cx, &mut Surface) -> R) -> Option<R> {
-        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
+        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens, pal: st.pal };
         let surface = match s {
             Slot::Menu => self.menu.as_mut(),
             Slot::Sheet => self.sheet.as_mut(),
@@ -672,7 +760,7 @@ impl Overlay {
     pub fn hit(&self, st: &State, x: f32, y: f32) -> Option<(Slot, Option<Place>)> {
         let mut slots = vec![Slot::Menu, Slot::Sheet, Slot::Pop];
         // An open panel covers its neighbours.
-        let (open, rest): (Vec<_>, Vec<_>) = self.bar.iter().filter(|b| self.side.shows(b.0)).partition(|b| !matches!(b.1.what, What::Island(_)));
+        let (open, rest): (Vec<_>, Vec<_>) = self.bar.iter().filter(|b| self.takes(b.0)).partition(|b| !matches!(b.1.what, What::Island(_)));
         slots.extend(open.into_iter().chain(rest).map(|b| Slot::Bar(b.0)));
         slots.into_iter().find_map(|s| {
             let f = self.surface(s)?;
@@ -714,22 +802,26 @@ impl Overlay {
         }
     }
     pub fn has_wave(&self) -> bool {
-        self.bar.iter().any(|b| self.side.shows(b.0) && b.1.page.has_wave())
+        self.bar.iter().any(|b| self.shows(b.0) && b.1.page.has_wave())
     }
 
     /// Send islands over the edge (`false`) or bring them back (`true`), in a wave that starts at
     /// `from`, a place along the bar, or ends there. Returns how long the last one is on its way.
     fn carry(&self, st: &State, motion: Motion, from: Option<f32>, which: impl Fn(Island) -> Option<bool>) -> Duration {
-        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
+        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens, pal: st.pal };
         let x = from.unwrap_or(self.ctx.w / 2.0);
-        let dy = if st.cfg.bar.edge == Edge::Bottom { 76.0 } else { -76.0 } * self.scale;
+        let away = if st.cfg.bar.edge == Edge::Bottom { 76.0 } else { -76.0 } * self.scale;
         // The pill alone comes out from below itself.
         let far = |r: Rect| if self.alone { 0.0 } else { (r.x - x).max(x - r.right()).max(0.0) };
+        if self.apart {
+            return self.carry_dock(motion, away * 1.5, which);
+        }
         let list: Vec<_> = self.bar.iter().filter_map(|(i, s)| Some((*i, s, &self.carriers.iter().find(|c| c.0 == *i)?.1, which(*i)?))).collect();
         let (first, last) = list.iter().map(|l| far(l.1.rect)).fold((f32::MAX, 0.0f32), |a, f| (a.0.min(f), a.1.max(f)));
         let mut longest = Duration::ZERO;
         for (i, s, c, on) in list {
             let f = far(s.rect);
+            let dy = away;
             // Gathered under the pointer, from where they spread out.
             let pull = if self.alone { 0.0 } else { ((x - s.rect.cx()) * 0.24).clamp(-150.0, 150.0) * self.scale };
             let _ = if on {
@@ -750,25 +842,51 @@ impl Overlay {
         longest + motion.popover()
     }
 
+    /// The dock is one thing, so all of it comes and goes together; the island at the top does so for itself.
+    fn carry_dock(&self, motion: Motion, away: f32, which: impl Fn(Island) -> Option<bool>) -> Duration {
+        let mut went = None;
+        let go = |c: &Carrier, on: bool, y: f32| {
+            let to = Away { x: 0.0, y, scale: 1.0 };
+            let _ = if on { c.enter(to, motion.panel(), Duration::ZERO, motion.content_out()) } else { c.leave(to, motion.sink(), Duration::ZERO, motion.popover()) };
+        };
+        for (i, c) in &self.carriers {
+            let Some(on) = which(*i) else { continue };
+            if *i == Island::Pill {
+                go(c, on, -76.0 * self.scale);
+            } else {
+                went = Some(on);
+                go(c, on, away);
+            }
+        }
+        if let (Some(on), Some((_, c))) = (went, &self.base) {
+            go(c, on, away);
+        }
+        motion.popover()
+    }
+
     /// Step aside, or come back. `from`: where along the bar the pointer is, if it is on this screen.
-    pub fn step_aside(&mut self, st: &State, motion: Motion, side: Side, from: Option<f32>) {
+    pub fn step_aside(&mut self, st: &State, motion: Motion, side: Side, isle: Isle, from: Option<f32>) {
+        let before: Vec<(Island, bool)> = self.bar.iter().map(|b| (b.0, self.shows(b.0))).collect();
+        let empty = self.empty();
         let was = std::mem::replace(&mut self.side, side);
-        if was == side {
+        if was == side && self.isle == isle {
             return;
         }
-        if side.shows(Island::Pill) {
+        self.isle = isle;
+        self.ctx.line = isle == Isle::Line;
+        if !self.apart && side.shows(Island::Pill) {
             let alone = side == Side::Pill;
             self.unseen |= !was.shows(Island::Pill) && self.alone != alone;
             self.alone = alone;
         }
-        let time = self.carry(st, motion, from, |i| Some(side.shows(i)).filter(|on| *on != was.shows(i)));
-        if side == Side::Gone {
+        let time = self.carry(st, motion, from, |i| Some(self.shows(i)).filter(|on| before.contains(&(i, !on))));
+        if self.empty() {
             // Gone from the screen altogether, so the system can hand it to the video or the game.
             self.hide_at = Some(Instant::now() + time + Duration::from_millis(60));
             if !self.kept_off {
                 win::raise(self.input);
             }
-        } else if was == Side::Gone {
+        } else if empty {
             self.wake();
         }
         self.mask(st);
@@ -791,7 +909,7 @@ impl Overlay {
         if time.is_zero() || self.side == Side::Here {
             return;
         }
-        if self.side == Side::Gone {
+        if self.empty() {
             self.wake();
             self.hide_at = Some(Instant::now() + time);
         }
@@ -799,8 +917,9 @@ impl Overlay {
     }
     /// An island rises to meet the pointer.
     pub fn lift(&self, st: &State, i: Island, up: bool, motion: Motion) {
-        let Some(s) = self.surface(Slot::Bar(i)).filter(|s| i != Island::Apps && (!up || matches!(s.what, What::Island(_)))) else { return };
-        let dy = if st.cfg.bar.edge == Edge::Bottom { -3.0 } else { 3.0 } * self.scale;
+        // The tiles of the dock light up instead.
+        let Some(s) = self.surface(Slot::Bar(i)).filter(|s| i != Island::Apps && (!self.apart || i == Island::Pill) && (!up || matches!(s.what, What::Island(_)))) else { return };
+        let dy = if st.cfg.bar.edge == Edge::Bottom && !(self.apart && i == Island::Pill) { -3.0 } else { 3.0 } * self.scale;
         let _ = s.glass.lift(if up && !motion.reduced { dy.round() } else { 0.0 }, motion.follow());
     }
     /// Would something of this size show here, with the pointer there on the desktop?
@@ -851,7 +970,7 @@ impl Overlay {
         let (b, at) = (&f.picture, f.at);
         let time = motion.flight();
         let k = self.scale;
-        let pill = self.surface(Slot::Bar(Island::Pill)).filter(|s| !time.is_zero() && self.side.shows(Island::Pill) && matches!(s.what, What::Island(_)))?.rect;
+        let pill = self.surface(Slot::Bar(Island::Pill)).filter(|s| !time.is_zero() && self.takes(Island::Pill) && matches!(s.what, What::Island(_)))?.rect;
         let to = px(views::bar::shot_place(st)?.offset(pill.x, pill.y), k);
         // As large as the pointer can hold, and all of it on the screen.
         let w = (f.width * k).min(self.m.w as f32 / 3.0);
@@ -865,7 +984,7 @@ impl Overlay {
     }
     /// Something has landed in an island: it gives way for a moment.
     pub fn land(&self, i: Island, motion: Motion) {
-        if let Some(s) = self.surface(Slot::Bar(i)).filter(|_| !motion.reduced && self.side.shows(i)) {
+        if let Some(s) = self.surface(Slot::Bar(i)).filter(|_| !motion.reduced && self.takes(i)) {
             let _ = s.glass.press(true, None).and_then(|_| s.glass.press(false, motion.bounce()));
         }
     }
@@ -921,7 +1040,7 @@ impl Overlay {
         next
     }
     pub fn raise(&self) {
-        if self.side != Side::Gone {
+        if !self.empty() {
             win::raise(self.show);
             win::raise(self.input);
         } else if !self.kept_off {
@@ -989,6 +1108,9 @@ mod tests {
     fn floating_panels_leave_their_islands_in_place() {
         let look = sheen_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         let mut st = State::new(Default::default(), look);
+        // At the top the pill has no neighbours, so it always grows.
+        assert_eq!((grows_from(&st, &What::Home), grows_from(&st, &What::Quick(Quick::Main))), (Some(Island::Pill), None));
+        st.cfg.bar.island = false;
         for floating in [false, true, false] {
             st.cfg.bar.floating_panels = floating;
             for what in [What::Start, What::Home, What::Clips, What::Code, What::Shot, What::Update] {

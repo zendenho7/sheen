@@ -12,6 +12,9 @@ pub fn draw(ui: &mut Ui, step: u8) {
     let (st, c) = (ui.st, ui.c);
     let mut a = ui.p.area().inset(34.0, 30.0);
     let mut foot = a.cut_bottom(40.0);
+    if st.offer {
+        return offer(ui, a, foot);
+    }
     for i in 0..3u8 {
         let on = i == step;
         ui.p.fill(rect(foot.x + i as f32 * 14.0 + if i > step { 14.0 } else { 0.0 }, foot.cy() - 3.5, if on { 21.0 } else { 7.0 }, 7.0), 3.5, if on { c.accent } else { c.track });
@@ -19,12 +22,7 @@ pub fn draw(ui: &mut Ui, step: u8) {
     let next = foot.cut_right(140.0);
     match step {
         0 => {
-            mark(ui, rect(a.x, a.y, 44.0, 44.0));
-            a.cut_top(62.0);
-            ui.text(&tr("This is {}").replace("{}", sheen_core::APP), a.cut_top(36.0), 26.0, 600, c.text);
-            a.cut_top(6.0);
-            let h = ui.para(tr("A floating bar instead of the taskbar, and one pill in the middle that turns into whatever you need: music, search, notes, a timer."), a, 14.0, c.dim);
-            a.cut_top(h + 20.0);
+            name(ui, &mut a, tr("A floating bar instead of the taskbar, and one pill in the middle that turns into whatever you need: music, search, notes, a timer."));
             for (gl, t) in [
                 (g::KEYBOARD, tr("The Windows key opens Start and search")),
                 (g::SHIELD, tr("No account, no tracking, everything stays on this PC")),
@@ -79,6 +77,26 @@ pub fn draw(ui: &mut Ui, step: u8) {
             ui.button(next, None, tr("Start"), Kind::Primary, Act::Close);
         }
     }
+}
+fn name(ui: &mut Ui, a: &mut Rect, text: &str) {
+    mark(ui, rect(a.x, a.y, 44.0, 44.0));
+    a.cut_top(62.0);
+    ui.text(&tr("This is {}").replace("{}", sheen_core::APP), a.cut_top(36.0), 26.0, 600, ui.c.text);
+    a.cut_top(6.0);
+    let h = ui.para(text, *a, 14.0, ui.c.dim);
+    a.cut_top(h + 20.0);
+}
+/// The only page of a file that was downloaded and opened.
+fn offer(ui: &mut Ui, mut a: Rect, mut foot: Rect) {
+    name(ui, &mut a, tr("Installing puts it into your own programs, without an administrator. You can remove it under Installed apps."));
+    for (gl, t) in [(g::SHIELD, tr("No account, no tracking, everything stays on this PC")), (g::RESTART, tr("Quit at any time and your taskbar comes back"))] {
+        let mut r = a.cut_top(30.0);
+        ui.p.icon(gl, r.cut_left(20.0), 15.0, ui.c.accent);
+        r.cut_left(12.0);
+        ui.text(t, r, 13.5, 400, ui.c.text);
+    }
+    ui.button(foot.cut_right(140.0), None, tr("Install"), Kind::Primary, Act::Install);
+    ui.button(foot.cut_right(150.0).inset(6.0, 0.0), None, tr("Only try it"), Kind::Quiet, Act::Close);
 }
 fn head(ui: &mut Ui, a: &mut Rect, title: &str, sub: &str) {
     ui.text(title, a.cut_top(36.0), 24.0, 600, ui.c.text);

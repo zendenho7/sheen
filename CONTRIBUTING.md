@@ -25,6 +25,7 @@ Please use `--try` while working. If you do hide the taskbar and something goes 
 
 On Ubuntu, `tools/check` runs everything that can run there: the tests of the dock and of the shared crates, and the lints of
 the Windows shell. The tests of the Windows shell need Windows: `cargo test --workspace`.
+Without one, push to a branch named `try/…`, and GitHub runs them, with [pictures](docs/WINDOWS.md#trying-things).
 
 - Logic belongs in `core`, with a test. A bug that can be tested gets a test that failed before the fix.
 - A change to a view comes with a picture: `sheen --render home out.png`, dark and light, and once with `de` or `ru`, whose texts are

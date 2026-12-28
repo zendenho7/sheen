@@ -377,6 +377,10 @@ impl App {
                 self.st.autostart = crate::install::autostart();
                 self.dirty |= topic::VIEW;
             }
+            Act::Install => match crate::install::install_from_here() {
+                Ok(()) => self.quit(),
+                Err(e) => self.say(tr("That did not work"), &e.message()),
+            },
             Act::LookForUpdate => self.look_for_update(),
             Act::Update => {
                 if let (Some(r), false) = (self.st.update.newer().cloned(), self.st.update.busy()) {

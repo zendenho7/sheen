@@ -188,6 +188,8 @@ pub struct Ctx {
     pub monitor: isize,
     pub w: f32,
     pub h: f32,
+    /// The island at the top is only a line, as a window is under it.
+    pub line: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -198,8 +200,8 @@ pub enum Kind {
 }
 
 impl<'a, 'p> Ui<'a, 'p> {
-    pub fn new(p: &'a mut Painter<'p>, st: &'a State, ctx: Ctx) -> Self {
-        Ui { p, st, c: st.pal, out: Out::default(), ctx }
+    pub fn new(p: &'a mut Painter<'p>, st: &'a State, ctx: Ctx, c: Palette) -> Self {
+        Ui { p, st, c, out: Out::default(), ctx }
     }
     pub fn style(size: f32, weight: u16, color: Color, align: Align) -> TextStyle {
         TextStyle { size, weight, align, color, wrap: false }

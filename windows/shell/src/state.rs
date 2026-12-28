@@ -218,6 +218,7 @@ pub enum Act {
     Town(Town),
     Set(Change),
     Autostart(bool),
+    Install,
     /// Ask for a new version now.
     LookForUpdate,
     Update,
@@ -342,6 +343,8 @@ pub struct State {
     pub cfg: Config,
     pub look: os::util::SystemLook,
     pub pal: Palette,
+    /// The colours of the island at the top, and of what it grows into.
+    pub isle: Palette,
     /// Taken from the wallpaper.
     pub accent: Color,
     /// Local time in seconds.
@@ -432,6 +435,8 @@ pub struct State {
     /// The main one of the screens with a bar.
     pub main: isize,
     pub autostart: bool,
+    /// This copy was only downloaded; the first page asks whether to install it.
+    pub offer: bool,
 }
 
 impl State {
@@ -440,6 +445,7 @@ impl State {
         let now = os::util::local_now();
         State {
             pal: Palette::new(true, accent, cfg.look.tint),
+            isle: Palette::island(accent),
             cfg,
             look,
             accent,
@@ -514,6 +520,7 @@ impl State {
             monitor: 0,
             main: 0,
             autostart: false,
+            offer: false,
         }
     }
     pub fn today(&self) -> Date {
@@ -589,6 +596,23 @@ impl State {
             all
         } else {
             own
+        }
+    }
+    /// The colours of a piece of glass.
+    pub fn pal_of(&self, w: &What) -> Palette {
+        if !self.cfg.bar.apart() {
+            return self.pal;
+        }
+        let clear = Color::BLACK.alpha(0.0);
+        match w {
+            What::Island(Island::Pill) => self.isle,
+            // Tiles of the dock, on its glass. The apps stand on that themselves.
+            What::Island(i) => {
+                let tint = if *i == Island::Apps { clear } else { self.pal.track.alpha(self.pal.track.a * 0.85) };
+                Palette { tint: (tint, tint), rim: clear, ..self.pal }
+            }
+            w if crate::overlay::panel_owner(w) == Some(Island::Pill) => self.isle,
+            _ => self.pal,
         }
     }
     pub fn pill(&self) -> Pill {

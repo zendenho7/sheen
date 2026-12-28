@@ -9,9 +9,11 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Power::*;
 use windows::Win32::System::RemoteDesktop::*;
+use windows::Win32::System::SystemInformation::GetTickCount;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::Ime::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::UI::Input::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +40,8 @@ pub enum Ev {
     Leave(isize),
     Press(isize, Button, i32, i32),
     Release(isize, Button, i32, i32),
+    /// The mouse was pushed on against the top of a screen, at this place.
+    Pushed(i32, i32),
     /// The mouse was taken away in the middle of a drag.
     Lost,
     Wheel(isize, i32, i32, i32),
@@ -81,7 +85,72 @@ thread_local! {
     static HIGH: Cell<u16> = const { Cell::new(0) };
     static CALLED: Cell<bool> = const { Cell::new(false) };
     static WATCHED: Cell<isize> = const { Cell::new(0) };
+    static PUSH: RefCell<Push> = const { RefCell::new(Push { tops: vec![], sum: 0, last: 0 }) };
     static IDS: Cell<[u32; 3]> = const { Cell::new([0; 3]) };
+}
+
+/// How far the mouse has to go on against the top, in the counts it reports, and in how many milliseconds: as on Ubuntu.
+const PUSH_BY: i32 = 50;
+const PUSH_IN: u32 = 500;
+
+/// What tells a push from a pointer that only passes along the edge.
+struct Push {
+    /// The upper edges that listen: left, right, y.
+    tops: Vec<(i32, i32, i32)>,
+    sum: i32,
+    last: u32,
+}
+impl Push {
+    /// The mouse went up by `up` with the pointer at a point. Is it a push now?
+    fn add(&mut self, (x, y): (i32, i32), up: i32, now: u32) -> bool {
+        let there = self.tops.iter().any(|t| y == t.2 && (t.0..t.1).contains(&x));
+        if !there || now.wrapping_sub(self.last) > PUSH_IN {
+            self.sum = 0;
+        }
+        if !there {
+            return false;
+        }
+        self.last = now;
+        self.sum = (self.sum + up).max(0);
+        let yes = self.sum >= PUSH_BY;
+        if yes {
+            self.sum = 0;
+        }
+        yes
+    }
+}
+/// Hear when the mouse is pushed against one of these upper edges; none to stop. The pointer stands still there and
+/// tells nothing, so this asks for what the mouse itself reports. It takes no clicks from the windows at the edge.
+pub fn listen_for_push(host: isize, tops: Vec<(i32, i32, i32)>) {
+    let (was, is) = PUSH.with_borrow_mut(|p| {
+        let was = !p.tops.is_empty();
+        p.tops = tops;
+        (was, !p.tops.is_empty())
+    });
+    if was == is {
+        return;
+    }
+    // A mouse on the page of generic desktop devices.
+    let d = RAWINPUTDEVICE { usUsagePage: 1, usUsage: 2, dwFlags: if is { RIDEV_INPUTSINK } else { RIDEV_REMOVE }, hwndTarget: if is { hwnd(host) } else { HWND::default() } };
+    unsafe {
+        let _ = RegisterRawInputDevices(&[d], size_of::<RAWINPUTDEVICE>() as u32);
+    }
+}
+/// How far up the mouse went by this message, and where the pointer is.
+fn pushed(l: LPARAM) -> Option<(i32, i32)> {
+    unsafe {
+        let mut r = RAWINPUT::default();
+        let mut size = size_of::<RAWINPUT>() as u32;
+        if GetRawInputData(HRAWINPUT(l.0 as _), RID_INPUT, Some(&mut r as *mut _ as _), &mut size, size_of::<RAWINPUTHEADER>() as u32) == u32::MAX || r.header.dwType != RIM_TYPEMOUSE.0 {
+            return None;
+        }
+        let m = r.data.mouse;
+        // Over a remote connection the pointer is told where to be, not how far to go: being at the edge has to do.
+        let up = if m.usFlags.0 & MOUSE_MOVE_ABSOLUTE.0 != 0 { PUSH_BY / 6 + 1 } else { -m.lLastY };
+        let mut p = POINT::default();
+        GetCursorPos(&mut p).ok()?;
+        PUSH.with_borrow_mut(|q| q.add((p.x, p.y), up, GetTickCount())).then_some((p.x, p.y))
+    }
 }
 
 pub const WAKE: u32 = WM_APP + 1;
@@ -239,6 +308,13 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             WM_ACTIVATE => {
                 push(Ev::Active(me, w.0 & 0xffff != WA_INACTIVE as usize));
                 // This is what gives the window the keyboard.
+                return DefWindowProcW(h, m, w, l);
+            }
+            WM_INPUT => {
+                if let Some((x, y)) = pushed(l) {
+                    push(Ev::Pushed(x, y));
+                }
+                // Windows cleans up after it.
                 return DefWindowProcW(h, m, w, l);
             }
             WM_CLIPBOARDUPDATE => push(Ev::Clipboard),
@@ -500,6 +576,19 @@ pub fn call(c: Call) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_push_against_the_top_and_nothing_else() {
+        let mut p = Push { tops: vec![(0, 1920, 0)], sum: 0, last: 0 };
+        // On its way up, along the edge, and on the screen beside it.
+        assert!(!p.add((900, 300), 400, 10));
+        assert!(!(0..50).any(|i| p.add((900 + i, 0), 0, 20 + i as u32)));
+        assert!(!p.add((2000, 0), 400, 80));
+        // Two halves close together are one push; far apart they are none.
+        assert!(!p.add((900, 0), 30, 100) && p.add((900, 0), 30, 200));
+        assert!(!p.add((900, 0), 30, 300) && !p.add((900, 0), 30, 2000));
+        // Going down again takes it back.
+        assert!(!p.add((900, 0), -30, 2010) && !p.add((900, 0), 40, 2020));
+    }
     #[test]
     fn utf16_cursor_handles_cjk_and_surrogates() {
         assert_eq!(utf16_to_char_offset("hai'hao", 3), 3);

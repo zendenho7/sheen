@@ -21,6 +21,11 @@ The first version of Sheen, made from Smooth 0.6.0.
 - On Ubuntu, the island stays while the pointer is anywhere along the top edge, and can be pressed from the edge itself.
 - On Ubuntu, the overview shows Sheen's dock too, with room for the names of windows.
 - `tools/share-windows` brings the Windows version to another computer of yours without a GitHub account.
+- On Windows, the island at the top as on Ubuntu, dark on every wallpaper. Over a window it is a thin line that lets clicks
+  through, until something happens or the pointer is pushed against the top.
+- On Windows, one glass dock with large icons and live tiles. It comes when the pointer touches the bottom edge. The bar with the
+  pill in the middle is still there: switch off "Island at the top" in the settings.
+- On Windows, open the downloaded file and it installs itself, or only lets you try it.
 - On Windows, an island for your agents with Allow and Deny, and the limits of Starling's accounts next to your own numbers.
 - Limits no longer come from T3 Code, Claude or Codex. A file or an address of your own still works, under Settings → AI limits.
 - The pill no longer tells about the agents of T3 Code.

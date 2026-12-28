@@ -10,10 +10,14 @@ use sheen_core::date::{countdown, minutes, Date};
 use sheen_core::feeds::Sky;
 use sheen_core::i18n::{plural, span, tr, weekday_short};
 use sheen_core::{rect, Rect};
+use sheen_helper::feed::Link;
 
 pub const H: f32 = 40.0;
 pub const PILL_H: f32 = 46.0;
-pub const SLOT: f32 = 42.0;
+const SLOT: f32 = 42.0;
+/// How high a tile of the dock is, and the place of an icon in it.
+pub const TILE: f32 = 56.0;
+const DOCK_SLOT: f32 = 62.0;
 /// The sprite of the mark, among those of the apps.
 const START: &str = "start:";
 /// The picture of a screenshot in the pill.
@@ -54,8 +58,27 @@ impl<'a, 'p> Flow<'_, 'a, 'p> {
     }
 }
 
+/// How high the islands of the bar are, and how wide the place of an app is.
+pub fn height(st: &State) -> f32 {
+    if st.cfg.bar.apart() {
+        TILE
+    } else {
+        H
+    }
+}
+pub fn slot(st: &State) -> f32 {
+    if st.cfg.bar.apart() {
+        DOCK_SLOT
+    } else {
+        SLOT
+    }
+}
 pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
-    let h = if i == Island::Pill { pill_height(st) } else { H };
+    let h = match i {
+        Island::Pill if ctx.line => crate::layout::LINE.1,
+        Island::Pill => pill_height(st),
+        _ => height(st),
+    };
     let mut f = Flow { ui: None, sh, c: st.pal, x: 0.0, h };
     island(&mut f, st, ctx, i);
     (f.x.ceil(), h)
@@ -63,6 +86,8 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
 pub fn pill_height(st: &State) -> f32 {
     match st.pill() {
         Pill::Toast => 62.0,
+        Pill::Shot => PILL_H,
+        _ if st.cfg.bar.apart() => crate::layout::ISLE_H,
         _ => PILL_H,
     }
 }
@@ -265,10 +290,11 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
     let c = f.c;
     let day = Date::of(st.now);
     match i {
+        Island::Pill if st.cfg.bar.apart() => return isle(f, st, ctx),
         Island::Pill => return pill(f, st),
         Island::Apps => return apps(f, st, ctx),
         Island::Tray => return tray(f, st, ctx),
-        Island::ShowDesktop => return f.add(H, |ui, r| ui.p.icon(g::SCREEN, r, 18.0, c.text)),
+        Island::ShowDesktop => return f.add(f.h, |ui, r| ui.p.icon(g::SCREEN, r, 18.0, c.text)),
         Island::Status => {
             f.gap(6.0);
             let chunk = |f: &mut Flow, label: &str, detail: String, act: Act, draw: &mut dyn FnMut(&mut Flow)| {
@@ -313,13 +339,18 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             });
             let now = sheen_core::i18n::long_date(day) + ", " + &st.clock(minutes(st.now));
             chunk(f, tr("Home"), now, Act::Toggle(What::Home), &mut |f| {
-                f.text(&format!("{} {}", weekday_short(day.weekday()), day.d), 13.0, 400, c.dim);
+                let (date, time) = (format!("{} {}", weekday_short(day.weekday()), day.d), st.clock(minutes(st.now)));
+                if st.cfg.bar.apart() {
+                    return two_lines(f, &time, &st.clock(20 * 60), &date, c.text);
+                }
+                f.text(&date, 13.0, 400, c.dim);
                 f.gap(7.0);
-                f.sized(&st.clock(minutes(st.now)), &st.clock(20 * 60), 13.5, 600, c.text);
+                f.sized(&time, &st.clock(20 * 60), 13.5, 600, c.text);
             });
             f.gap(6.0);
             return;
         }
+        _ if st.cfg.bar.apart() && tile(f, st, i) => return,
         _ => {}
     }
     f.gap(10.0);
@@ -452,6 +483,86 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
     f.gap(14.0);
 }
 
+/// A bold line with a quiet one below it. `like` is what the first may grow to.
+fn two_lines(f: &mut Flow, title: &str, like: &str, note: &str, col: Color) {
+    let wide = |f: &Flow, s: &str, size, weight| f.sh.measure(s, size, weight, None).0;
+    let w = wide(f, title, 13.5, 600).max(wide(f, like, 13.5, 600)).max(wide(f, note, 12.0, 400)).ceil() + 1.0;
+    let dim = f.c.dim;
+    f.add(w.min(150.0), |ui, r| {
+        ui.text(title, rect(r.x, r.cy() - 18.0, r.w, 19.0), 13.5, 600, col);
+        ui.text(note, rect(r.x, r.cy() + 1.0, r.w, 16.0), 12.0, 400, dim);
+    });
+}
+/// An island as a tile of the dock: a picture and two lines, as on Ubuntu. `false` for those without such a form.
+fn tile(f: &mut Flow, st: &State, i: Island) -> bool {
+    let c = f.c;
+    let day = Date::of(st.now);
+    let ring = |f: &mut Flow, v: f32, shown: f32, glyph: char| {
+        f.add(34.0, |ui, r| {
+            ui.p.ring(r.cx(), r.cy(), 15.0, 3.6, shown, load_color(&c, v), load_track(&c, v));
+            ui.p.icon(glyph, r, 13.0, c.dim);
+        });
+    };
+    f.gap(11.0);
+    let (title, like, note, col): (String, String, String, Color) = match i {
+        Island::Memory => {
+            let v = if st.stats.mem_total > 0 { st.stats.mem_used as f32 / st.stats.mem_total as f32 } else { 0.0 };
+            ring(f, v, v, g::MEMORY);
+            (percent(v), "88%".into(), tr("Memory").into(), c.text)
+        }
+        Island::Cpu => {
+            ring(f, st.stats.cpu, st.stats.cpu, g::CPU);
+            (percent(st.stats.cpu), "88%".into(), tr("Processor").into(), c.text)
+        }
+        Island::Disk => {
+            let d = st.stats.disks.first().cloned().unwrap_or_default();
+            let used = if d.total > 0 { 1.0 - d.free as f32 / d.total as f32 } else { 0.0 };
+            let free = st.cfg.bar.disk == DiskShows::Free;
+            let v = if free { used } else { d.busy };
+            ring(f, v, v, g::DISK);
+            if free {
+                (bytes(d.free), String::new(), tr("free").into(), c.text)
+            } else {
+                (percent(v), "88%".into(), tr("Disks").into(), c.text)
+            }
+        }
+        Island::Agents => {
+            let (words, col) = super::agents::words(st);
+            f.add(30.0, |ui, r| ui.p.icon(g::CODE, r, 20.0, col));
+            (tr("Agents").into(), String::new(), words, if col == c.dim { c.text } else { col })
+        }
+        Island::Ai => {
+            let Some((p, w)) = on_bar(st).next() else {
+                f.add(30.0, |ui, r| ui.p.icon(g::BOLT, r, 19.0, c.dim));
+                f.gap(9.0);
+                f.text(tr("AI limits"), 13.0, 600, c.text);
+                f.gap(14.0);
+                return true;
+            };
+            f.add(34.0, |ui, r| {
+                for (n, (_, w)) in on_bar(st).take(3).enumerate() {
+                    let v = w.used / 100.0;
+                    ui.p.ring(r.cx(), r.cy(), 15.0 - 5.0 * n as f32, 3.4, st.cfg.ai.shown(v), load_color(&c, v), load_track(&c, v));
+                }
+            });
+            (limit(&st.cfg.ai, w.used), String::new(), p.name.clone(), c.text)
+        }
+        Island::Github => {
+            let today = st.github.iter().find(|d| d.0 == day).map_or(0, |d| d.2);
+            f.add(30.0, |ui, r| ui.p.icon(g::CODE, r, 20.0, c.dim));
+            (today.to_string(), String::new(), tr("today").into(), c.text)
+        }
+        _ => {
+            f.x -= 11.0;
+            return false;
+        }
+    };
+    f.gap(9.0);
+    two_lines(f, &title, &like, &note, col);
+    f.gap(14.0);
+    true
+}
+
 /// Seconds since 1970 in UTC; the state keeps local time.
 pub fn utc(_: &State) -> i64 {
     sheen_platform::util::now()
@@ -465,10 +576,13 @@ pub fn level_color(c: &Palette, level: u8) -> Color {
 
 fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let c = f.c;
-    let icon = st.cfg.bar.icon_size;
-    f.gap(5.0);
-    f.add(SLOT, |ui, r| {
-        let a = r.center(36.0, 32.0);
+    let apart = st.cfg.bar.apart();
+    // The dock is higher, and its icons larger by as much.
+    let icon = st.cfg.bar.icon_size * if apart { 1.7 } else { 1.0 };
+    let (slot, more) = (slot(st), if apart { 14.0 } else { 0.0 });
+    f.gap(if apart { 0.0 } else { 5.0 });
+    f.add(slot, |ui, r| {
+        let a = r.center(36.0 + more, 32.0 + more);
         ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw: Drawn::Mark, magnify: true });
         let s = ui.spot(a, tr("Start"), 11.0, Act::Toggle(What::Start));
         s.alt = Act::Open(What::Menu(Menu::Power));
@@ -477,12 +591,12 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let tasks = st.tasks_on(ctx.monitor);
     let n = tasks.len().min(ctx.apps);
     for t in &tasks[..n] {
-        f.add(SLOT, |ui, r| {
+        f.add(slot, |ui, r| {
             let name = st.app_name(&t.id);
             let on = t.windows.contains(&st.active);
             let alert = st.alert(t);
             let open = if t.windows.is_empty() { String::new() } else { format!(", {}", plural(t.windows.len() as u64, "window", "windows")) };
-            let s = ui.spot(r.center(38.0, 34.0), &format!("{name}{open}"), 11.0, Act::App(t.id.clone()));
+            let s = ui.spot(r.center(38.0 + more, 34.0 + more), &format!("{name}{open}"), 11.0, Act::App(t.id.clone()));
             s.alt = Act::Open(What::Menu(Menu::App(t.id.clone())));
             s.tip = Some(name.clone());
             s.drag = Some(t.id.clone());
@@ -509,16 +623,20 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
                 } else {
                     c.faint
                 };
-                ui.out.sprites.push(Sprite { key: format!("dot:{}", t.id), r: rect(r.cx() - w / 2.0, r.bottom() - 6.0, w, 3.4), draw: Drawn::Dot(col), magnify: false });
+                ui.out.sprites.push(Sprite { key: format!("dot:{}", t.id), r: rect(r.cx() - w / 2.0, r.bottom() - if apart { 3.4 } else { 6.0 }, w, 3.4), draw: Drawn::Dot(col), magnify: false });
             }
         });
     }
     if n < tasks.len() {
-        f.add(SLOT, |ui, r| {
+        f.add(slot, |ui, r| {
             let alert = tasks[n..].iter().any(|t| st.alert(t));
             ui.p.icon(g::MORE, r, 16.0, if alert { c.warn } else { c.dim });
             ui.spot(r.center(36.0, 32.0), tr("More apps"), 11.0, Act::Toggle(What::Widget(Island::Apps)));
         });
+    }
+    if apart {
+        // A thin line between the apps and the live tiles.
+        return f.add(17.0, |ui, r| ui.p.fill(rect(r.right() - 5.0, r.cy() - 20.0, 1.0, 40.0), 0.0, c.text.alpha(0.18)));
     }
     f.gap(5.0);
 }
@@ -549,7 +667,7 @@ pub fn greeting(st: &State) -> String {
 }
 /// The colour of the album cover, if that is wanted and there is one.
 pub fn music_color(st: &State) -> Color {
-    st.cover.as_ref().and_then(|c| c.2).filter(|_| st.cfg.look.album_colour).unwrap_or(st.pal.accent)
+    st.cover.as_ref().and_then(|c| c.2).filter(|_| st.cfg.look.album_colour).unwrap_or(st.pal_of(&What::Home).accent)
 }
 
 /// Where the picture of a screenshot sits in the pill.
@@ -557,6 +675,79 @@ pub fn shot_place(st: &State) -> Option<Rect> {
     let p = st.stash.get(st.shot?.id)?.picture?;
     let w = (SHOT_H * p.w as f32 / p.h.max(1) as f32).clamp(SHOT_H, 64.0).round();
     Some(rect(SHOT_GAP, (PILL_H - SHOT_H) / 2.0, w, SHOT_H))
+}
+
+/// The island at the top, as it is on Ubuntu: a single line of text, and only a coloured line over a window.
+fn isle(f: &mut Flow, st: &State, ctx: Ctx) {
+    let c = f.c;
+    if ctx.line {
+        let col = line_color(st, &c);
+        return f.add(crate::layout::LINE.0, |ui, r| ui.p.fill(r, r.h / 2.0, col));
+    }
+    let short = |f: &mut Flow, s: &str, most: f32, size: f32, weight: u16, col: Color| {
+        let w = f.sh.measure(s, size, weight, None).0.ceil() + 1.0;
+        f.add(w.min(most), |ui, r| ui.text(s, r, size, weight, col));
+    };
+    match st.pill() {
+        Pill::Idle => {
+            f.gap(18.0);
+            f.sized(&st.clock(minutes(st.now)), &st.clock(20 * 60), 13.5, 600, c.text);
+            f.gap(18.0);
+        }
+        Pill::Agents => {
+            let list = st.busy_agents();
+            let Some(a) = list.first() else { return };
+            let waits = a.phase.waits();
+            f.gap(15.0);
+            f.add(9.0, |ui, r| ui.p.circle(r.cx(), r.cy(), 4.5, if waits { c.warn } else { c.accent }));
+            f.gap(9.0);
+            match list.len() as u64 {
+                1 => {
+                    short(f, &a.title, 210.0, 13.0, 600, c.text);
+                    f.gap(8.0);
+                    short(f, doing(a.phase), 190.0, 12.0, 400, c.dim);
+                }
+                n if waits => short(f, &plural(n, "agent waits for you", "agents wait for you"), 260.0, 13.0, 600, c.text),
+                n => short(f, &plural(n, "agent at work", "agents at work"), 260.0, 13.0, 600, c.text),
+            }
+            f.gap(16.0);
+        }
+        Pill::Media => {
+            let Some(t) = &st.track else { return };
+            f.gap(7.0);
+            f.add(24.0, |ui, r| {
+                let r = r.center(24.0, 24.0);
+                match &st.cover {
+                    Some(k) => ui.p.image(&k.1, r, 7.0, 1.0),
+                    None => ui.picture(&IconRef::App(t.app.clone()), r),
+                }
+            });
+            f.gap(9.0);
+            short(f, &t.title, 190.0, 13.0, 600, c.text);
+            if !t.artist.is_empty() {
+                f.gap(8.0);
+                short(f, &t.artist, 130.0, 12.0, 400, c.dim);
+            }
+            f.gap(12.0);
+            f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 16.0), music_color(st))));
+            f.gap(14.0);
+        }
+        // The others need no other form here.
+        _ => pill(f, st),
+    }
+}
+/// What the line over a window tells by its colour: somebody waits, somebody listens or watches, something goes on.
+fn line_color(st: &State, c: &Palette) -> Color {
+    let works = |p: fn(&sheen_core::agents::Agent) -> bool| st.starling.link == Link::Up && st.agents.iter().flatten().any(p);
+    if works(|a| a.phase.waits()) {
+        c.warn
+    } else if !st.in_use.microphone.is_empty() || !st.in_use.camera.is_empty() {
+        c.bad
+    } else if st.timer.is_some() || works(|a| a.phase == Phase::Working) {
+        c.accent
+    } else {
+        sheen_core::color::rgb(0x788092)
+    }
 }
 
 fn pill(f: &mut Flow, st: &State) {

@@ -29,7 +29,8 @@ use windows::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
 use windows::Win32::UI::HiDpi::*;
 
 const HELP: &str = "sheen [option]
-  (nothing)     start, or open the settings of the running copy
+  (nothing)     start, or open the settings of the running copy; a downloaded file offers to install itself
+  --here        start this file as it is, without installing it
   --try         start beside the Windows taskbar: nothing is hidden, no keys are taken
   --quit        end the running copy
   --restore     bring the Windows taskbar back
@@ -57,7 +58,14 @@ fn main() {
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     sheen_core::i18n::set_language(util::system_look().language);
     match first {
-        "" | "--try" => run(first == "--try"),
+        // Opened a second time, or a newer one: the installed copy is replaced and started.
+        "" if install::offered() && install::there() => end(install::install()),
+        "" if install::offered() => run(true, true),
+        "" | "--here" | "--try" => run(first == "--try", false),
+        "--after" => {
+            guard::ended(arg(1).parse().unwrap_or(0), Duration::from_secs(20));
+            run(false, false)
+        }
         "--render" => {
             if let Err(e) = render::run(&args[1..]) {
                 eprintln!("{e}");
@@ -85,7 +93,8 @@ fn main() {
     }
 }
 
-fn run(trial: bool) {
+/// `offer`: ask whether to install it.
+fn run(trial: bool, offer: bool) {
     let since = Instant::now();
     while !guard::alone() {
         // The other copy may be about to end. Then this one takes its place.
@@ -97,7 +106,7 @@ fn run(trial: bool) {
     }
     let var = |k: &str| std::env::var(k).ok();
     let screens = var("SHEEN_SCREEN").map_or(0, |s| s.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|n| *n < 32).fold(0, |bits, n| bits | 1 << n));
-    let how = app::Run { trial, hands_off: var("SHEEN_TEST").is_some(), screens };
+    let how = app::Run { trial, offer, hands_off: var("SHEEN_TEST").is_some(), screens };
     if !trial {
         // A copy that did not end properly may have left the taskbar hidden.
         taskbar::give_back(PATIENCE);

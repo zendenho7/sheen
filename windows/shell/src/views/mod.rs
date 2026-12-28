@@ -75,7 +75,7 @@ pub fn topics(w: &What) -> u32 {
     use sheen_core::config::Island as I;
     use topic::*;
     match w {
-        What::Island(I::Pill) => PILL | MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | SOUND | LISTS,
+        What::Island(I::Pill) => PILL | MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | SOUND | LISTS | PRIVACY | AGENTS,
         What::Island(I::Status) => CLOCK | NET | SOUND | POWER | WEATHER | PRIVACY,
         What::Island(I::Tray) => TRAY | ICONS,
         What::Island(I::ShowDesktop) => 0,
@@ -134,9 +134,10 @@ pub fn change(old: &Key, new: &Key) -> Change {
     }
 }
 
-pub fn key(st: &State, w: &What) -> Key {
+pub fn key(st: &State, ctx: Ctx, w: &What) -> Key {
     use sheen_core::config::Island as I;
     let (shell, content) = match w {
+        What::Island(I::Pill) if ctx.line => ("line".into(), String::new()),
         What::Island(I::Pill) => (
             match st.pill() {
                 Pill::Media => format!("m{}", st.track.as_ref().map_or("", |t| t.title.as_str())),
@@ -190,8 +191,9 @@ fn swatch(t: &str) -> Option<sheen_core::color::Color> {
 }
 
 /// Corner radius of the glass.
-pub fn radius(w: &What, h: f32) -> f32 {
+pub fn radius(st: &State, w: &What, h: f32) -> f32 {
     match w {
+        What::Island(i) if *i != sheen_core::config::Island::Pill && st.cfg.bar.apart() => 16.0,
         What::Island(_) => (h / 2.0).min(24.0),
         What::Menu(_) => 18.0,
         What::Carried(_) => 15.0,
@@ -250,18 +252,19 @@ mod tests {
     fn only_the_list_changes_under_the_same_chrome() {
         let look = sheen_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         let mut st = State::new(Default::default(), look);
-        let home = key(&st, &What::Home);
+        let ctx = Ctx { apps: 0, monitor: 0, w: 1920.0, h: 1080.0, line: false };
+        let home = key(&st, ctx, &What::Home);
         st.tab = Tab::Todo;
-        let todo = key(&st, &What::Home);
+        let todo = key(&st, ctx, &What::Home);
         assert_eq!(change(&home, &todo), Change::Content);
         st.month = true;
-        assert_eq!(change(&todo, &key(&st, &What::Home)), Change::InPlace);
-        assert_eq!(change(&key(&st, &What::Settings(Page::General)), &key(&st, &What::Settings(Page::Look))), Change::Content);
-        let clips = key(&st, &What::Clips);
+        assert_eq!(change(&todo, &key(&st, ctx, &What::Home)), Change::InPlace);
+        assert_eq!(change(&key(&st, ctx, &What::Settings(Page::General)), &key(&st, ctx, &What::Settings(Page::Look))), Change::Content);
+        let clips = key(&st, ctx, &What::Clips);
         st.sort = sheen_core::stash::Sort::Pictures;
-        assert_eq!(change(&clips, &key(&st, &What::Clips)), Change::Content);
-        assert_eq!(change(&key(&st, &What::Quick(Quick::Main)), &key(&st, &What::Quick(Quick::Wifi))), Change::Page);
-        assert_eq!(change(&key(&st, &What::Welcome(0)), &key(&st, &What::Welcome(1))), Change::Page);
-        assert_eq!(change(&home, &key(&st, &What::Settings(Page::General))), Change::Page);
+        assert_eq!(change(&clips, &key(&st, ctx, &What::Clips)), Change::Content);
+        assert_eq!(change(&key(&st, ctx, &What::Quick(Quick::Main)), &key(&st, ctx, &What::Quick(Quick::Wifi))), Change::Page);
+        assert_eq!(change(&key(&st, ctx, &What::Welcome(0)), &key(&st, ctx, &What::Welcome(1))), Change::Page);
+        assert_eq!(change(&home, &key(&st, ctx, &What::Settings(Page::General))), Change::Page);
     }
 }

@@ -146,6 +146,11 @@ pub struct Palette {
 }
 
 impl Palette {
+    /// For the island at the top: dark whatever the theme, and solid, as it copies nothing that lies behind it.
+    pub fn island(accent: Color) -> Self {
+        let ink = rgb(0x0d0f17);
+        Self { tint: (ink, ink), solid: ink, rim: Color::WHITE.alpha(0.10), ..Self::new(true, accent, 0.95) }
+    }
     pub fn new(dark: bool, accent: Color, strength: f32) -> Self {
         let (h, _, _) = accent.hsl();
         let strength = strength.clamp(0.3, 0.95);

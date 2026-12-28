@@ -36,7 +36,9 @@ pub fn autostart() -> bool {
 pub fn set_autostart(on: bool) -> Done {
     util::reg_delete(HKEY_CURRENT_USER, APPROVED, APP);
     if on {
-        util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{}\"", exe().display()))
+        // Without the option a copy that is not installed asks about that.
+        let here = if installed() { "" } else { " --here" };
+        util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{}\"{here}", exe().display()))
     } else {
         util::reg_delete(HKEY_CURRENT_USER, RUN, APP);
         Ok(())
@@ -48,6 +50,21 @@ fn folder(var: &str, rest: &str) -> PathBuf {
 }
 fn home() -> PathBuf {
     folder("LOCALAPPDATA", r"Programs\Sheen")
+}
+fn copy() -> PathBuf {
+    home().join("sheen.exe")
+}
+/// Whether this is the installed copy.
+pub fn installed() -> bool {
+    exe() == copy()
+}
+/// Whether there is one.
+pub fn there() -> bool {
+    copy().exists()
+}
+/// Whether this file was only downloaded, so that opening it means: install me. Not while working on it.
+pub fn offered() -> bool {
+    !cfg!(debug_assertions) && !installed() && ["SHEEN_HOME", "SHEEN_TEST"].iter().all(|v| std::env::var_os(v).is_none())
 }
 fn shortcut() -> PathBuf {
     folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\Sheen.lnk")
@@ -69,11 +86,36 @@ fn stop(file: &Path) -> Done {
 pub fn install() -> Done {
     // Shortcuts are written by a COM object.
     unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()? };
-    let (from, to) = (exe(), home().join("sheen.exe"));
-    if from != to {
+    let to = copy();
+    if !installed() {
         stop(&to)?;
+    }
+    put()?;
+    if !installed() {
+        // From now on Windows starts the installed copy, not the downloaded one.
+        if util::reg_text(HKEY_CURRENT_USER, RUN, APP).is_some() {
+            util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{}\"", to.display()))?;
+        }
+        Command::new(&to).spawn().map_err(wrong)?;
+    }
+    Ok(())
+}
+/// Install from the running program, which has to end when this is done: the installed copy waits for that, and starts
+/// with Windows from then on.
+pub fn install_from_here() -> Done {
+    put()?;
+    let to = copy();
+    util::reg_delete(HKEY_CURRENT_USER, APPROVED, APP);
+    util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{}\"", to.display()))?;
+    Command::new(&to).args(["--after", &std::process::id().to_string()]).spawn().map(drop).map_err(wrong)
+}
+/// The file, the shortcut and the entry in Installed apps.
+fn put() -> Done {
+    let to = copy();
+    if !installed() {
         std::fs::create_dir_all(home()).map_err(wrong)?;
-        std::fs::copy(&from, &to).map_err(wrong)?;
+        // Written anew, not copied: Windows' mark for downloads would come along, and it would ask at each start.
+        std::fs::write(&to, std::fs::read(exe()).map_err(wrong)?).map_err(wrong)?;
     }
     let path = to.to_string_lossy();
     apps::write_link(&shortcut(), &path, "", tr("A shell for Windows 11"))?;
@@ -91,20 +133,13 @@ pub fn install() -> Done {
     for (k, v) in [("EstimatedSize", size), ("NoModify", 1), ("NoRepair", 1)] {
         util::reg_set_u32(HKEY_CURRENT_USER, REMOVE, k, v)?;
     }
-    if from != to {
-        // From now on Windows starts the installed copy, not the downloaded one.
-        if util::reg_text(HKEY_CURRENT_USER, RUN, APP).is_some() {
-            util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{path}\""))?;
-        }
-        Command::new(&to).spawn().map_err(wrong)?;
-    }
     Ok(())
 }
 
 /// After an update: *Installed apps* in Windows should show the version that is there now.
 pub fn refresh() {
-    let to = home().join("sheen.exe");
-    if exe() != to || util::reg_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion").is_none() {
+    let to = copy();
+    if !installed() || util::reg_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion").is_none() {
         return;
     }
     let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
@@ -118,7 +153,7 @@ pub fn uninstall() -> Done {
     if ask(tr("Remove Sheen from this computer?"), MB_YESNO | MB_ICONQUESTION) != IDYES {
         return Ok(());
     }
-    let to = home().join("sheen.exe");
+    let to = copy();
     call(Call::Quit);
     std::thread::sleep(Duration::from_millis(1500));
     taskbar::restore();
