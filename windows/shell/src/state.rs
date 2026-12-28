@@ -112,6 +112,16 @@ pub enum Field {
     Filter,
     /// The search in what was copied.
     Clips,
+    /// One's own words to an agent. Each question has a field of its own, so nothing goes to another one.
+    Reply(u64),
+}
+impl Field {
+    pub fn reply(request: &str) -> Field {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut h = DefaultHasher::new();
+        request.hash(&mut h);
+        Field::Reply(h.finish())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -1,4 +1,4 @@
-//! The agents of Starling: who waits, who works, who is done, and a yes or no where that is enough.
+//! The agents of Starling: who waits, who works, who is done, and an answer to what one asks.
 use super::bar::{doing, utc};
 use crate::state::*;
 use crate::ui::*;
@@ -7,13 +7,16 @@ use sheen_core::agents::Phase;
 use sheen_core::color::Color;
 use sheen_core::i18n::{plural, span, tr};
 use sheen_core::{rect, Rect};
-use sheen_helper::feed::{Agent, Ask, Doing, Link, Question};
+use sheen_helper::feed::{Agent, Ask, Doing, Link, Question, Reply};
 
 const W: f32 = 404.0;
 const PAD: f32 = 18.0;
 const TITLE: f32 = 34.0;
 const HEAD: f32 = 62.0;
-const BUTTONS: f32 = 44.0;
+const BUTTON: f32 = 32.0;
+const FIELD: f32 = 36.0;
+/// Under the last of them.
+const FOOT: f32 = 12.0;
 const GAP: f32 = 8.0;
 /// Of a question that can't be allowed here only the start is shown.
 const START: f32 = 84.0;
@@ -47,14 +50,44 @@ fn counted(n: usize, one: &'static str, many: &'static str) -> String {
 
 fn text_height(sh: &Shared, q: &Question) -> f32 {
     let h = sh.measure(&q.text, TEXT, 400, Some(TEXT_W)).1.ceil();
-    if q.can_allow() {
+    if q.can_allow() || q.can_pick() || q.can_write() && !q.yes_or_no {
         h
     } else {
         h.min(START)
     }
 }
+/// What the buttons under a question say, and what they do.
+fn buttons(a: &Agent, q: &Question) -> Vec<(String, Kind, Act)> {
+    let answer = |reply| Act::Ask(Ask::Answer { agent: a.id.clone(), request: q.request.clone(), generation: q.generation, reply });
+    let open = |label: &str| (label.to_string(), Kind::Normal, Act::Ask(Ask::Open { agent: a.id.clone() }));
+    let deny = (tr("Deny").to_string(), Kind::Normal, answer(Reply::No { text: String::new() }));
+    if q.can_allow() {
+        vec![deny, (tr("Allow").into(), Kind::Primary, answer(Reply::Yes))]
+    } else if q.yes_or_no {
+        vec![deny, open(tr("Read it in Starling"))]
+    } else if q.can_pick() {
+        q.options.iter().map(|o| (o.clone(), Kind::Normal, answer(Reply::Choice { option: o.clone() }))).collect()
+    } else if q.words && q.can_write() {
+        vec![]
+    } else {
+        vec![open(tr("Answer in Starling"))]
+    }
+}
+/// How many of them stand side by side: all, or one if a label has no room so.
+fn abreast(sh: &Shared, all: &[(String, Kind, Act)]) -> usize {
+    let n = all.len().max(1);
+    let room = (W - (PAD + 14.0) * 2.0 - GAP * (n - 1) as f32) / n as f32 - 24.0;
+    if n <= 3 && all.iter().all(|(label, ..)| sh.measure(label, 13.0, 600, None).0 <= room) {
+        n
+    } else {
+        1
+    }
+}
 fn height(sh: &Shared, a: &Agent) -> f32 {
-    HEAD + a.question.as_ref().map_or(0.0, |q| text_height(sh, q) + 16.0 + 10.0 + BUTTONS)
+    let Some(q) = &a.question else { return HEAD };
+    let all = buttons(a, q);
+    let rows = all.len().div_ceil(abreast(sh, &all)) as f32;
+    HEAD + text_height(sh, q) + 16.0 + rows * (BUTTON + GAP) + if q.can_write() { FIELD + GAP } else { 0.0 } + FOOT
 }
 fn heights(st: &State, sh: &Shared) -> f32 {
     st.starling.agents.iter().map(|a| height(sh, a) + GAP).sum()
@@ -139,14 +172,24 @@ fn card(ui: &mut Ui, r: Rect, a: &Agent) {
     let field = q.cut_top(h + 16.0);
     ui.p.fill(field, 10.0, c.well);
     ui.para(&ask.text, rect(field.x + 11.0, field.y + 8.0, TEXT_W, h), TEXT, c.text);
-    q.cut_top(10.0);
-    let row = rect(q.x, q.y, q.w, 32.0);
-    if !ask.can_allow() {
-        ui.button(row, None, if ask.yes_or_no { tr("Read it in Starling") } else { tr("Answer in Starling") }, Kind::Normal, open());
-    } else if st.answered != ask.request {
-        let answer = |yes| Act::Ask(Ask::Answer { agent: a.id.clone(), request: ask.request.clone(), generation: ask.generation, yes });
-        let cells = row.columns(2, 8.0);
-        ui.button(cells[0], None, tr("Deny"), Kind::Normal, answer(false));
-        ui.button(cells[1], None, tr("Allow"), Kind::Primary, answer(true));
+    if st.answered == ask.request {
+        return;
+    }
+    let all = buttons(a, ask);
+    let n = abreast(ui.p.shared(), &all);
+    for some in all.chunks(n) {
+        q.cut_top(GAP);
+        for ((label, kind, act), cell) in some.iter().zip(q.cut_top(BUTTON).columns(n, GAP)) {
+            ui.button(cell, None, label, *kind, act.clone());
+        }
+    }
+    if ask.can_write() {
+        q.cut_top(GAP);
+        let hint = match () {
+            () if ask.yes_or_no => tr("Or say what to do instead"),
+            () if ask.can_pick() => tr("Or write back"),
+            () => tr("Write back"),
+        };
+        ui.field(q.cut_top(FIELD), Field::reply(&ask.request), hint, Some(g::EDIT), 13.0);
     }
 }

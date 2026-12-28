@@ -644,10 +644,11 @@ impl App {
     // Text.
 
     /// The field that has the caret when nothing else does.
-    fn home_field(&self) -> Option<Field> {
+    pub fn home_field(&self) -> Option<Field> {
         match self.panel()? {
             What::Start => Some(Field::Search),
             What::Clips => Some(Field::Clips),
+            What::Widget(Island::Agents) => self.first_reply(),
             _ => None,
         }
     }

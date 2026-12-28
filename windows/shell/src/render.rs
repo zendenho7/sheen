@@ -685,7 +685,10 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     st.recent = vec![("notepad.exe".into(), r"C:\Windows\notepad.exe".into()), ("win.ini".into(), r"C:\Windows\win.ini".into())];
     st.wallpapers = os::wallpaper::choices(12);
     st.towns = vec![];
-    let ask = |text: &str, yes_or_no, cut| Some(Question { request: text.into(), generation: 1, text: text.into(), yes_or_no, cut });
+    let ask = |text: &str, options: &[&str]| {
+        let options: Vec<_> = options.iter().map(|o| o.to_string()).collect();
+        Some(Question { request: text.into(), generation: 1, text: text.into(), yes_or_no: options.is_empty(), options, ..Default::default() })
+    };
     let agent = |title: &str, project: &str, doing, ago: i64, note: &str, question| feed::Agent {
         id: title.into(),
         title: title.into(),
@@ -699,8 +702,8 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         link: Link::Up,
         machine: "Lighthouse".into(),
         agents: vec![
-            agent("Dark theme for the settings", "notes", Doing::Asking, 180, "", ask("npm install --save-dev sass@1.89", true, false)),
-            agent("Tide tables", "harbour", Doing::Asking, 60, "", ask("Which port should be shown first?", false, false)),
+            agent("Dark theme for the settings", "notes", Doing::Asking, 180, "", ask("npm install --save-dev sass@1.89", &[])),
+            agent("Tide tables", "harbour", Doing::Asking, 60, "", ask("What should the page show first?", &["The tide", "The weather"])),
             agent("Release notes", "notes", Doing::Working, 700, "cargo test --workspace", None),
             agent("Smaller pictures", "website", Doing::Done, 5400, "All pictures are WebP now, about a third of the size.", None),
         ],

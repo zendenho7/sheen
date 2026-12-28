@@ -2,14 +2,14 @@
 //! The connection itself is `crates/helper`.
 use crate::app::App;
 use crate::jobs::{Link, Msg};
-use crate::state::{To, What};
+use crate::state::{Field, To, What};
 use crate::views::topic;
 use sheen_core::agents::{news, Agent, Phase};
 use sheen_core::config::Island;
 use sheen_core::date::DAY;
 use sheen_core::i18n::tr;
 use sheen_core::usage::{merge, Plan, Window};
-use sheen_helper::feed::{self, Ask, Doing, News, Starling};
+use sheen_helper::feed::{self, Ask, Doing, News, Reply, Starling};
 use sheen_helper::Helper;
 use sheen_platform::{keys, util};
 use std::collections::HashSet;
@@ -102,10 +102,16 @@ impl App {
         if asked != self.questions.now {
             (self.questions.now, self.questions.since) = (asked, Some(Instant::now()));
         }
+        // What was written to a question that is gone goes nowhere.
+        let open: Vec<Field> = self.questions.now.iter().map(|r| Field::reply(r)).collect();
+        self.st.drafts.retain(|f, _| !matches!(f, Field::Reply(_)) || open.contains(f));
         let up = now.link == feed::Link::Up;
         let agents: Vec<Agent> = now.agents.iter().map(agent).collect();
         keys::ASKED.store(up && now.asking > 0, std::sync::atomic::Ordering::Relaxed);
         self.st.starling = now;
+        if self.st.field.is_none_or(|f| matches!(f, Field::Reply(_)) && !open.contains(&f)) && self.panel() == Some(&What::Widget(Island::Agents)) {
+            self.set_field(self.first_reply());
+        }
         self.dirty |= topic::AGENTS | topic::PILL | topic::LIMITS;
         self.accounts();
         // While the connection is away the last state stays, to be compared with what comes after it.
@@ -156,17 +162,53 @@ impl App {
         if self.panel() != Some(&What::Widget(Island::Agents)) {
             return self.open(What::Widget(Island::Agents), Some(self.here()), None);
         }
-        self.ask(if q.can_allow() { Ask::Answer { agent: a.id, request: q.request, generation: q.generation, yes } } else { Ask::Open { agent: a.id } });
+        let reply = if yes { Reply::Yes } else { Reply::No { text: String::new() } };
+        self.ask(if q.can_allow() { Ask::Answer { agent: a.id, request: q.request, generation: q.generation, reply } } else { Ask::Open { agent: a.id } });
+    }
+
+    /// The field of the first question that can be written to.
+    pub fn first_reply(&self) -> Option<Field> {
+        let asked = self.st.starling.agents.iter().filter_map(|a| a.question.as_ref());
+        asked.filter(|q| q.request != self.st.answered && q.can_write()).map(|q| Field::reply(&q.request)).next()
+    }
+
+    /// Enter in the field under a question.
+    pub fn write_back(&mut self, f: Field, text: &str) {
+        let asked = self.st.starling.agents.iter().find_map(|a| Some((a.id.clone(), a.question.clone()?)).filter(|(_, q)| Field::reply(&q.request) == f));
+        let Some((agent, q)) = asked.filter(|(_, q)| !text.is_empty() && q.can_write()) else { return };
+        self.ask(Ask::Answer { agent, generation: q.generation, reply: q.written(text), request: q.request });
+    }
+
+    /// Tells what was answered. With nothing left to answer the panel goes.
+    fn answered(&mut self, agent: &str, request: &str, reply: &Reply) {
+        let said = match reply {
+            Reply::Yes => tr("Allowed").to_string(),
+            Reply::No { text } if text.is_empty() => tr("Denied").to_string(),
+            Reply::No { text } | Reply::Text { text } | Reply::Instead { text } => text.clone(),
+            Reply::Choice { option } => option.clone(),
+        };
+        let others = self.st.starling.agents.iter().any(|a| a.question.as_ref().is_some_and(|q| q.request != request));
+        let title = self.st.starling.agents.iter().find(|a| a.id == agent).map_or(String::new(), |a| a.title.clone());
+        if others {
+            self.set_field(self.first_reply());
+        } else {
+            self.close(true);
+        }
+        self.say(&title, &said);
+        if let Some(t) = &mut self.st.toast {
+            (t.note.app, t.to) = ("Starling".into(), To::Agents);
+        }
     }
 
     pub fn ask(&mut self, ask: Ask) {
         match &ask {
-            Ask::Answer { request, .. } => {
+            Ask::Answer { agent, request, reply, .. } => {
                 if !self.questions.settled() || self.st.answered == *request {
                     return;
                 }
                 self.st.answered = request.clone();
                 self.dirty |= topic::AGENTS;
+                self.answered(agent, request, reply);
             }
             Ask::Begin { folder, task } => {
                 let name = folder.name.clone();
@@ -207,7 +249,7 @@ mod tests {
     #[test]
     fn a_second_question_of_the_same_agent_is_news() {
         let ask = |request: &str| {
-            let question = Some(feed::Question { request: request.into(), generation: 1, text: "ls".into(), yes_or_no: true, cut: false });
+            let question = Some(feed::Question { request: request.into(), generation: 1, text: "ls".into(), yes_or_no: true, ..Default::default() });
             agent(&feed::Agent { id: "a".into(), title: "T".into(), project: "p".into(), doing: Doing::Asking, since: Some(1), note: String::new(), question })
         };
         assert_eq!(ask("1").phase, Phase::Approval);

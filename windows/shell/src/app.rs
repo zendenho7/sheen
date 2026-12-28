@@ -1739,6 +1739,7 @@ impl App {
                 }
             }
             What::Clips => self.open_clips(),
+            What::Widget(Island::Agents) => self.set_field(self.first_reply()),
             What::Home => {
                 self.st.day = self.st.today();
                 self.st.now = util::local_now();

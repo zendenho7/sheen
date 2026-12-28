@@ -578,6 +578,7 @@ impl App {
                 self.set_field(None);
                 self.ask(Ask::Pair { link: text });
             }
+            Field::Reply(_) => self.write_back(f, &text),
             Field::Name | Field::Font | Field::Github => self.set_field(None),
         }
     }

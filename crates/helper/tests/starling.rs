@@ -176,7 +176,7 @@ fn own_words_to_a_question_with_options_follow_once_it_is_gone() {
     dock.pair(&fake, CODE);
     dock.hears_link(Link::Up);
     dock.helper.ask(Ask::Answer { agent: "a1".into(), request: "r2".into(), generation: 4, reply: Reply::Instead { text: "Both".into() } });
-    let mut next = || acts.recv_timeout(Duration::from_secs(10)).unwrap()["command"]["action"].take();
+    let next = || acts.recv_timeout(Duration::from_secs(10)).unwrap()["command"]["action"].take();
     assert_eq!(next(), json!({"kind": "answer", "request": "r2", "answer": {"kind": "dismiss"}}));
     assert_eq!(next(), json!({"kind": "steer", "text": "Both"}));
 }
