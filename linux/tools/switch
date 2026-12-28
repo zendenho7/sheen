@@ -182,7 +182,8 @@ def update():
     cache = folder("XDG_CACHE_HOME", ".cache") / "sheen"
     cache.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=cache) as copy:
-        archive = subprocess.run(["git", "-C", str(ROOT), "archive", newest, *PARTS], stdout=subprocess.PIPE, check=True)
+        # All of it: cargo reads the Windows side too, before it builds one part.
+        archive = subprocess.run(["git", "-C", str(ROOT), "archive", newest], stdout=subprocess.PIPE, check=True)
         # Files get the time of now, or cargo takes an old commit for something it has built already.
         subprocess.run(["tar", "-xm", "-C", copy], input=archive.stdout, check=True)
         helper = build(Path(copy), cache / "build")

@@ -76,15 +76,19 @@ class Updating(Case):
         super().setUp()
         self.author, self.checkout = self.home / "source", self.home / "checkout"
         self.git(self.home, "init", "-q", "-b", "main", str(self.author))
-        for part in switch.PARTS[1:]:
+        for part in [*switch.PARTS[1:], "windows"]:
             (self.author / part).write_text("x")
         self.commit("first")
         self.git(self.home, "clone", "-q", str(self.author), str(self.checkout))
-        for name, value in {"ROOT": self.checkout, "build": lambda source, target=None: self.home / "helper",
+        for name, value in {"ROOT": self.checkout, "build": self.build,
                             "names": lambda key: []}.items():
             patch = mock.patch.object(switch, name, value)
             patch.start()
             self.addCleanup(patch.stop)
+
+    def build(self, source, target=None):
+        self.assertTrue((source / "windows").exists(), "cargo needs every part of the repository")
+        return self.home / "helper"
 
     def git(self, where, *command):
         subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", *command], check=True, stdout=subprocess.DEVNULL)
