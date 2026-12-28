@@ -19,6 +19,9 @@ const {NONE, IGNORE_AUTOREPEAT} = Meta.KeyBindingFlags;
 const SHELL = 'org.gnome.shell.keybindings';
 const WINDOWS = 'org.gnome.desktop.wm.keybindings';
 
+/** How many moods have a key. */
+const MOODS = 9;
+
 /** Has GNOME call `handler` for the keys it keeps under `name`. */
 function bind(name, handler, {schema = SHELL, flags = IGNORE_AUTOREPEAT, modes = NORMAL | OVERVIEW | POPUP} = {}) {
     Main.wm.removeKeybinding(name);
@@ -26,7 +29,7 @@ function bind(name, handler, {schema = SHELL, flags = IGNORE_AUTOREPEAT, modes =
 }
 
 export class Keys {
-    /** Each of `does` is called when its key is pressed: {search, clips, quick, today, answer}. `answer` gets yes or no. */
+    /** Each of `does` is called when its key is pressed: {search, clips, quick, today, answer, mood}. `answer` gets yes or no, `mood` its place. */
     constructor(settings, does) {
         Object.assign(this, {_settings: settings, _does: does, _grabbed: new Map()});
         const {wm, messageTray, overview} = Main, controls = overview._overview.controls;
@@ -60,7 +63,7 @@ export class Keys {
         this._grab('<Super>y', () => does.answer(true));
         this._grab('<Super><Shift>y', () => does.answer(false));
         global.display.connectObject('accelerator-activated', (_display, action) => this._grabbed.get(action)?.(), this);
-        settings.connectObject('changed', (_settings, name) => ['keySuper', 'keySwitch'].includes(name) && this._choose(), this);
+        settings.connectObject('changed', (_settings, name) => ['keySuper', 'keySwitch', 'keyMoods'].includes(name) && this._choose(), this);
         this._choose();
     }
 
@@ -77,13 +80,24 @@ export class Keys {
     _grab(keys, does) {
         const action = global.display.grab_accelerator(keys, IGNORE_AUTOREPEAT);
         if (action === Meta.KeyBindingAction.NONE)
-            return;
+            return action;
         this._grabbed.set(action, does);
         Main.wm.allowKeybinding(Meta.external_binding_name_for_action(action), NORMAL | POPUP);
+        return action;
+    }
+
+    _letGo(action) {
+        if (this._grabbed.delete(action))
+            global.display.ungrab_accelerator(action);
     }
 
     _choose() {
         this._takeSuper(this._settings.get('keySuper'));
+        const moods = this._settings.get('keyMoods');
+        if (moods && !this._moods)
+            this._moods = [...Array(MOODS)].map((_, i) => this._grab(`<Super><Alt>${i + 1}`, () => this._does.mood(i)));
+        else if (!moods && this._moods)
+            this._moods = void this._moods.forEach(action => this._letGo(action));
         const switches = this._settings.get('keySwitch');
         if (switches === !!this._switching)
             return;

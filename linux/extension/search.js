@@ -16,6 +16,7 @@ import {appPicture} from './appIcon.js';
 import {Finder} from './finder.js';
 import {minutesIn, taskIn} from './moments.js';
 import {iconButton} from './musicTile.js';
+import {iconOf} from './moodList.js';
 import {openAddress} from './opening.js';
 import {column, row, words} from './parts.js';
 import {recentFilesNow} from './recents.js';
@@ -61,9 +62,10 @@ function open(provider, meta, terms) {
 }
 
 /** What Sheen itself can do, with the words it is found by. */
-function commands({now, song, doors}) {
+function commands({now, song, moods, doors}) {
     const scheme = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
     return [
+        ...moods.all.map(({name, note}) => [name, `Mood. ${note}`, iconOf(name), 'mood mode', () => moods.choose(name)]),
         ['What you copied', 'Super V', 'edit-paste-symbolic', 'clipboard history paste', doors.clips],
         ['Shelf for files', 'Drag a file to the top edge', 'folder-symbolic', 'files drop', doors.shelf],
         ['Today', 'Super N', 'x-office-calendar-symbolic', 'calendar notifications to do todo', doors.today],
@@ -96,9 +98,9 @@ function pinned(folder, choose) {
 }
 
 /** The panel. `doors` are the other panels, {clips, shelf, today, quick, settings}. `close` closes this one. */
-export function searchPanel({now, song, settings, doors, close}) {
+export function searchPanel({now, song, moods, settings, doors, close}) {
     let looking = new Gio.Cancellable(), recent = [];
-    const own = commands({now, song, doors}), {feed} = now;
+    const own = commands({now, song, moods, doors}), {feed} = now;
     const choose = go => {
         close();
         go();

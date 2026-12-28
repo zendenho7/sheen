@@ -311,9 +311,9 @@ export class Now extends EventEmitter {
         this._sent.put({title, note: note.replace(/\s+/g, ' ')});
     }
 
-    /** Tells something in two short lines, for a moment. */
-    say(title, note) {
-        this._update.put({title, note});
+    /** Tells something in two short lines, for a moment, with the picture `icon` in the colour of what is on. */
+    say(title, note, icon = 'emblem-ok-symbolic') {
+        this._update.put({title, note, icon});
     }
 
     /** Puts the address where Sheen is to be had into the clipboard, for another computer. */

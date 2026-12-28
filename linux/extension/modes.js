@@ -9,6 +9,7 @@ import {option} from './controls.js';
 import {gigabytes} from './figures.js';
 import {Network, askDisk} from './machine.js';
 import {speedText} from './machineList.js';
+import {iconOf} from './moodList.js';
 import {openApp} from './opening.js';
 import {LiveTile, column, heading, measure, pill, row, trouble, words} from './parts.js';
 
@@ -19,36 +20,32 @@ const FULL = 0.9;
 const IN_A_ROW = 3;
 /** How often the network is looked at while the panel is open, in seconds. */
 const EVERY = 2;
-const ICONS = {
-    'Everyday': 'user-home', 'Focus': 'view-reveal', 'Full power': 'power-profile-performance',
-    'Film': 'camera-video', 'Present': 'x-office-presentation', 'Night': 'weather-clear-night',
-};
-const iconOf = mode => `${ICONS[mode?.name] ?? 'computer'}-symbolic`;
 
 export const ModesTile = GObject.registerClass(
 class SheenModesTile extends LiveTile {
-    constructor(feed) {
+    /** Pressed, it opens the moods; a right click shows how busy the computer is. */
+    constructor(feed, moods) {
         const icon = new St.Icon({style_class: 'sheen-mode-icon', y_align: Clutter.ActorAlign.CENTER});
-        super('sheen-modes-tile', 'Mode of this computer', icon);
+        super('sheen-modes-tile', 'Moods', icon);
         this._icon = icon;
-        feed.connectObject('changed', (_feed, name) => name === 'roost' && this._show(feed.roost), this);
+        this._moods = moods;
+        moods.connectObject('changed', () => this._show(feed.roost), this);
         this._show(feed.roost);
     }
 
     _show(roost) {
-        this.visible = roost?.link === 'up';
-        const mode = roost?.modes.find(each => each.on);
-        this._icon.icon_name = iconOf(mode);
-        this.say(mode?.name ?? 'This computer', `${roost?.load ?? 0}% busy, ${roost?.celsius ?? 0} °C`);
+        const name = this._moods.now;
+        this._icon.icon_name = iconOf(name);
+        this.say(name, roost?.link === 'up' ? `${roost.load}% busy, ${roost.celsius} °C` : 'Moods');
     }
 });
 
 /** Roost's modes, to choose from. */
 export const ModePicker = GObject.registerClass(
 class SheenModePicker extends St.BoxLayout {
-    constructor(feed) {
+    constructor(feed, moods) {
         super({style_class: 'sheen-modes', orientation: Clutter.Orientation.VERTICAL});
-        this._feed = feed;
+        Object.assign(this, {_feed: feed, _moods: moods});
         this._rows = column('sheen-modes');
         this._trouble = trouble();
         [this._rows, this._trouble].forEach(part => this.add_child(part));
@@ -74,7 +71,7 @@ class SheenModePicker extends St.BoxLayout {
     }
 
     _makeMode(mode) {
-        const face = column('', new St.Icon({icon_name: iconOf(mode), x_align: Clutter.ActorAlign.CENTER}), words('sheen-mode-name', mode.name));
+        const face = column('', new St.Icon({icon_name: iconOf(mode.name), x_align: Clutter.ActorAlign.CENTER}), words('sheen-mode-name', mode.name));
         face.get_last_child().x_align = Clutter.ActorAlign.CENTER;
         const button = new St.Button({
             style_class: 'sheen-mode', can_focus: true, x_expand: true, child: face, checked: mode.on,
@@ -83,7 +80,7 @@ class SheenModePicker extends St.BoxLayout {
         button.connect('clicked', () => {
             this._trouble.say('');
             button.add_style_pseudo_class('waiting');
-            this._feed.ask({ask: 'mode', name: mode.name});
+            this._moods.choose(mode.name);
         });
         return button;
     }
@@ -91,7 +88,7 @@ class SheenModePicker extends St.BoxLayout {
 
 export const ModesPanel = GObject.registerClass(
 class SheenModesPanel extends St.BoxLayout {
-    constructor(feed, close) {
+    constructor(feed, close, _settings, moods) {
         super({style_class: 'sheen-usage', orientation: Clutter.Orientation.VERTICAL});
         this._feed = feed;
         [this._processor, this._memory, this._card, this._disk] = ['Processor', 'Memory', 'Graphics memory', 'Disk'].map(measure);
@@ -102,7 +99,7 @@ class SheenModesPanel extends St.BoxLayout {
             close();
             openApp('roost.desktop');
         }));
-        [heading('Computer', words('sheen-when', GLib.get_host_name())), new ModePicker(feed), this._processor.actor, this._memory.actor, this._card.actor, this._disk.actor,
+        [heading('Computer', words('sheen-when', GLib.get_host_name())), new ModePicker(feed, moods), this._processor.actor, this._memory.actor, this._card.actor, this._disk.actor,
             row('sheen-measure', net, this._net), lights].forEach(part => this.add_child(part));
         this.get_first_child().get_last_child().y_align = Clutter.ActorAlign.CENTER;
         askDisk(({free, total}) => this._over || this._disk.show(`${gigabytes(free)} GB free`, total ? 1 - free / total : 0, free < total * (1 - FULL)));

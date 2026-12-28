@@ -165,9 +165,9 @@ const SMALL = {
         });
     },
     update({now}) {
-        const {title, note, fresh} = now.update, said = lines();
+        const {title, note, fresh, icon = 'software-update-available-symbolic'} = now.update, said = lines();
         said.say(title, note);
-        return face(row('sheen-isle-row tall news', picture('software-update-available-symbolic'), said.actor,
+        return face(row('sheen-isle-row tall news', picture(icon), said.actor,
             ...fresh ? [pill('Update', () => now.install(), 'go')] : [], dismiss(() => now.away('update'))));
     },
     shot({now, shelf, show}) {

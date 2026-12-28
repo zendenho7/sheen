@@ -68,7 +68,7 @@ class SheenIsleHolder extends St.Widget {
 
 export class Island {
     /**
-     * The `parts` are shared by all islands: {now, clips, topBar, shelf, weather, todos, settings}, with `openSettings`, which
+     * The `parts` are shared by all islands: {now, clips, topBar, shelf, weather, todos, moods, settings}, with `openSettings`, which
      * gets the screen. `main` is true on the screen that has GNOME's bar.
      */
     constructor(monitor, parts, main) {
@@ -142,8 +142,8 @@ export class Island {
 
     /** Opens the search under it, or closes it. With `twice` it only opens it, and says whether it was open: it closes then. */
     search(twice = false) {
-        const {now, song, settings} = this._parts, {shelf, clips, today, quick} = this._doors, was = this._opened === 'search';
-        this._open('search', close => searchPanel({now, song, settings, close, doors: {clips, shelf, today, quick, settings: this._doors.settings}}));
+        const {now, song, moods, settings} = this._parts, {shelf, clips, today, quick} = this._doors, was = this._opened === 'search';
+        this._open('search', close => searchPanel({now, song, moods, settings, close, doors: {clips, shelf, today, quick, settings: this._doors.settings}}));
         return twice && was;
     }
 
@@ -160,7 +160,7 @@ export class Island {
 
     /** Opens the quick settings under it, or closes them. */
     quick() {
-        this._open('quick', close => new QuickPanel({now: this._now, feed: this._now.feed, settings: this._doors.settings, close}));
+        this._open('quick', close => new QuickPanel({now: this._now, feed: this._now.feed, moods: this._parts.moods, settings: this._doors.settings, close}));
     }
 
     /** Shows the question of the agent that waits longest; once it was there to be read, says yes or no to it. */

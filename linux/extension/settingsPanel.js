@@ -114,7 +114,8 @@ class SheenSettingsPanel extends St.BoxLayout {
     }
 
     _look(body) {
-        [themes(), options(option('Accent', '', accents(this._parts.settings)), this._switch('album', 'Music panel takes the colours of the cover')),
+        [themes(), options(option('Accent', '', accents(this._parts.settings)), this._switch('album', 'Music panel takes the colours of the cover'),
+            this._switch('moodLook', 'Moods bring their own look', 'Wallpaper, dark or light, and accent; yours comes back with Everyday')),
             title('Movement'), options(this._segments('motion', 'Character'), this._switch('swell', 'Icons grow under the pointer'))].forEach(part => body.add_child(part));
     }
 
@@ -123,7 +124,7 @@ class SheenSettingsPanel extends St.BoxLayout {
             this._switch('everyScreen', 'On every screen', 'The island too'), this._switch('previews', 'Show windows when I rest on an app')),
         title('Live tiles'), options(this._switch('tileMusic', 'Music', 'Spotify, or whatever plays'), this._switch('tileAgents', 'Agents', 'Who works and who needs you'),
             this._switch('tileLimits', 'Limits', 'What is left of your accounts'), this._switch('tileModel', 'Local model', 'From Perch Studios'),
-            this._switch('tileComputer', 'Computer', 'Roost’s modes, load, disk and network'))].forEach(part => body.add_child(part));
+            this._switch('tileComputer', 'Computer', 'The mood; a right click shows load, disk and network'))].forEach(part => body.add_child(part));
     }
 
     _island(body) {
@@ -149,7 +150,7 @@ class SheenSettingsPanel extends St.BoxLayout {
             return option(label, note, row('sheen-option-keys', keys(...caps), toggle(label, settings.get(name), on => settings.set(name, on))));
         };
         [title('Instead of GNOME’s'), options(taken('keySuper', 'Start and search', 'Press it twice for all windows', 'Super'),
-            taken('keyClips', 'What you copied', '', 'Super', 'V'), taken('keySwitch', 'Switch windows', 'Type to filter, or press a number', 'Alt', 'Tab')),
+            taken('keyClips', 'What you copied', '', 'Super', 'V'), taken('keyMoods', 'Moods', 'One to nine, in their order', 'Super', 'Alt', '1'), taken('keySwitch', 'Switch windows', 'Type to filter, or press a number', 'Alt', 'Tab')),
         title('Always'), options(option('Search', '', keys('Super', 'Space')), option('Quick settings', '', keys('Super', 'A')), option('Today', '', keys('Super', 'N')),
             option('Open an app of the dock', '', keys('Super', '1 to 9')), option('Allow what an agent asks', 'The first press shows it, the second allows it', keys('Super', 'Y')),
             option('Deny it', 'In the same way', keys('Super', 'Shift', 'Y')))].forEach(part => body.add_child(part));

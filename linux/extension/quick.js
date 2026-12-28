@@ -146,8 +146,8 @@ class Sound {
 
 export const QuickPanel = GObject.registerClass(
 class SheenQuickPanel extends St.BoxLayout {
-    /** `now` tells what was done, `feed` knows Roost's modes. `settings` opens Sheen's own, and `close` closes the panel. */
-    constructor({now, feed, settings, close}) {
+    /** `now` tells what was done, `feed` and `moods` know Roost's modes. `settings` opens Sheen's own, and `close` closes the panel. */
+    constructor({now, feed, moods, settings, close}) {
         super({style_class: 'sheen-quick', orientation: Clutter.Orientation.VERTICAL});
         const gnome = Main.panel.statusArea.quickSettings, sound = new Sound(this);
         const leave = then => () => {
@@ -159,7 +159,7 @@ class SheenQuickPanel extends St.BoxLayout {
         const showSound = () => output.say(sound.headphones ? 'audio-headphones-symbolic' : 'audio-speakers-symbolic', sound.name, sound.apps.visible);
         sound.changed = showSound;
         showSound();
-        const modes = new ModePicker(feed);
+        const modes = new ModePicker(feed, moods);
         modes.hide();
         const mode = this._mode(gnome, feed, modes);
         this.add_child(row('sheen-quick-row',

@@ -44,8 +44,9 @@ export class Bar {
         return FROM_EDGE + HEIGHT;
     }
 
-    /** `song`, `feed` and `settings` are shared by all bars. `folder` is where this version lies. `apps` opens the app grid. */
-    constructor(monitor, {song, feed, settings, folder, apps}) {
+    /** `song`, `feed` and `settings` are shared by all bars. `folder` is where this version lies. `apps` opens the app grid, `openMoods` the moods. */
+    constructor(monitor, {song, feed, settings, folder, moods, apps, openMoods}) {
+        Object.assign(this, {_moods: moods, _openMoods: openMoods});
         this._settings = settings;
         this._stays = !settings.get('dockHides');
         this._openApps = apps;
@@ -217,8 +218,14 @@ export class Bar {
         for (const [name, [Tile, Panel]] of Object.entries(kinds)) {
             if (!this._settings.get(name))
                 continue;
-            const tile = new Tile(feed);
-            tile.connect('clicked', () => this._popup.toggle(tile, close => new Panel(feed, close, this._settings)));
+            const tile = new Tile(feed, this._moods);
+            const open = () => this._popup.toggle(tile, close => new Panel(feed, close, this._settings, this._moods));
+            if (Tile === ModesTile) {
+                tile.button_mask = St.ButtonMask.ONE | St.ButtonMask.THREE;
+                tile.connect('clicked', (_tile, button) => button === Clutter.BUTTON_SECONDARY ? open() : this._openMoods(open));
+            } else {
+                tile.connect('clicked', open);
+            }
             this._tiles.add_child(tile);
             this._live.push(tile);
         }

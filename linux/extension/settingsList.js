@@ -8,6 +8,7 @@ export const ACCENTS = {
     Violet: ['#b3a4ff', '#170d3d', '#5a45c9', '#cabfff'],
     Sky: ['#7fc4ff', '#04203a', '#1467b3', '#a6d6ff'],
     Rose: ['#ff9fc0', '#3a0a1e', '#b8336a', '#ffbdd4'],
+    Amber: ['#ffc07a', '#2e1800', '#a35a10', '#ffd4a3'],
 };
 /** Where the web is searched, with the words at the end. */
 export const ENGINES = {
@@ -19,13 +20,13 @@ export const CHOICES = {
 };
 
 export const DEFAULTS = {
-    accent: 'Teal', album: true, motion: 'Lively', swell: true,
+    accent: 'Teal', album: true, motion: 'Lively', swell: true, moodLook: true,
     dockHides: true, everyScreen: true, previews: true,
     tileMusic: true, tileAgents: true, tileLimits: true, tileModel: true, tileComputer: true,
     isleThin: true, isleAsk: true, isleMeet: true, isleCode: true, isleMusic: true, isleWork: true, isleRun: true, isleLoad: true, isleUse: true,
     isleMessage: true, isleShot: true, isleBuds: true, isleLevel: true,
     engine: 'Google', findFiles: true, recents: true,
-    keySuper: true, keyClips: true, keySwitch: true,
+    keySuper: true, keyClips: true, keySwitch: true, keyMoods: true,
     clips: true, updates: true, warn: true, awake: false,
     /** {name, latitude, longitude}, or null for no weather. */
     town: null, unit: 'Celsius',

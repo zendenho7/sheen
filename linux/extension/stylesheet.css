@@ -452,3 +452,28 @@
 .sheen-level-number { font-size: 13px; font-weight: 500; font-feature-settings: "tnum"; }
 .sheen-mini.small { width: 24px; height: 24px; border-radius: 12px; }
 .sheen-mini.small StIcon { icon-size: 13px; }
+
+/* The moods, in the middle of the screen. */
+.sheen-moods { padding: 24px 26px 22px 26px; spacing: 14px; }
+.sheen-moods-head { spacing: 14px; margin-bottom: 4px; min-height: 34px; }
+.sheen-moods-title { font-size: 23px; font-weight: 700; }
+.sheen-moods-row { spacing: 14px; }
+.sheen-mood { padding: 7px 7px 13px 7px; border: 3px solid transparent; border-radius: 22px; background-color: rgba(255, 255, 255, 0.07); color: inherit; text-align: left; transition-duration: 140ms; }
+.sheen-mood StBoxLayout { spacing: 3px; }
+.sheen-mood .sheen-option-note { padding: 0 6px; }
+.sheen-mood:hover, .sheen-mood:focus { background-color: rgba(255, 255, 255, 0.16); }
+.sheen-light .sheen-mood { background-color: rgba(20, 30, 60, 0.06); }
+.sheen-light .sheen-mood:hover, .sheen-light .sheen-mood:focus { background-color: rgba(20, 30, 60, 0.12); }
+.sheen-mood:checked { border-color: #6fdcc8; }
+.sheen-light .sheen-mood:checked { border-color: #0b7f74; }
+.sheen-mood-desktop { border-radius: 14px; background-size: cover; background-color: #131626; }
+.sheen-mood-desktop.light { background-color: #ccd6ee; }
+.sheen-mood .sheen-mood-caption { padding: 11px 6px 0 6px; spacing: 9px; }
+.sheen-mood-dot { width: 13px; height: 13px; border-radius: 7px; }
+.sheen-mood-name { font-size: 15.5px; font-weight: 700; }
+.sheen-mood-window { border-radius: 7px; background-color: #1c2030; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45); }
+.light .sheen-mood-window { background-color: #fbfcfe; }
+.sheen-mood-window-top { height: 9px; border-radius: 7px 7px 0 0; background-color: rgba(128, 138, 165, 0.24); }
+.sheen-moods-foot { margin-top: 4px; padding: 10px 11px 10px 15px; border-radius: 22px; spacing: 11px; background-color: rgba(255, 255, 255, 0.07); }
+.sheen-light .sheen-moods-foot { background-color: rgba(20, 30, 60, 0.06); }
+.sheen-moods-apps { spacing: 4px; }

@@ -160,7 +160,8 @@ mod tests {
         std::fs::rename(at("Unconfirmed 7.crdownload"), at("tide.zip")).unwrap();
         assert_eq!(f.look(&dir, after(3)), [(at("tide.zip"), 50)]);
         assert!(f.coming(after(3)).is_empty());
-        // One that was given up is no news.
+        // One that was given up is no news. Windows gives files that are made at once the same birthday.
+        std::thread::sleep(Duration::from_millis(50));
         std::fs::write(at("film.mp4.part"), [0; 9]).unwrap();
         f.look(&dir, after(4));
         assert_eq!(f.coming(after(6))[0].name.as_deref(), Some("film.mp4"));

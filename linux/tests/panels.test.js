@@ -32,7 +32,7 @@ same(known([{id: 'a', text: 'Tea', due: 'x'}, {text: 'no id'}, null, 5]), [{id: 
 same(settled({accent: 'Rose', motion: 'Wild', album: 'yes', town: {name: 'X', latitude: 99, longitude: 0}, gone: 1}), {...DEFAULTS, accent: 'Rose'},
     'only settings that make sense are taken');
 same(settled({town: {name: 'Lisbon', latitude: 38.7, longitude: -9.1}}).town.name, 'Lisbon', 'a town');
-same(Object.values(ACCENTS).map(colours => colours.length), [4, 4, 4, 4], 'each accent has all its colours');
+same(Object.values(ACCENTS).map(colours => colours.length), [4, 4, 4, 4, 4], 'each accent has all its colours');
 
 const said = (code, chances, day = 1) => ({current: {temperature_2m: 16.6, weather_code: code, is_day: day},
     hourly: {time: chances.map((_, i) => `2026-12-28T${15 + i}:00`), precipitation_probability: chances}});

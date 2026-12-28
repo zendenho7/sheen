@@ -17,6 +17,8 @@ import {Feed} from './feed.js';
 import {HelloPanel} from './hello.js';
 import {Island} from './island.js';
 import {Keys} from './keys.js';
+import {Moods} from './moods.js';
+import {MoodsPanel} from './moodsPanel.js';
 import {Now} from './now.js';
 import {OverviewDock} from './overviewDock.js';
 import {setPace} from './pace.js';
@@ -64,12 +66,13 @@ export class Dock {
             song: this._song, feed: this._feed, folder, kept, settings: this._settings, todos: this._todos = new Todos(),
             seen: index => this._islands?.find(island => island.index === index)?.visible ?? true,
         });
+        this._moods = new Moods({feed: this._feed, settings: this._settings, folder, kept, say: (...told) => this._now.say(...told)});
         this._topBar = new TopBar();
         this._clips = new Clips(kept, () => this._settings.get('clips'));
         this._weather = new Weather(this._settings);
         this._awake = new Awake(this._settings, this._feed);
         const near = name => value => this._nearIsland()?.[name](value);
-        this._keys = new Keys(this._settings, {search: near('search'), clips: near('clips'), quick: near('quick'), today: near('today'), answer: near('answer')});
+        this._keys = new Keys(this._settings, {search: near('search'), clips: near('clips'), quick: near('quick'), today: near('today'), answer: near('answer'), mood: i => this._moods.choose(i)});
         this._dress();
         this._build();
 
@@ -111,6 +114,7 @@ export class Dock {
         this._clips?.destroy();
         this._awake?.destroy();
         this._weather?.destroy();
+        this._moods?.destroy();
         this._topBar?.destroy();
         this._now?.destroy();
         this._shelf?.destroy();
@@ -136,6 +140,13 @@ export class Dock {
         }, close, page));
     }
 
+    /** Opens the moods in the middle of `monitor`. `computer` opens what shows how busy this computer is. */
+    openMoods(monitor, computer) {
+        this._show(monitor, close => new MoodsPanel({
+            moods: this._moods, monitor, folder: this._folder, computer: this._feed.roost?.link === 'up' ? computer : null, close,
+        }));
+    }
+
     /** The first run. It counts as over once it was there, however it was closed. */
     _hello() {
         this._show(Main.layoutManager.primaryMonitor, close => new HelloPanel({settings: this._settings, feed: this._feed, folder: this._folder}, close));
@@ -156,7 +167,7 @@ export class Dock {
         // One by one, so that those that are there can be taken away when a later one can't be made.
         this._bars = [];
         for (const monitor of monitors.filter(each => !hasScreenAt(each, each.y + each.height)))
-            this._bars.push(new Bar(monitor, {song: this._song, feed: this._feed, settings: this._settings, folder: this._folder, apps: () => this._openApps()}));
+            this._bars.push(new Bar(monitor, {song: this._song, feed: this._feed, settings: this._settings, folder: this._folder, moods: this._moods, apps: () => this._openApps(), openMoods: computer => this.openMoods(monitor, computer)}));
         // Where a screen lies below the main one there is no dock of ours, so GNOME's stays.
         this._overviewDock?.destroy();
         this._overviewDock = this._mainBar() ? new OverviewDock(Bar.reach) : null;
@@ -164,7 +175,7 @@ export class Dock {
         this._islands = [];
         for (const monitor of monitors.filter(each => each.index === primaryIndex || !hasScreenAt(each, each.y))) {
             this._islands.push(new Island(monitor, {
-                now: this._now, clips: this._clips, topBar: this._topBar, shelf: this._shelf, song: this._song, weather: this._weather, todos: this._todos,
+                now: this._now, clips: this._clips, topBar: this._topBar, shelf: this._shelf, song: this._song, weather: this._weather, todos: this._todos, moods: this._moods,
                 settings: this._settings, openSettings: on => this.openSettings(on),
             }, monitor.index === primaryIndex));
         }
