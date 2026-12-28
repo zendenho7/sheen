@@ -55,6 +55,15 @@ class Installing(Case):
         self.assertTrue(self.put("a"))
         self.assertFalse((switch.place() / "dock.js").exists())
 
+    def test_it_does_not_say_that_the_one_before_is_back_when_none_starts(self):
+        for shown, words in ("old", "is back"), ("", "No version starts"):
+            self.put("new")
+            (switch.place() / "running").write_text(json.dumps({"wanted": "new", "version": shown, "error": "why"}))
+            with mock.patch.object(switch, "names", return_value=[switch.ID]), redirect_stdout(io.StringIO()) as said:
+                self.assertEqual(switch.tell("new", False), 1)
+            self.assertIn(words, said.getvalue())
+            self.assertIn("why", said.getvalue())
+
     def test_the_one_that_ran_last_is_kept_through_several_that_do_not_start(self):
         self.put("good")
         (switch.place() / "running").write_text(json.dumps({"wanted": "good", "version": "good"}))

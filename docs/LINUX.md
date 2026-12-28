@@ -108,6 +108,7 @@ kept in `~/.local/state/sheen/runs.json` under a fingerprint of the command, bec
 | Programs that need a key or a lasting connection go through a helper beside the extension | A stuck connection must not stop the desktop, and no key belongs in its process |
 | MPRIS for Spotify, not Spotify's web service | No account, no key, and it works with other players |
 | The island is dark on every wallpaper, and not of glass | It is always in sight. Glass copies the windows behind it with every frame; this costs nothing while it is still |
+| `tests/desktop/start.sh` starts Sheen under a window | It starts that way after each update and each time the screen is unlocked, and once failed only there |
 | The clipboard is read with `Meta.Selection` | `St.Clipboard.get_content` hands JavaScript bytes that it frees itself, which can end the desktop |
 | The search asks GNOME's own finders | Files, settings and sums are found already, and each can be switched off in Ubuntu's settings |
 | GNOME's dock is made flat, not hidden | Hidden, it trips over icons that it never made; and it keeps the room for ours |

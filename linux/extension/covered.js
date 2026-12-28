@@ -6,15 +6,17 @@ import Meta from 'gi://Meta';
 const KINDS = [Meta.WindowType.NORMAL, Meta.WindowType.DIALOG, Meta.WindowType.MODAL_DIALOG];
 
 export class Covered {
-    /** Looks at the middle of the top of `monitor`, `width` by `height`. `changed` is called when `yes` has changed. */
+    /** Looks at the middle of the top of `monitor`, `width` by `height`. `changed` is called when `yes` changes later on. */
     constructor(monitor, width, height, changed) {
-        Object.assign(this, {yes: false, _monitor: monitor, _width: width, _height: height, _changed: changed});
+        Object.assign(this, {yes: false, _monitor: monitor, _width: width, _height: height});
         const look = () => this._look();
         global.display.connectObject('restacked', look, 'grab-op-end', look, 'notify::focus-window', () => this._follow(),
             // Desktop icons are a window too, and say what they are only after they opened.
             'window-created', (_display, window) => window.connectObject('notify::window-type', look, this), this);
         global.workspace_manager.connectObject('active-workspace-changed', look, this);
         this._follow();
+        // Not before: whoever makes this has it only when it is made.
+        this._changed = changed;
     }
 
     destroy() {
@@ -49,6 +51,6 @@ export class Covered {
         if (yes === this.yes)
             return;
         this.yes = yes;
-        this._changed();
+        this._changed?.();
     }
 }

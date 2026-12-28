@@ -136,7 +136,11 @@ def tell(name, anew):
                 if shown.get("version") == name:
                     print("Done. The new version is on your screen.")
                     return 0
-                print(f"The new version did not start, so the one before is back: {shown.get('error')}")
+                if shown.get("version"):
+                    print(f"The new version did not start, so the one before is back: {shown.get('error')}")
+                else:
+                    print(f"No version starts now, so there is no dock: {shown.get('error')}\n"
+                          "Log out and in, or get Ubuntu's own back with: sheen off")
                 return 1
             time.sleep(0.2)
     print("Installed. It shows after you log out and in.")

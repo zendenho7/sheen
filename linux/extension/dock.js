@@ -28,6 +28,18 @@ function hasScreenAt(monitor, y) {
 export class Dock {
     /** `folder` is where this version is installed. `kept` is an object that outlives it, and the lock screen. */
     constructor(folder, kept) {
+        try {
+            this._start(folder, kept);
+        } catch (error) {
+            // The version before takes over now, so nothing of this one may stay.
+            this.destroy();
+            throw error;
+        }
+    }
+
+    _start(folder, kept) {
+        this._bars = [];
+        this._islands = [];
         this._folder = folder;
         this._song = new Song();
         this._feed = new Feed(`${folder}/sheen-helper`);
@@ -39,8 +51,6 @@ export class Dock {
         this._topBar = new TopBar(() => this._mainIsland()?.anchor ?? Main.panel);
         this._clips = new Clips(kept);
         this._keys = new Keys({clips: () => this._nearIsland()?.clips(), search: () => this._nearIsland()?.search()});
-        this._bars = [];
-        this._islands = [];
         this._build();
 
         const fill = () => this._bars.forEach(bar => bar.fill());
@@ -69,29 +79,33 @@ export class Dock {
         this._islands.forEach(island => island.destroy());
         this._bars = this._islands = [];
         this._overviewDock?.destroy();
-        this._keys.destroy();
-        this._clips.destroy();
-        this._topBar.destroy();
-        this._now.destroy();
-        this._shelf.destroy();
-        this._song.destroy();
-        this._feed.destroy();
+        this._keys?.destroy();
+        this._clips?.destroy();
+        this._topBar?.destroy();
+        this._now?.destroy();
+        this._shelf?.destroy();
+        this._song?.destroy();
+        this._feed?.destroy();
     }
 
     _build() {
         this._bars.forEach(bar => bar.destroy());
         this._islands.forEach(island => island.destroy());
         const {monitors, primaryIndex} = Main.layoutManager;
-        this._bars = monitors.filter(monitor => !hasScreenAt(monitor, monitor.y + monitor.height))
-            .map(monitor => new Bar(monitor, this._song, this._feed, this._folder, () => this._openApps()));
+        // One by one, so that those that are there can be taken away when a later one can't be made.
+        this._bars = [];
+        for (const monitor of monitors.filter(each => !hasScreenAt(each, each.y + each.height)))
+            this._bars.push(new Bar(monitor, this._song, this._feed, this._folder, () => this._openApps()));
         // Where a screen lies below the main one there is no dock of ours, so GNOME's stays.
         this._overviewDock?.destroy();
         this._overviewDock = this._mainBar() ? new OverviewDock(Bar.reach) : null;
         // The main screen has one in any case, since GNOME's bar is called from there.
-        this._islands = monitors.filter(monitor => monitor.index === primaryIndex || !hasScreenAt(monitor, monitor.y))
-            .map(monitor => new Island(monitor, {
+        this._islands = [];
+        for (const monitor of monitors.filter(each => each.index === primaryIndex || !hasScreenAt(each, each.y))) {
+            this._islands.push(new Island(monitor, {
                 now: this._now, clips: this._clips, topBar: this._topBar, shelf: this._shelf, main: monitor.index === primaryIndex,
             }));
+        }
         this._topBar.anchorChanged();
     }
 
