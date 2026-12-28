@@ -1,4 +1,4 @@
-import {choices, clockLeft, codeIn, inOrder, pick, shrinks} from '../extension/moments.js';
+import {changeText, choices, clockGone, clockLeft, codeIn, inOrder, joinLink, meetingNow, pick, progress, shrinks, untilText} from '../extension/moments.js';
 
 let failed = 0;
 function same(got, wanted, what) {
@@ -31,6 +31,23 @@ for (const [text, code] of Object.entries(codes))
     same(codeIn(text), code, `the code in “${text}”`);
 
 same([0, 8001, 60000, 1112000, 3900000, -5].map(clockLeft), ['0:00', '0:09', '1:00', '18:32', '1:05:00', '0:00'], 'time left');
+
+const at = (id, begin, end) => ({id, name: id, begin: begin * 60000, end: end * 60000});
+const told = (now, seen = [], events = [at('day', 0, 1440), at('early', 100, 130), at('late', 108, 140)]) =>
+    meetingNow(events, now * 60000, new Set(seen))?.id ?? null;
+same([94, 95, 100, 103, 104, 109, 118, 119].map(now => told(now)), [null, 'early', 'early', 'early', 'early', 'late', null, null].map((id, i) => i === 4 ? 'early' : id),
+    'a meeting is told from 5 minutes before to 10 after, the nearest first, and never a whole day');
+same(told(101, ['early']), null, 'one that was sent away stays away');
+same([told(105, [], [at('short', 100, 104)])], [null], 'one that has ended is not told');
+same([240000, 200000, 0, -30000, -180000].map(ms => untilText(ms, 0)), ['In 4 min', 'In 4 min', 'Now', 'Now', 'Began 3 min ago'], 'until it begins');
+same(joinLink('DESCRIPTION:Notes: https://docs.example.com/a\\nJoin https://us02web.zoom.us/j/123\r\n 456?pwd=x\\, please'), 'https://us02web.zoom.us/j/123456?pwd=x', 'a folded link');
+same(['https://meet.google.com/abc-defg-hij', 'http://meet.google.com/abc', 'https://zoom.us.evil.com/j/1', 'https://evilzoom.us/j/1'].map(joinLink),
+    ['https://meet.google.com/abc-defg-hij', null, null, null], 'only known rooms, and only over https');
+same(progress({began: 0, usual: 100}, 50), {part: 0.5, left: 50}, 'half way');
+same([progress({began: 0, usual: 100}, 500), progress({began: 0, usual: null}, 5)], [{part: 0.97, left: 0}, null], 'late, and not known');
+
+same([3900, 59999, 60000].map(clockGone), ['0:03', '0:59', '1:00'], 'time gone');
+same(['feat(linux): a shelf', 'fix!: Tabs', 'Say why: it failed'].map(changeText), ['A shelf', 'Tabs', 'Say why: it failed'], 'changes in plain words');
 
 if (failed)
     imports.system.exit(1);

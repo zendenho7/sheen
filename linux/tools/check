@@ -3,3 +3,4 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 for test in tests/*.test.js; do gjs -m "$test"; done
+python3 tests/switch_test.py

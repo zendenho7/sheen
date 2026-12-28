@@ -10,7 +10,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {SETTLES, answerKeys, questionText} from './agents.js';
 import {lengthText} from './figures.js';
-import {clockLeft, codeIn} from './moments.js';
+import {clockGone, clockLeft, codeIn, progress, untilText} from './moments.js';
 import {iconButton, showCover} from './musicTile.js';
 import {Meter, Ring, column, pill, row, trouble, words} from './parts.js';
 
@@ -53,6 +53,7 @@ function changing(holder) {
     };
 }
 
+const dismiss = go => iconButton('window-close-symbolic', 'Dismiss', go, 'sheen-mini');
 const plain = message => {
     const body = (message.body ?? '').replace(/\s+/g, ' ').trim();
     return message.useBodyMarkup ? body.replace(/<[^>]*>/g, '')
@@ -101,6 +102,50 @@ const SMALL = {
             showCover(cover, art?.path);
         });
     },
+    meet({now, link}) {
+        const title = text(), note = text('sheen-isle-note'), join = pill('Join', () => link(now.meeting.link), 'go');
+        return face(row('sheen-isle-row', picture('x-office-calendar-symbolic'), title, note, join), () => {
+            const {meeting} = now;
+            title.text = meeting?.name ?? '';
+            note.text = meeting ? untilText(meeting.begin, Date.now()) : '';
+            join.visible = !!meeting?.link;
+        });
+    },
+    run({now}) {
+        const ring = new Ring(), title = text(), note = text('sheen-isle-time');
+        return face(row('sheen-isle-row', middle(ring), title, note), () => {
+            const [run, ...others] = now.runs;
+            if (!run)
+                return;
+            title.text = others.length ? `${others.length + 1} commands` : run.name;
+            note.text = clockGone(Date.now() - run.began);
+            showRun(run, ring);
+        });
+    },
+    ran({now}) {
+        const {name, folder, began, ended, code} = now.ran, said = lines();
+        said.say(code ? `${name} failed` : `${name} is done`,
+            [folder, `after ${clockGone(ended - began)}`, code && `code ${code}`].filter(Boolean).join('  ·  '));
+        return face(row('sheen-isle-row tall news', picture(code ? 'dialog-warning-symbolic' : 'object-select-symbolic'), said.actor,
+            dismiss(() => now.away('ran'))));
+    },
+    buds({now}) {
+        const {name, battery, low} = now.buds, said = lines(), ring = new Ring();
+        const actor = row('sheen-isle-row tall', picture('audio-headphones-symbolic'), said.actor, middle(ring));
+        return face(actor, () => {
+            // The battery is known a moment after the connection.
+            const left = battery();
+            said.say(name, [low ? 'Battery is low' : 'Connected', left !== null && `${left}%`].filter(Boolean).join('  ·  '));
+            ring.visible = left !== null;
+            ring.show_part((left ?? 0) / 100, low);
+        });
+    },
+    update({now}) {
+        const {title, note, fresh} = now.update, said = lines();
+        said.say(title, note);
+        return face(row('sheen-isle-row tall news', picture('software-update-available-symbolic'), said.actor,
+            ...fresh ? [pill('Update', () => now.install(), 'go')] : [], dismiss(() => now.away('update'))));
+    },
     working({now}) {
         const title = text();
         return face(row('sheen-isle-row', mark('working'), title),
@@ -148,7 +193,7 @@ const SMALL = {
         } else {
             message.actions.slice(0, 2).forEach(action => parts.push(pill(action.label, () => action.activate())));
         }
-        parts.push(iconButton('window-close-symbolic', 'Dismiss', () => now.dismiss(), 'sheen-mini'));
+        parts.push(dismiss(() => now.dismiss()));
         return face(row('sheen-isle-row tall news', ...parts));
     },
 };
@@ -161,8 +206,13 @@ function showTimer({timer}, ring, left) {
     left.text = clockLeft(rest);
 }
 
+/** Full by how long the command usually takes; an empty ring when that is not known. */
+function showRun(run, ring) {
+    ring.show_part(progress(run, Date.now())?.part ?? 0);
+}
+
 const BIG = {
-    rest({now, menu, search}) {
+    rest({now, menu, search, shelf}) {
         const time = words('sheen-isle-clock'), date = text('sheen-isle-note');
         date.x_expand = true;
         const door = (icon, name, go) => {
@@ -174,15 +224,18 @@ const BIG = {
             button.connect('clicked', go);
             return Object.assign(button, {label_actor: label, say: said => (label.text = said)});
         };
+        const update = pill('Update Sheen', () => now.install(), 'go');
         const today = door('x-office-calendar-symbolic', 'Today', () => menu('dateMenu'));
-        return face(column('sheen-isle-big rest', row('sheen-isle-head', time, date), row('sheen-doors',
+        return face(column('sheen-isle-big rest', row('sheen-isle-head', time, date, update), row('sheen-doors',
             door('system-search-symbolic', 'Search', search), today,
             door('emblem-system-symbolic', 'Settings', () => menu('quickSettings')),
+            door('folder-symbolic', 'Shelf', shelf),
             door('alarm-symbolic', `${FOCUS} min`, () => now.startTimer(FOCUS, 'Focus')))), () => {
             time.text = now.time;
+            update.visible = !!now.updates.news && !now.updates.busy;
             date.text = GLib.DateTime.new_now_local().format('%A, %-d %B');
             const waiting = Main.messageTray.getSources().reduce((sum, source) => sum + source.count, 0);
-            today.say(waiting ? `Today, ${waiting} new` : 'Today');
+            today.say(waiting ? `${waiting} new` : 'Today');
         });
     },
     ask({now, open}) {
@@ -209,6 +262,34 @@ const BIG = {
                 return [row('sheen-isle-head', mark('asking'), said.actor),
                     words('sheen-question', questionText(agent.question), true), row('sheen-answers', ...keys), wrong];
             });
+        });
+    },
+    meet({now, link}) {
+        const said = lines(), join = pill('Join', () => link(now.meeting.link), 'go');
+        return face(column('sheen-isle-big', row('sheen-isle-head', picture('x-office-calendar-symbolic'), said.actor, join,
+            pill('Dismiss', () => now.away('meet')))), () => {
+            const {meeting} = now;
+            if (!meeting)
+                return;
+            said.say(meeting.name, untilText(meeting.begin, Date.now()));
+            join.visible = !!meeting.link;
+        });
+    },
+    run({now}) {
+        const holder = column('sheen-isle-big list'), put = changing(holder);
+        let shown = [];
+        return face(holder, () => {
+            const runs = now.runs.slice(0, 5);
+            put(JSON.stringify(runs), () => {
+                shown = runs.map(run => ({run, ring: middle(new Ring()), said: lines()}));
+                return shown.map(({ring, said}) => row('sheen-isle-head', ring, said.actor));
+            });
+            for (const {run, ring, said} of shown) {
+                const usual = progress(run, Date.now());
+                showRun(run, ring);
+                said.say(run.name, [run.folder, clockGone(Date.now() - run.began), usual && (usual.left > 0
+                    ? `about ${clockLeft(usual.left)} left` : 'longer than usual')].filter(Boolean).join('  ·  '));
+            }
         });
     },
     use({now}) {
@@ -267,13 +348,14 @@ export const grows = kind => kind in BIG;
 /** What stands for each in the row of a grown island, and what it is called. */
 export const TABS = {
     ask: ['dialog-question-symbolic', 'Agents that need you'], use: ['audio-input-microphone-symbolic', 'What listens or watches'],
+    meet: ['x-office-calendar-symbolic', 'Meeting'], run: ['utilities-terminal-symbolic', 'Commands'],
     timer: ['alarm-symbolic', 'Timer'], music: ['folder-music-symbolic', 'Music'],
     working: ['system-run-symbolic', 'Agents at work'], rest: ['preferences-system-time-symbolic', 'Time'],
 };
 
 /**
- * The face for `kind`. `doors` is {now, menu, search, open}: what there is to tell, and what a face can call: one of
- * GNOME's menus by name, the search, or an agent in Starling.
+ * The face for `kind`. `doors` is {now, menu, search, shelf, open, link}: what there is to tell, and what a face can call:
+ * one of GNOME's menus by name, the search, the shelf, an agent in Starling, or a link in the browser.
  */
 export function makeFace(kind, grown, doors) {
     return (grown ? BIG : SMALL)[kind](doors);
@@ -289,5 +371,9 @@ export function makeBeside(kind, now) {
         const ring = new Ring();
         return face(ring, () => now.timer && ring.show_part((now.timer.ends - Date.now()) / now.timer.all));
     }
-    return face(new St.Widget({style_class: `sheen-mark ${kind === 'ask' ? 'asking' : 'live'}`}));
+    if (kind === 'run') {
+        const ring = new Ring();
+        return face(ring, () => now.runs[0] && showRun(now.runs[0], ring));
+    }
+    return face(new St.Widget({style_class: `sheen-mark ${kind === 'use' ? 'live' : 'asking'}`}));
 }

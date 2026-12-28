@@ -1,0 +1,106 @@
+/**
+ * Whether there is a newer Sheen, and getting it. Both are done by the `sheen` command, `linux/tools/switch`.
+ *
+ * It only looks by itself; it installs nothing before somebody presses the button. Start at `Updates`.
+ */
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import {changeText} from './moments.js';
+
+/** How long after the start it looks for the first time, and how often then, in seconds. */
+const FIRST = 180;
+const EVERY = 6 * 60 * 60;
+
+export class Updates {
+    /**
+     * `folder` is where this version lies. `kept.update` outlives it: {checked, commit, changes, busy}. `found` is called
+     * when there is news that was not told yet, and `ended` with a sentence when an update did not bring a new version
+     * to the screen.
+     */
+    constructor(folder, kept, {found, ended}) {
+        this._found = found;
+        this._ended = ended;
+        this._gone = new Gio.Cancellable();
+        this._kept = kept.update ??= {checked: 0, commit: '', changes: [], busy: false};
+        try {
+            this._about = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(`${folder}/version.json`)[1]));
+        } catch {
+            this._about = {};
+        }
+        /** Whether this is the version that an update has just brought. */
+        this.fresh = this._kept.busy && this._kept.commit === this._about.commit;
+        this._kept.busy = false;
+        if (this._about.tool)
+            this._wait(Math.max(FIRST, EVERY - (Date.now() - this._kept.checked) / 1000));
+    }
+
+    destroy() {
+        // An update that is on its way goes on; it ends in the next version.
+        this._gone.cancel();
+        if (this._timer)
+            GLib.source_remove(this._timer);
+    }
+
+    /** What a newer version brings, a line each, or null when there is none. */
+    get news() {
+        const {commit, changes} = this._kept;
+        return changes.length && commit !== this._about.commit ? changes.map(changeText) : null;
+    }
+
+    get busy() {
+        return this._kept.busy;
+    }
+
+    /** Gets the newer version. When it is there, the loader puts it in the place of this one. */
+    install() {
+        if (this.busy)
+            return;
+        this._kept.busy = true;
+        this._call([], (_good, said) => {
+            this._kept.busy = false;
+            this._ended(said.split('\n').at(-1) || 'The update did not work.');
+        });
+    }
+
+    look() {
+        this._call(['--check'], (good, said) => {
+            this._kept.checked = Date.now();
+            if (!good)
+                return;
+            const {commit, changes} = JSON.parse(said), fresh = commit !== this._kept.commit;
+            Object.assign(this._kept, {commit, changes});
+            if (fresh && this.news)
+                this._found();
+        });
+    }
+
+    _wait(seconds) {
+        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, Math.round(seconds), () => {
+            this._timer = 0;
+            this.look();
+            this._wait(EVERY);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    /** `done` gets whether it worked and what it said, unless this version is gone by then. */
+    _call(more, done) {
+        let child;
+        try {
+            child = Gio.Subprocess.new([this._about.tool, 'update', ...more],
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE);
+        } catch (error) {
+            done(false, error.message);
+            return;
+        }
+        child.communicate_utf8_async(null, this._gone, (_child, result) => {
+            try {
+                const [, said] = child.communicate_utf8_finish(result);
+                done(child.get_successful(), said.trim());
+            } catch (error) {
+                if (!this._gone.is_cancelled())
+                    done(false, error.message);
+            }
+        });
+    }
+}

@@ -20,7 +20,7 @@ clean() {
     rm -rf "$home"
 }
 trap 'set +e; clean' EXIT
-export XDG_CONFIG_HOME=$home/config XDG_DATA_HOME=$home/data XDG_CACHE_HOME=$home/cache XDG_RUNTIME_DIR=$home/run
+export XDG_BIN_HOME=$home/bin XDG_STATE_HOME=$home/state XDG_CONFIG_HOME=$home/config XDG_DATA_HOME=$home/data XDG_CACHE_HOME=$home/cache XDG_RUNTIME_DIR=$home/run
 ext=$XDG_DATA_HOME/gnome-shell/extensions
 mkdir -p "$ext/sheen-test@zen.local" "$XDG_CONFIG_HOME/glib-2.0/settings" "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
@@ -50,7 +50,7 @@ unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS
 # The way the owner does it, from the state GNOME leaves behind after a crash.
 dbus-run-session -- bash -c '"$root/tools/switch" install && "$root/tools/switch" on' >&2
 # A stand-in with made-up agents, models and modes, unless the real helper is asked for.
-[ "${SHEEN_HELPER:-}" = real ] || cp "$root/tests/fakeHelper.js" "$ext/sheen@zen.local/sheen-helper"
+[ "${SHEEN_HELPER:-}" = real ] || cp "$root/tests/fakeHelper.js" "$ext/sheen@zen.local/versions/$(head -1 "$ext/sheen@zen.local/current")/sheen-helper"
 export SHEEN_ASKS=$home/asks
 timeout 150 dbus-run-session -- bash -c '
 gnome-shell --mode=ubuntu --headless --wayland --no-x11 --wayland-display sheen-test $(printf -- "--virtual-monitor 1920x1080 %.0s" $(seq "${SHEEN_SCREENS:-1}")) > "$home/shell.log" 2>&1 &

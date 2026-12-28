@@ -3,16 +3,20 @@
  */
 
 /** What comes and goes by itself. It is told at once, whatever was chosen. */
-const PASSING = ['level', 'message', 'limit', 'over'];
+const PASSING = ['level', 'message', 'ran', 'limit', 'buds', 'update', 'over'];
+/** What waits for the person. It opens when it is new, and shrinks again over a window. */
+const WAITING = ['ask', 'meet'];
+/** What goes on. */
+const GOING = ['use', 'run', 'timer', 'music', 'working'];
 /** What is worth a place beside the island while it tells something else. */
-const BESIDE = ['ask', 'use', 'timer', 'music'];
+const BESIDE = ['ask', 'meet', 'use', 'run', 'timer', 'music'];
 
 /**
  * All there is to tell, the most urgent first: what just happened, what waits for the person, what goes
  * on. `there` holds a truthy value for each of these. The time is always last, so there is always one.
  */
 export function inOrder(there) {
-    return [...PASSING, 'ask', 'use', 'timer', 'music', 'working'].filter(kind => there[kind]).concat('rest');
+    return [...PASSING, ...WAITING, ...GOING].filter(kind => there[kind]).concat('rest');
 }
 
 /** {first, beside}: what the island tells, and what stands beside it or null. `chosen` is what the person turned to. */
@@ -26,9 +30,9 @@ export function choices(order) {
     return order.filter(kind => !PASSING.includes(kind));
 }
 
-/** Whether the island shrinks to a line over a window: not for what just happened, nor for a fresh question. */
+/** Whether the island shrinks to a line over a window: not for what just happened, nor for what is new and waits. */
 export function shrinks({first, covered, called, fresh}) {
-    return covered && !called && !PASSING.includes(first) && !(first === 'ask' && fresh);
+    return covered && !called && !PASSING.includes(first) && !(WAITING.includes(first) && fresh);
 }
 
 const CODE = '(?:[A-Z]-)?(\\d{3}[ -]\\d{3}|\\d{4,8})(?![\\d.,]*\\d)';
@@ -48,4 +52,55 @@ export function clockLeft(ms) {
     const [hours, minutes, seconds] = [Math.floor(all / 3600), Math.floor(all / 60) % 60, all % 60];
     const two = n => String(n).padStart(2, '0');
     return hours ? `${hours}:${two(minutes)}:${two(seconds)}` : `${minutes}:${two(seconds)}`;
+}
+
+/** The same for time that has gone: only whole seconds count. */
+export function clockGone(ms) {
+    return clockLeft(Math.floor(ms / 1000) * 1000);
+}
+
+/** A change as people read it: "feat(linux): a shelf for files" is "A shelf for files". */
+export function changeText(line) {
+    const text = line.replace(/^\w+(\([^)]*\))?!?:\s*/, '');
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+const MINUTE = 60000;
+/** From how long before its start until how long after it a meeting is told, in milliseconds. */
+const BEFORE_IT = 5 * MINUTE;
+const INTO_IT = 10 * MINUTE;
+
+/** The meeting to tell now, or null. Each event is {id, name, begin, end} in milliseconds; `seen` holds ids that were sent away. */
+export function meetingNow(events, now, seen) {
+    return events.filter(({id, begin, end}) => !seen.has(id) && end - begin < 24 * 60 * MINUTE &&
+        now >= begin - BEFORE_IT && now < Math.min(end, begin + INTO_IT))
+        .sort((a, b) => Math.abs(a.begin - now) - Math.abs(b.begin - now))[0] ?? null;
+}
+
+/** "In 4 min", "Now", "Began 3 min ago". */
+export function untilText(begin, now) {
+    const minutes = Math.ceil((begin - now) / MINUTE);
+    if (minutes > 0)
+        return `In ${minutes} min`;
+    return minutes === 0 ? 'Now' : `Began ${-minutes} min ago`;
+}
+
+/** Where meetings are held. Only links to these get a button. */
+const ROOMS = ['meet.google.com', 'zoom.us', 'teams.microsoft.com', 'teams.live.com', 'webex.com', 'whereby.com', 'meet.jit.si', 'app.slack.com', 'discord.gg'];
+
+/** The link to join a meeting in the text of a calendar entry (iCalendar), or null. */
+export function joinLink(entry) {
+    // Long lines are folded there, and commas, semicolons and line ends are marked.
+    const text = entry.replace(/\r?\n[ \t]/g, '').replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1');
+    for (const [link, host] of text.matchAll(/https:\/\/([a-z0-9.-]+)\/[^\s<>"']+/gi)) {
+        if (ROOMS.some(room => host.toLowerCase() === room || host.toLowerCase().endsWith(`.${room}`)))
+            return link.replace(/[).,;]+$/, '');
+    }
+    return null;
+}
+
+/** {part, left} of a command that began at `began` and usually takes `usual`: 0 to 1, and milliseconds. Null when that is not known. */
+export function progress({began, usual}, now) {
+    // It is never full before the end, however long it takes this time.
+    return usual ? {part: Math.min(0.97, (now - began) / usual), left: Math.max(0, usual - (now - began))} : null;
 }

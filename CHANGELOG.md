@@ -12,6 +12,9 @@ The first version of Sheen, made from Smooth 0.6.0.
 - On Ubuntu, an island at the top that floats over your windows in place of the bar: the time, agents that need you, music, a
   timer, messages with their login codes, the volume, and whether the microphone, camera or screen is in use. Over a window it
   is a thin line. Push the pointer against the top for the island and GNOME's bar.
+- On Ubuntu, `sheen update` or a button on the island gets the newest version and shows it without logging out.
+- On Ubuntu, the island also tells of meetings with a button to join, of long commands started with `sheen run`, and of
+  headphones. A shelf keeps files and screenshots at hand: drag a file against the top of the screen.
 - On Windows, an island for your agents with Allow and Deny, and the limits of Starling's accounts next to your own numbers.
 - Limits no longer come from T3 Code, Claude or Codex. A file or an address of your own still works, under Settings → AI limits.
 - The pill no longer tells about the agents of T3 Code.

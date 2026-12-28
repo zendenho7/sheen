@@ -6,6 +6,7 @@
  * nothing that lies behind it, so it costs nothing while it is still. Start at `Island`.
  */
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
@@ -14,7 +15,6 @@ import {Covered} from './covered.js';
 import {Edge} from './edge.js';
 import {TABS, grows, makeBeside, makeFace} from './faces.js';
 import {choices, inOrder, pick, shrinks} from './moments.js';
-import {FRESH} from './now.js';
 import {row} from './parts.js';
 
 const FROM_EDGE = 8;
@@ -23,6 +23,10 @@ const LINE = {width: 130, height: 5, y: 3};
 /** The place that has to be free of windows for the island to stay whole. */
 const ROOM = {width: 260, height: FROM_EDGE + HEIGHT};
 const GAP = 7;
+/** Where the shelf stands, from the top of the screen. Its window has a clear edge of its own. */
+const BELOW = FROM_EDGE + HEIGHT;
+/** These never change once they are told, so another one gets a face of its own. All other faces are refreshed. */
+const ONCE = ['message', 'ran', 'limit', 'buds', 'update'];
 /** How long it stays grown without the pointer, in milliseconds. */
 const LINGER = 600;
 
@@ -49,18 +53,24 @@ class SheenIsleHolder extends St.Widget {
 });
 
 export class Island {
-    /** `now` and `topBar` are shared by all islands. `main` is true on the screen that has GNOME's bar. */
-    constructor(monitor, now, topBar, main) {
-        Object.assign(this, {index: monitor.index, _monitor: monitor, _now: now, _bar: main ? topBar : null, _grown: false, _called: false, _chosen: null, _leaving: 0});
+    /** `now`, `topBar` and `shelf` are shared by all islands. `main` is true on the screen that has GNOME's bar. */
+    constructor(monitor, {now, topBar, shelf, main}) {
+        Object.assign(this, {index: monitor.index, _monitor: monitor, _now: now, _bar: main ? topBar : null});
+        Object.assign(this, {_grown: false, _called: false, _chosen: null, _leaving: 0});
         this._doors = {
             now,
             menu: name => this._away(() => topBar.open(name, this.anchor)),
             search: () => this._away(() => Main.overview.show()),
+            shelf: () => this._away(() => shelf.open(monitor, BELOW)),
+            link: address => this._away(() => {
+                Gio.AppInfo.launch_default_for_uri(address, global.create_app_launch_context(0, -1));
+                now.away('meet');
+            }),
             open: agent => this._away(() => now.feed.ask({ask: 'open', agent})),
         };
         this._build();
         this._covered = new Covered(monitor, ROOM.width, ROOM.height, () => this.show());
-        this._edge = new Edge(monitor, () => this._call(), true);
+        this._edge = new Edge(monitor, () => this._call(), {top: true, carried: () => shelf.open(monitor, BELOW, true)});
         now.connectObject('changed', () => this.show(), 'tick', () => this._refresh(), this);
         now.feed.connectObject('failed', (_feed, ask, why) => {
             if (ask !== 'answer')
@@ -78,8 +88,6 @@ export class Island {
         this._edge.destroy();
         this._covered.destroy();
         this._stay();
-        this._unfresh();
-        this._gone = true;
         Main.layoutManager.removeChrome(this._ground);
         this._ground.destroy();
     }
@@ -100,6 +108,8 @@ export class Island {
         this._ground = new St.Widget({
             name: 'sheenIsleGround', layout_manager: new Clutter.FixedLayout(), width: this._monitor.width, height: 1,
         });
+        // Windows still close after GNOME has taken this away at logout.
+        this._ground.connect('destroy', () => (this._gone = true));
         this._body = new St.Button({style_class: 'sheen-isle sheen-dark', track_hover: true, can_focus: true});
         this._holder = new Holder({x_expand: true, y_expand: true, clip_to_allocation: true});
         this._body.set_child(this._holder);
@@ -132,24 +142,23 @@ export class Island {
         if (this._gone)
             return;
         const now = this._now, order = inOrder(now.there);
-        const question = now.asking[0]?.question.request;
-        if (question && question !== this._question) {
+        // What is new and waits comes before what the person turned to earlier.
+        if (now.newest !== this._newest)
             this._chosen = null;
-            this._freshen();
-        }
-        this._question = question;
+        this._newest = now.newest;
         const {first, beside} = pick(order, this._chosen);
         if (this._chosen && !order.includes(this._chosen))
             this._chosen = null;
         const grown = this._grown && grows(first);
         const thin = shrinks({first, covered: this._covered.yes, called: this._called || grown, fresh: now.fresh});
         const tabs = grown ? choices(order) : [];
+        const told = ONCE.includes(first) ? now[first] : null;
         const key = thin ? 'line' : `${first} ${grown} ${tabs}`;
-        if (key === this._key && now.message === this._message)
+        if (key === this._key && told === this._told)
             this._refresh();
         else
             this._turn(first, grown, thin, tabs);
-        [this._key, this._message, this._first] = [key, now.message, first];
+        [this._key, this._told, this._first] = [key, told, first];
         this._body.style_class = `sheen-isle sheen-dark ${thin ? `thin ${first}` : ''}`;
         this._body.accessible_name = TABS[first]?.[1] ?? 'News';
         this._put(thin || grown ? null : beside);
@@ -163,6 +172,8 @@ export class Island {
         }
         this._thin = thin;
         this._body.reactive = !thin && !Main.overview.visible;
+        if (!this._body.reactive)
+            this._body.hover = false;
         this._face = this._whole = null;
         if (!thin) {
             this._face = makeFace(kind, grown, this._doors);
@@ -194,6 +205,8 @@ export class Island {
     }
 
     _refresh() {
+        if (this._gone)
+            return;
         this._face?.refresh();
         this._besideFace?.refresh();
         this._fit();
@@ -248,24 +261,31 @@ export class Island {
 
     _hovered() {
         this._now.hold(this, this._body.hover);
-        if (this._body.hover)
-            this._stay();
-        else
-            this._settle();
+        this._settle();
     }
 
-    /** Goes back to small in a moment, unless the pointer is on it by then. */
+    /** Goes back to small a moment after the pointer has left. */
     _settle() {
         this._stay();
         if (!this._grown && !this._called)
             return;
         this._leaving = GLib.timeout_add(GLib.PRIORITY_DEFAULT, LINGER, () => {
+            if (this.pointed())
+                return GLib.SOURCE_CONTINUE;
             this._leaving = 0;
-            this._body.sync_hover();
-            if (!this._body.hover)
-                this._shrink();
+            this._body.hover = false;
+            this._shrink();
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    /**
+     * Whether the pointer is on it. Measured, because `hover` stays true for good when a button was pressed that went
+     * away with its face.
+     */
+    pointed() {
+        const [x, y] = global.get_pointer(), [left, top] = this._body.get_transformed_position();
+        return x >= left && x < left + this._body.width && y >= top && y < top + this._body.height;
     }
 
     _shrink() {
@@ -286,21 +306,5 @@ export class Island {
         if (this._leaving)
             GLib.source_remove(this._leaving);
         this._leaving = 0;
-    }
-
-    /** Looks again when the question is not fresh any more. */
-    _freshen() {
-        this._unfresh();
-        this._freshness = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FRESH, () => {
-            this._freshness = 0;
-            this.show();
-            return GLib.SOURCE_REMOVE;
-        });
-    }
-
-    _unfresh() {
-        if (this._freshness)
-            GLib.source_remove(this._freshness);
-        this._freshness = 0;
     }
 }

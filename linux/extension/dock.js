@@ -12,6 +12,7 @@ import {Bar} from './bar.js';
 import {Feed} from './feed.js';
 import {Island} from './island.js';
 import {Now} from './now.js';
+import {Shelf} from './shelf.js';
 import {Song} from './song.js';
 import {TopBar} from './topBar.js';
 
@@ -22,12 +23,16 @@ function hasScreenAt(monitor, y) {
 }
 
 export class Dock {
-    /** `folder` is where the extension is installed. */
-    constructor(folder) {
+    /** `folder` is where this version is installed. `kept` is an object that outlives it, and the lock screen. */
+    constructor(folder, kept) {
         this._folder = folder;
         this._song = new Song();
         this._feed = new Feed(`${folder}/sheen-helper`);
-        this._now = new Now(this._song, this._feed, index => this._islands?.find(island => island.index === index)?.visible ?? true);
+        this._now = new Now({
+            song: this._song, feed: this._feed, folder, kept,
+            seen: index => this._islands?.find(island => island.index === index)?.visible ?? true,
+        });
+        this._shelf = new Shelf(folder);
         this._topBar = new TopBar(() => this._mainIsland()?.anchor ?? Main.panel);
         this._bars = [];
         this._islands = [];
@@ -58,6 +63,7 @@ export class Dock {
         this._bars = this._islands = [];
         this._topBar.destroy();
         this._now.destroy();
+        this._shelf.destroy();
         this._song.destroy();
         this._feed.destroy();
     }
@@ -70,7 +76,9 @@ export class Dock {
             .map(monitor => new Bar(monitor, this._song, this._feed, this._folder));
         // The main screen has one in any case, since GNOME's bar is called from there.
         this._islands = monitors.filter(monitor => monitor.index === primaryIndex || !hasScreenAt(monitor, monitor.y))
-            .map(monitor => new Island(monitor, this._now, this._topBar, monitor.index === primaryIndex));
+            .map(monitor => new Island(monitor, {
+                now: this._now, topBar: this._topBar, shelf: this._shelf, main: monitor.index === primaryIndex,
+            }));
         this._topBar.anchorChanged();
     }
 

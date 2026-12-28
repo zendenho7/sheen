@@ -12,15 +12,22 @@ A floating glass desktop for Ubuntu and Windows 11, for one who works with agent
 It needs GNOME 50, as in Ubuntu 26.04, and [Rust](https://rustup.rs) to build its helper.
 
 ```console
-$ linux/tools/switch install
-$ linux/tools/switch on        # the first time, then log out and in
-$ linux/tools/switch off       # Ubuntu's dock again, at once
+$ linux/tools/switch update    # the first time: gets it, builds it, and makes the command `sheen`
+$ sheen on                     # then log out and in, once
 ```
 
-After a crash of the desktop, GNOME may switch all added extensions off, and then there is no dock.
-Either command brings one back.
+From then on:
 
-If the desktop misbehaves, press Ctrl+Alt+F3, log in, run `linux/tools/switch off` there, and log in again.
+```console
+$ sheen update                 # the newest version, on your screen at once, without logging out
+$ sheen off                    # Ubuntu's own dock and bar again, at once
+$ sheen run cargo build        # any long command, followed on the island
+```
+
+The island also tells when there is a newer version, with a button to get it. If a new version does not start, the one before
+stays. After a crash of the desktop, GNOME may switch all added extensions off; `sheen on` brings Sheen back.
+
+If the desktop misbehaves, press Ctrl+Alt+F3, log in, run `sheen off` there, and log in again.
 
 - **Apps:** a click opens an app or brings it forward, and minimises it when it is in front. The
   middle button, or Ctrl and a click, opens another window. A right click has the rest.
@@ -41,6 +48,12 @@ If the desktop misbehaves, press Ctrl+Alt+F3, log in, run `linux/tools/switch of
   waits for you, then what goes on, and else the time. Press it and it grows, with buttons: allow or deny an agent, play or
   skip, add five minutes to the timer, turn the microphone off. A login code in a message is one press away from the
   clipboard. At rest it leads to the search, the calendar, the quick settings and a timer of 25 minutes.
+- **Meetings** show from five minutes before they begin, with a button to join, for the calendars in GNOME's Online Accounts.
+- **Long commands:** put `sheen run` before one. The island shows how long it takes, how much is left once it has seen the
+  command before, and whether it worked.
+- **The shelf** keeps files at hand. Drag a file against the top of the screen and drop it there, and drag it out again
+  anywhere. New screenshots are on it already.
+- **Headphones** show when they connect, with their battery, and when it is low.
 - **Over a window** the island is a thin line that lets every press through. Push the pointer against the top to see it
   whole, together with GNOME's bar and what other programs keep there.
 - A screen with another one right below it has no dock, because the pointer passes through there.

@@ -11,20 +11,21 @@ import {NotificationDestroyedReason, Urgency} from 'resource:///org/gnome/shell/
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 import {Banners} from './banners.js';
 import {NEARLY, tightest} from './figures.js';
+import {Headphones} from './headphones.js';
+import {Meetings} from './meetings.js';
+import {Runs} from './runs.js';
+import {Updates} from './updates.js';
 import {Using} from './using.js';
 
 /** How long each stays, in milliseconds. */
 const MESSAGE = 6000;
 const LEVEL = 1500;
-const LIMIT = 8000;
+const NEWS = 8000;
 /** How long paused music stays, so that it can be played on. */
 const PAUSED = 60000;
-/** How long a question is fresh. */
-export const FRESH = 8000;
+/** How long what waits for the person is new. */
+const FRESH = 8000;
 const MINUTE = 60000;
-
-/** GNOME switches extensions off while the screen is locked. A timer goes on. */
-let keptTimer = null;
 
 /** Something that is told for a while: longer while the pointer is on it, or while nobody is there to read it. */
 class Passing {
@@ -70,23 +71,43 @@ class Passing {
 }
 
 export class Now extends EventEmitter {
-    /** `seen` says whether the island on a screen, given by index, can be seen. */
-    constructor(song, feed, seen) {
+    /**
+     * `seen` says whether the island on a screen, given by index, can be seen. `folder` is where this version lies. What
+     * has to go on while the screen is locked, and into a newer version, lives in `kept`: the timer, and what was sent away.
+     */
+    constructor({song, feed, seen, folder, kept}) {
         super();
+        this._kept = kept;
         this.song = song;
         this.feed = feed;
         this._holders = new Set();
+        this.timer = kept.timer ?? null;
+        this.fresh = false;
         const changed = () => this.emit('changed');
-        const held = () => this._holders.size > 0;
+        const held = () => [...this._holders].some(island => island.pointed());
         const away = () => global.backend.get_core_idle_monitor().get_idletime() > MESSAGE;
         this._level = new Passing(changed, LEVEL, () => false);
         this._message = new Passing(changed, MESSAGE, () => held() || away());
-        this._limit = new Passing(changed, LIMIT, () => held() || away());
+        const news = () => new Passing(changed, NEWS, () => held() || away());
+        [this._limit, this._ran, this._buds, this._update] = [news(), news(), news(), news()];
         this._using = new Using(changed);
         this._banners = new Banners({show: message => this._tell(message), level: value => this._level.put(value), seen});
         this._settings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._clock = new GnomeDesktop.WallClock();
-        this._clock.connectObject('notify::clock', changed, this);
+        this._clock.connectObject('notify::clock', () => {
+            this._meetings.look();
+            this._runs.look();
+            changed();
+        }, this);
+        this._runs = new Runs(() => {
+            this._count();
+            changed();
+        }, run => this._ran.put(run));
+        this._meetings = new Meetings(kept.meetings ??= new Set(), () => {
+            this._announce(`meeting ${this.meeting?.id}`, !!this.meeting);
+            changed();
+        });
+        this._headphones = new Headphones(device => this._buds.put(device));
         this._heard();
         song.connectObject('changed', () => {
             this._heard();
@@ -99,7 +120,14 @@ export class Now extends EventEmitter {
             this._agents();
             changed();
         }, this);
-        this.timer = keptTimer;
+        this._runs.look();
+        this._meetings.look();
+        this.updates = new Updates(folder, kept, {
+            found: () => this._update.put({title: 'There is a newer Sheen', note: this.updates.news.at(0), fresh: true}),
+            ended: note => this._update.put({title: 'Sheen', note}),
+        });
+        if (this.updates.fresh)
+            this._update.put({title: 'Sheen is up to date', note: 'This is the new version'});
         this._count();
     }
 
@@ -108,8 +136,10 @@ export class Now extends EventEmitter {
         this.disconnectAll();
         [this._clock, this.song, this.feed].forEach(source => source.disconnectObject(this));
         this._banners.destroy();
-        this._using.destroy();
-        [this._level, this._message, this._limit].forEach(passing => passing.clear());
+        [this._using, this._runs, this._meetings, this._headphones, this.updates].forEach(source => source.destroy());
+        [this._level, this._message, this._limit, this._ran, this._buds, this._update].forEach(passing => passing.clear());
+        if (this._stale)
+            GLib.source_remove(this._stale);
         this._stopCount();
         this._forgetPause();
     }
@@ -118,7 +148,8 @@ export class Now extends EventEmitter {
     get there() {
         return {
             level: this._level.value, message: this._message.value, limit: this._limit.value,
-            over: this.timer?.done, ask: this.asking.length, use: this.using.length, timer: this.timer && !this.timer.done,
+            ran: this._ran.value, buds: this._buds.value, update: this._update.value, over: this.timer?.done,
+            ask: this.asking.length, meet: this.meeting, use: this.using.length, run: this.runs.length, timer: this.timer && !this.timer.done,
             music: this.song.player?.playing || this.song.player && this._pause, working: this.working.length,
         };
     }
@@ -141,26 +172,60 @@ export class Now extends EventEmitter {
         return this._using.list;
     }
 
+    /** The command that has just ended, as `runs.js` has it, with `ended` and its exit `code`. */
+    get ran() {
+        return this._ran.value;
+    }
+
+    /** The commands that go on. */
+    get runs() {
+        return this._runs.list;
+    }
+
+    /** {id, name, begin, link} of the meeting that begins, or null. */
+    get meeting() {
+        return this._meetings.next;
+    }
+
+    /** {name, battery, low} of the headphones that connected, or that need to be charged. */
+    get buds() {
+        return this._buds.value;
+    }
+
+    /** {title, note, fresh} about Sheen itself. `fresh` is true when there is something to install. */
+    get update() {
+        return this._update.value;
+    }
+
     /** The time as GNOME is set to tell it. */
     get time() {
         const twelve = this._settings.get_string('clock-format') === '12h';
         return GLib.DateTime.new_now_local().format(twelve ? '%-l:%M %p' : '%H:%M').trim();
     }
 
-    /** Whether a question came less than `FRESH` ago. */
-    get fresh() {
-        return GLib.get_monotonic_time() - this._asked < FRESH * 1000;
-    }
-
-    /** `who` is being looked at closely, or no longer: what passes waits. */
-    hold(who, on) {
-        this._holders[on ? 'add' : 'delete'](who);
+    /** The pointer came to an island, or left it. While it is there, what passes waits. */
+    hold(island, on) {
+        this._holders[on ? 'add' : 'delete'](island);
     }
 
     /** Sends the message away. */
     dismiss() {
         this._message.clear();
         this._after();
+    }
+
+    /** Sends away what is told by `kind`, one of the names in `there`. */
+    away(kind) {
+        if (kind === 'meet')
+            this._meetings.dismiss();
+        else
+            this[`_${kind}`].clear();
+    }
+
+    /** Gets the newer version. */
+    install() {
+        this.updates.install();
+        this._update.put({title: 'Updating Sheen', note: 'You can go on working'}, {always: true});
     }
 
     startTimer(minutes, name) {
@@ -179,22 +244,24 @@ export class Now extends EventEmitter {
     }
 
     _setTimer(timer) {
-        this.timer = keptTimer = timer;
+        this.timer = this._kept.timer = timer;
         this._count();
         this.emit('changed');
     }
 
     _count() {
         this._stopCount();
-        if (!this.timer || this.timer.done)
+        const counts = () => this.timer && !this.timer.done;
+        if (!counts() && !this.runs.length)
             return;
         this._ticks = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
-            if (Date.now() < this.timer.ends) {
+            if (!counts() || Date.now() < this.timer.ends) {
                 this.emit('tick');
                 return GLib.SOURCE_CONTINUE;
             }
             this._ticks = 0;
             this.timer.done = true;
+            this._count();
             global.display.get_sound_player().play_from_theme('complete', this.timer.name, null);
             this.emit('changed');
             return GLib.SOURCE_REMOVE;
@@ -253,6 +320,23 @@ export class Now extends EventEmitter {
             this._banners.next();
     }
 
+    /** Something new waits for the person: it is `fresh` for a while. `what` names it, so the same is not new twice. */
+    _announce(what, yes) {
+        if (!yes || what === this.newest)
+            return;
+        /** Names what came last. */
+        this.newest = what;
+        this.fresh = true;
+        if (this._stale)
+            GLib.source_remove(this._stale);
+        this._stale = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FRESH, () => {
+            this._stale = 0;
+            this.fresh = false;
+            this.emit('changed');
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
     _agents() {
         const starling = this.feed.starling;
         const agents = starling?.agents ?? [];
@@ -260,8 +344,7 @@ export class Now extends EventEmitter {
         this.asking = agents.filter(agent => agent.question);
         this.working = agents.filter(agent => agent.doing === 'working');
         const questions = this.asking.map(agent => agent.id + agent.question.request);
-        if (questions.some(question => !this._questions?.includes(question)))
-            this._asked = GLib.get_monotonic_time();
+        this._announce(questions.join(), questions.some(question => !this._questions?.includes(question)));
         this._questions = questions;
 
         const most = tightest(starling?.limits ?? []);

@@ -9,7 +9,7 @@ Each module uses only those below it.
 
 | Module | What it owns |
 | --- | --- |
-| `extension.js` | Switching on and off, and no overview at login |
+| `extension.js` | Loading the newest version that starts, swapping it while the desktop runs, and no overview at login |
 | `dock.js` | Which screens have a dock and an island, and telling the docks what has changed |
 | `bar.js` | The dock on one screen: where it stands, when it leaves, which apps it shows, the swelling |
 | `island.js` | The island on one screen: its place and size, when it grows, when it is only a line |
@@ -17,10 +17,16 @@ Each module uses only those below it.
 | `now.js` | All there is to tell, shared by the islands: messages, the volume, questions, a timer, the music |
 | `banners.js` | Taking the place of GNOME's notification banners and of its volume window |
 | `topBar.js` | GNOME's own bar: out of the way, back when it is called, and its menus under the island |
+| `runs.js` | Long commands, from the files that `sheen run` writes |
+| `meetings.js` | The meeting that begins soon, and its link, from the calendars GNOME knows |
+| `headphones.js` | Headphones over Bluetooth: connected, and a low battery |
+| `updates.js` | Whether there is a newer Sheen, and the button that gets it |
+| `shelf.js` | When the shelf opens and where it stands |
+| `shelfWindow.js`, `shelfList.js` | The shelf itself, a program of its own, and its list of files |
 | `using.js` | Whether the microphone, the camera or the screen is in use |
 | `covered.js` | Whether a window lies where the island floats |
 | `moments.js` | Rules without a desktop: what the island tells first, and login codes in messages |
-| `edge.js` | When the pointer is pushed against the bottom or the top of a screen |
+| `edge.js` | When the pointer is pushed against the bottom or the top of a screen, and whether it carries something |
 | `musicTile.js`, `musicPanel.js` | What is shown of the music, small and large |
 | `agents.js`, `usage.js`, `model.js`, `modes.js` | The live tiles, each with its panel |
 | `parts.js` | What those are made of: words, buttons, rings, meters, columns |
@@ -36,7 +42,28 @@ Each module uses only those below it.
 | `track.js` | Rules without a desktop: reading a song, times, repeat, a cover's colour |
 
 `linux/tools/desktop` runs all of it in a desktop of its own. There `linux/tests/fakePlayer.js` stands in for Spotify and
-`linux/tests/fakeHelper.js` for the helper. `linux/tools/check` tests `track.js`, `figures.js` and `moments.js`.
+`linux/tests/fakeHelper.js` for the helper. `linux/tools/check` tests `track.js`, `figures.js`,
+`moments.js` and the `sheen` command.
+
+## Versions
+
+The `sheen` command is `linux/tools/switch`, a Python program without other packages. Installed, it looks like this:
+
+```
+~/.local/share/gnome-shell/extensions/sheen@zen.local/
+  extension.js, metadata.json     the loader; when it changes, one login is needed
+  current                         the installed versions, the newest first
+  running                         what the desktop shows now, written by the loader
+  versions/<name>/                one version: its code, style, helper, and version.json
+```
+
+GNOME reads the code of an extension once in a session, by the address of each file. A version in a folder of its own has
+addresses that are new, so it can be loaded beside the old one. `sheen update` fetches `main`, takes a copy of it apart from
+the folder it was called from, builds the helper there, and writes `current` last. The loader sees that, reads the new code,
+and only then takes the old one off the screen. When it does not start, the one that ran last comes back.
+
+`sheen run` writes `$XDG_RUNTIME_DIR/sheen/runs/<pid>.json` at the beginning and the end of a command. How long commands take is
+kept in `~/.local/state/sheen/runs.json` under a fingerprint of the command, because a command can hold a password.
 
 ## What holds
 
@@ -56,7 +83,11 @@ Each module uses only those below it.
   full screen and in the overview, where there is no island, GNOME shows its own banners and volume again.
 - **GNOME decides which notifications are shown:** do not disturb and each program's settings hold as before.
 - **Switching off gives GNOME all of it back.** What is replaced is set on GNOME's objects, and deleted from them again.
-- **A timer outlives the lock screen,** where GNOME switches extensions off: `now.js` keeps it in the module.
+- **A timer outlives the lock screen and an update.** GNOME switches extensions off while the screen is locked, so the loader
+  keeps an object for what has to go on.
+- **Nothing is installed by itself.** Sheen looks for a newer version four times a day, and gets it when the button is pressed.
+- **Only known places get a Join button,** over https: the text of an invitation comes from other people.
+- **The shelf keeps where files are,** not copies, and at most 12 of them.
 - **The helper ends with the dock.** It stops when its input closes, also when the desktop crashes.
 - **The spot under the pointer stays under it** while icons swell, so a click hits what was aimed at.
 - **Only covers come from the internet:** the address that the player gives, over https, up to 4 MB.
@@ -69,5 +100,9 @@ Each module uses only those below it.
 | Programs that need a key or a lasting connection go through a helper beside the extension | A stuck connection must not stop the desktop, and no key belongs in its process |
 | MPRIS for Spotify, not Spotify's web service | No account, no key, and it works with other players |
 | The island is dark on every wallpaper, and not of glass | It is always in sight. Glass copies the windows behind it with every frame; this costs nothing while it is still |
+| The shelf is a program of its own | GNOME's shell can't hand a file to a window; an ordinary program can |
+| A file is pushed against the top to open the shelf | GNOME tells the shell nothing of a drag between windows. The edge still feels the pointer, and the picture that is dragged shows that something is carried |
+| Updates come from the repository, not as a download | It is private, and the helper is built in seconds. The rights to fetch are those the owner has already |
+| The island measures whether the pointer is on it | GNOME's own mark stays set when a pressed button goes away with its face |
 | A barrier lets the pointer go sideways too | Mutter holds a pointer that leaves the edge aslant when only straight away is allowed |
 | The dock is hidden until the pointer is pushed against the edge | Windows get the whole screen. Pushing instead of touching, so aiming at something low in a window does not call it |
