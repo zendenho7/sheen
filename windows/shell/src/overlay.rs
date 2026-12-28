@@ -305,7 +305,7 @@ impl Overlay {
             (Backdrop::Live, there) => there,
             _ => None,
         };
-        self.style = GlassStyle { liquid: self.liquid.clone(), ..GlassStyle::new(&self.gfx, backdrop, self.scale, Self::shadow(st))? };
+        self.style = GlassStyle { liquid: self.liquid.clone(), ..GlassStyle::new(&self.gfx, backdrop, self.scale, if self.liquid.is_some() { 0.5 } else { Self::shadow(st) })? };
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens, pal: st.pal };
         for (_, s) in &mut self.bar {
             s.redo(&cx, Self::style_of(self.apart, &s.what, &self.style, &self.dark, &self.tile))?;

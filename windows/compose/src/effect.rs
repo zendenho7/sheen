@@ -27,7 +27,7 @@ pub fn frost(comp: &Compositor, dark: bool) -> Result<CompositionEffectFactory> 
     let blurred = blurred(3.0)?;
     let (rich, [r, g, b]) = (1.45, [0.2126, 0.7152, 0.0722].map(|v| v * -0.45));
     let vivid = coloured(blurred.cast()?, [[rich + r, r, r], [g, rich + g, g], [b, b, rich + b], [0.0; 3]])?;
-    let (k, up) = if dark { (0.68, 0.05) } else { (0.52, 0.46) };
+    let (k, up) = if dark { (0.45, 0.04) } else { (0.5, 0.48) };
     let held = coloured(vivid.cast()?, [[k, 0.0, 0.0], [0.0, k, 0.0], [0.0, 0.0, k], [up; 3]])?;
     comp.CreateEffectFactoryWithProperties(&held, &moved("Blur.BlurAmount"))
 }

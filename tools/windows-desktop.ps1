@@ -48,12 +48,12 @@ function Ours($x, $y) { [Hand]::Owner($x, $y) -eq $script:sheen.Id }
 function Bar { [bool](200..($screen.Width - 200) | Where-Object { $_ % 20 -eq 0 -and (Ours $_ ($screen.Height - 30)) }) }
 # How bright the screen is at a place, from 0 to 1.
 function Bright($x, $y) { $b = New-Object System.Drawing.Bitmap 1, 1; $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($x, $y, 0, 0, $b.Size); $b.GetPixel(0, 0).GetBrightness(); $g.Dispose(); $b.Dispose() }
-# Does the first app in the dock reach higher once the pointer is on it? The dock is dark, a folder is not.
+# Does the first app in the dock reach higher once the pointer is on it? A folder is brighter than the dock.
 function Grows($name) {
     $x = $script:ours[0] + 110; $y = $screen.Height - 82
     To ($script:ours[-1] - 120) ($screen.Height - 53); Start-Sleep -Milliseconds 900; $before = Bright $x $y
     To $x ($screen.Height - 53); Start-Sleep -Milliseconds 900; Shot $name
-    $before -lt 0.3 -and (Bright $x $y) -gt 0.4
+    (Bright $x $y) - $before -gt 0.15
 }
 # How far the brightness goes along a line of the screen.
 function Range($from, $to, $y) { $all = for ($x = $from; $x -lt $to; $x += 6) { Bright $x $y }; $m = $all | Measure-Object -Minimum -Maximum; [math]::Round($m.Maximum - $m.Minimum, 2) }
