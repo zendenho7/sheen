@@ -148,3 +148,52 @@
 .sheen-light .sheen-mode:hover, .sheen-light .sheen-mode:focus { background-color: rgba(20, 30, 60, 0.13); }
 .sheen-mode:checked, .sheen-light .sheen-mode:checked { background-color: #6fdcc8; color: #06241f; }
 .sheen-mode:waiting { opacity: 140; }
+
+/* The island: dark on every wallpaper, so it reads the same over a white window and a black one. */
+.sheen-isle, .sheen-isle:hover, .sheen-isle:focus, .sheen-isle:active { padding: 0; border: none; border-radius: 28px; background-color: rgba(13, 15, 23, 0.95); color: #ffffff; box-shadow: 0 3px 14px 0 rgba(0, 0, 8, 0.32); }
+.sheen-isle:focus { box-shadow: inset 0 0 0 2px #6fdcc8; }
+.sheen-isle.thin { border-radius: 3px; background-color: rgba(120, 128, 146, 0.75); box-shadow: none; }
+.sheen-isle.thin.ask { background-color: #ffb454; }
+.sheen-isle.thin.use { background-color: #ff5f57; }
+.sheen-isle.thin.timer, .sheen-isle.thin.working { background-color: #6fdcc8; }
+.sheen-beside, .sheen-beside:hover, .sheen-beside:focus { width: 36px; height: 36px; padding: 0; border: none; border-radius: 18px; background-color: rgba(13, 15, 23, 0.95); box-shadow: 0 3px 14px 0 rgba(0, 0, 8, 0.32); }
+.sheen-beside:hover { background-color: rgba(44, 48, 64, 0.97); }
+.sheen-beside:focus { box-shadow: inset 0 0 0 2px #6fdcc8; }
+.sheen-isle-row { height: 36px; padding: 0 16px; spacing: 9px; }
+.sheen-isle-row.tall { height: 58px; padding: 0 14px 0 16px; spacing: 12px; }
+.sheen-isle-row.news { padding-right: 8px; }
+.sheen-isle-text { font-size: 13.5px; font-weight: 600; max-width: 230px; }
+.sheen-isle-time { font-size: 14px; font-weight: 600; font-feature-settings: "tnum"; }
+.sheen-isle-note { font-size: 12.5px; color: rgba(255, 255, 255, 0.76); max-width: 230px; font-feature-settings: "tnum"; }
+.sheen-isle-lines { spacing: 1px; }
+.sheen-isle-lines .sheen-isle-text, .sheen-isle-lines .sheen-isle-note { max-width: 300px; }
+.sheen-isle-icon { icon-size: 18px; }
+.sheen-isle-row.tall .sheen-isle-icon { icon-size: 32px; }
+.sheen-isle-cover { width: 22px; height: 22px; border-radius: 11px; background-size: cover; background-color: #1fae5a; }
+.sheen-isle .sheen-ring, .sheen-beside .sheen-ring { width: 26px; height: 26px; }
+.sheen-isle-row.tall .sheen-ring, .sheen-isle-big .sheen-ring { width: 38px; height: 38px; }
+.sheen-isle-level { width: 130px; }
+.sheen-isle-code { font-size: 20px; font-weight: 700; font-feature-settings: "tnum"; }
+.sheen-mark.live { background-color: #ff5f57; }
+.sheen-isle-big { width: 380px; padding: 16px 18px; spacing: 14px; }
+.sheen-isle-big.list { spacing: 12px; }
+.sheen-isle-big .sheen-question, .sheen-isle-big .sheen-answers { margin: 0; }
+.sheen-isle-big .sheen-trouble { padding: 0; }
+.sheen-isle-big .sheen-question { background-color: rgba(255, 255, 255, 0.09); }
+.sheen-isle-head { spacing: 12px; }
+.sheen-isle-clock { font-size: 28px; font-weight: 600; font-feature-settings: "tnum"; }
+.sheen-isle-art { width: 56px; height: 56px; border-radius: 13px; background-size: cover; background-color: #1fae5a; }
+.sheen-isle-big .sheen-key { width: 38px; height: 38px; border-radius: 19px; }
+.sheen-isle-agent { border: none; border-radius: 12px; padding: 0; background-color: transparent; color: inherit; }
+.sheen-isle-agent:hover, .sheen-isle-agent:focus { background-color: rgba(255, 255, 255, 0.1); }
+.sheen-doors { spacing: 8px; }
+.sheen-door { width: 89px; border: none; border-radius: 16px; padding: 12px 0 10px 0; background-color: rgba(255, 255, 255, 0.09); color: inherit; transition-duration: 140ms; }
+.sheen-door:hover, .sheen-door:focus { background-color: rgba(255, 255, 255, 0.19); }
+.sheen-door StBoxLayout { spacing: 7px; }
+.sheen-door StIcon { icon-size: 19px; }
+.sheen-door-name { font-size: 12.5px; font-weight: 500; }
+.sheen-isle-tabs { spacing: 4px; padding: 0 0 12px 0; }
+.sheen-isle-tab { width: 38px; height: 28px; border: none; border-radius: 14px; padding: 0; background-color: transparent; color: rgba(255, 255, 255, 0.72); transition-duration: 140ms; }
+.sheen-isle-tab:hover, .sheen-isle-tab:focus { background-color: rgba(255, 255, 255, 0.12); }
+.sheen-isle-tab:checked { background-color: rgba(255, 255, 255, 0.19); color: #ffffff; }
+.sheen-isle-tab StIcon { icon-size: 15px; }

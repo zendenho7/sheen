@@ -1,5 +1,5 @@
 /**
- * The bottom edge of a screen, and when the pointer is pushed against it.
+ * The bottom or top edge of a screen, and when the pointer is pushed against it.
  *
  * Pushing, not touching: a pointer that only passes by, or aims at something low in a window,
  * calls nothing. It costs nothing until the pointer is there.
@@ -14,12 +14,14 @@ const PUSH = 50;
 const WITHIN = 500;
 
 export class Edge {
-    /** Calls `pushed` for the bottom of `monitor`, but not in full screen or while a button is held. */
-    constructor(monitor, pushed) {
-        const y = monitor.y + monitor.height;
+    /** Calls `pushed` for the bottom of `monitor`, or its `top`, but not in full screen or while a button is held. */
+    constructor(monitor, pushed, top = false) {
+        const y = monitor.y + (top ? 0 : monitor.height);
+        const {POSITIVE_X, NEGATIVE_X, POSITIVE_Y, NEGATIVE_Y} = Meta.BarrierDirection;
         this._barrier = new Meta.Barrier({
             backend: global.backend, x1: monitor.x, x2: monitor.x + monitor.width, y1: y, y2: y,
-            directions: Meta.BarrierDirection.NEGATIVE_Y,
+            // Sideways too, or a pointer that leaves the edge aslant is held there.
+            directions: (top ? POSITIVE_Y : NEGATIVE_Y) | POSITIVE_X | NEGATIVE_X,
         });
         this._pressure = new Layout.PressureBarrier(PUSH, WITHIN, Shell.ActionMode.NORMAL);
         this._pressure.setEventFilter(() => monitor.inFullscreen || Edge._buttonHeld());

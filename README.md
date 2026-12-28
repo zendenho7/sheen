@@ -2,8 +2,8 @@
 
 A floating glass desktop for Ubuntu and Windows 11, for one who works with agents and local models.
 
-> **Status:** early. On Linux, the dock and its tiles for music, agents, limits, local models and modes are
-> built. The Windows shell is [Smooth](https://github.com/fursonek/smooth) 0.6.0 under a new name, without
+> **Status:** early. On Linux, the dock, its tiles for music, agents, limits, local models and modes, and the
+> island are built. The Windows shell is [Smooth](https://github.com/fursonek/smooth) 0.6.0 under a new name, without
 > its readers for T3 Code, Claude and Codex, and with agents and limits from Starling instead. It still has Smooth's look
 > and icon, and has not been run on Windows yet.
 
@@ -37,6 +37,12 @@ If the desktop misbehaves, press Ctrl+Alt+F3, log in, run `linux/tools/switch of
 - **Showing it:** push the pointer against the bottom of any screen, and the dock slides in over your
   windows. It leaves a moment after the pointer does, and takes no room, so windows use the full
   height. It stays away in full screen, in the overview, and while you drag something.
+- **The island** floats at the top in place of GNOME's bar and tells one thing at a time: what just happened, then what
+  waits for you, then what goes on, and else the time. Press it and it grows, with buttons: allow or deny an agent, play or
+  skip, add five minutes to the timer, turn the microphone off. A login code in a message is one press away from the
+  clipboard. At rest it leads to the search, the calendar, the quick settings and a timer of 25 minutes.
+- **Over a window** the island is a thin line that lets every press through. Push the pointer against the top to see it
+  whole, together with GNOME's bar and what other programs keep there.
 - A screen with another one right below it has no dock, because the pointer passes through there.
 
 **Pairing with Starling:** press the agents tile, then *Pair with Starling*. For a Starling on another computer, run

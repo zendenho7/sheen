@@ -12,7 +12,7 @@ import {agentWords, canAllow, lengthText} from './figures.js';
 import {LiveTile, column, heading, pill, row, trouble, words} from './parts.js';
 
 /** After a question came or moved, presses count only from here on, in microseconds: they were meant for another. */
-const SETTLES = 400000;
+export const SETTLES = 400000;
 const FLOCK = [[4, 4], [21, 4], [4, 21], [21, 21]];
 
 export const AgentsTile = GObject.registerClass(
@@ -43,6 +43,26 @@ class SheenAgentsTile extends LiveTile {
             this.say(...agentWords(starling));
     }
 });
+
+/**
+ * The buttons that answer an agent's question. `open` shows it in Starling. `ready` is asked at each answer,
+ * which is sent only when it returns true.
+ */
+export function answerKeys(feed, {id: agent, question}, open, ready) {
+    const {request, generation} = question;
+    const answer = yes => () => ready() && feed.ask({ask: 'answer', agent, request, generation, yes});
+    if (canAllow(question))
+        return [pill('Allow', answer(true), 'ask'), pill('Deny', answer(false))];
+    const keys = [pill(question.yes_or_no ? 'Read it in Starling' : 'Answer in Starling', open, 'ask')];
+    if (question.yes_or_no)
+        keys.push(pill('Deny', answer(false)));
+    return keys;
+}
+
+/** As much of a question as is shown here. */
+export function questionText({text}) {
+    return text.split('\n').slice(0, 12).join('\n').slice(0, 600);
+}
 
 export const AgentsPanel = GObject.registerClass(
 class SheenAgentsPanel extends St.BoxLayout {
@@ -153,7 +173,7 @@ class SheenAgentsPanel extends St.BoxLayout {
         let buttons = [];
         if (agent.question) {
             buttons = this._makeButtons(agent);
-            actor.add_child(words('sheen-question', agent.question.text.split('\n').slice(0, 12).join('\n').slice(0, 600), true));
+            actor.add_child(words('sheen-question', questionText(agent.question), true));
             const keys = row('sheen-answers', ...buttons);
             actor.add_child(keys);
         }
@@ -161,19 +181,13 @@ class SheenAgentsPanel extends St.BoxLayout {
     }
 
     _makeButtons(agent) {
-        const {question} = agent;
-        const answer = yes => () => {
+        const buttons = answerKeys(this._feed, agent, () => this._open(agent.id), () => {
             if (GLib.get_monotonic_time() - this._moved < SETTLES)
-                return;
+                return false;
             buttons.forEach(button => (button.reactive = false));
             this._trouble.say('');
-            this._feed.ask({ask: 'answer', agent: agent.id, request: question.request, generation: question.generation, yes});
-        };
-        const buttons = canAllow(question)
-            ? [pill('Allow', answer(true), 'ask'), pill('Deny', answer(false))]
-            : [pill(question.yes_or_no ? 'Read it in Starling' : 'Answer in Starling', () => this._open(agent.id), 'ask')];
-        if (question.yes_or_no && !canAllow(question))
-            buttons.push(pill('Deny', answer(false)));
+            return true;
+        });
         return buttons;
     }
 });
