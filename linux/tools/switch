@@ -23,8 +23,8 @@ from pathlib import Path
 
 ID, UBUNTU = "sheen@zen.local", "ubuntu-dock@ubuntu.com"
 ROOT = Path(__file__).resolve().parents[2]
-# What the Linux desktop is made of. Changes elsewhere are no update for it.
-PARTS = ["linux", "crates", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]
+# What the Linux desktop is made of; its helper uses no other crate. Changes elsewhere are no update for it.
+PARTS = ["linux", "crates/helper", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]
 # These stay the same while the desktop runs; all else is loaded anew with each version.
 LOADER = ["extension.js", "metadata.json"]
 # How long the running desktop may take to show a new version, in seconds.
