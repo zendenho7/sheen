@@ -152,8 +152,10 @@ impl App {
                 }
                 let _ = self.to.media.send(c);
             }
-            Act::Timer(s) => self.timer(s, false),
-            Act::Focus => self.timer(self.st.cfg.home.focus_minutes * 60, true),
+            Act::Timer(s) => self.act_timer(s, false),
+            Act::Focus => self.act_timer(self.st.cfg.home.focus_minutes * 60, true),
+            Act::Dial => {}
+            Act::DialDone => self.dial_done(),
             Act::TimerPause => {
                 if let Some(t) = &mut self.st.timer {
                     match t.paused.take() {
@@ -166,6 +168,7 @@ impl App {
             }
             Act::TimerStop => {
                 self.st.timer = None;
+                self.st.dial = None;
                 self.cancel(Tick::Second);
                 self.dirty |= topic::TIMER;
             }
@@ -451,7 +454,7 @@ impl App {
             apps::launch(&id, admin);
         });
     }
-    fn timer(&mut self, secs: i64, focus: bool) {
+    pub fn act_timer(&mut self, secs: i64, focus: bool) {
         self.st.timer = Some(Timer { total: secs, ends: Instant::now() + Duration::from_secs(secs.max(1) as u64), paused: None, focus });
         self.cancel(Tick::Second);
         self.dirty |= topic::TIMER;

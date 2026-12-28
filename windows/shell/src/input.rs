@@ -36,6 +36,8 @@ pub enum Grab {
     /// The slider and its box, and whether it is one of the thick ones.
     Slide(Slide, Rect, bool),
     Text(Field, Slot),
+    /// The dial, at the last place of the pointer.
+    Dial(f32),
     /// An app being moved along the bar.
     App(String, isize),
     Island(Island),
@@ -166,6 +168,11 @@ impl App {
             Grab::Slide(s, r, thick) => {
                 let (s, r, thick) = (s.clone(), *r, *thick);
                 self.slide(&s, r, thick, x);
+            }
+            Grab::Dial(last) => {
+                let dx = x - *last;
+                self.grab = Grab::Dial(x);
+                self.dial_drag(dx);
             }
             Grab::Text(f, slot) => {
                 let (f, slot) = (*f, *slot);
@@ -384,6 +391,10 @@ impl App {
                 self.slide(s, r, thick, x);
                 Grab::Slide(s.clone(), r, thick)
             }
+            (Act::Dial, Button::Left) => {
+                self.dial_take();
+                Grab::Dial(x)
+            }
             (Act::Field(f), Button::Left) => {
                 self.set_field(Some(*f));
                 self.place_caret(n, slot, *f, x, win::held(VK_SHIFT));
@@ -481,6 +492,7 @@ impl App {
                 self.dirty |= topic::VIEW;
             }
             Grab::Window => self.drop_window(),
+            Grab::Dial(_) => self.dial_drop(),
             _ => {}
         }
         // What was pressed may have taken the bar off this screen.
@@ -513,6 +525,7 @@ impl App {
                 self.dirty |= topic::VIEW;
             }
             Grab::Text(..) => {}
+            Grab::Dial(_) => self.dial_drop(),
         }
     }
 
@@ -618,6 +631,9 @@ impl App {
                 self.volume(steps);
             }
             return;
+        }
+        if matches!(self.screens[n].surface(slot).map(|s| &s.what), Some(What::Dial)) {
+            return self.dial_wheel(delta);
         }
         let _ = self.screens[n].with(&self.st, self.motion, slot, |cx, s| {
             let what = s.what.clone();
@@ -828,6 +844,15 @@ impl App {
                 }
                 return;
             }
+            VK_LEFT | VK_DOWN | VK_RIGHT | VK_UP | VK_PRIOR | VK_NEXT if !menu && self.panel() == Some(&What::Dial) => {
+                return self.dial_key(match k {
+                    VK_LEFT | VK_DOWN => -1.0,
+                    VK_RIGHT | VK_UP => 1.0,
+                    VK_PRIOR => 5.0,
+                    _ => -5.0,
+                });
+            }
+            VK_RETURN if self.focus.is_none() && self.panel() == Some(&What::Dial) => return self.dial_done(),
             VK_RETURN if self.focus.is_none() => {
                 if searching {
                     let hit = self.st.results.get(self.st.selected).cloned();

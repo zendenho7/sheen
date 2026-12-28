@@ -180,7 +180,7 @@ fn told(st: &State, p: &Pill) -> Option<(String, Act)> {
         Pill::Agents => (super::agents::words(st).0, Act::Toggle(What::Widget(Island::Agents))),
         Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(What::Widget(Island::Music))),
         Pill::InUse => (in_use(st)?.1, Act::Toggle(What::Quick(Quick::Main))),
-        Pill::Timer => (tr("Timer").into(), Act::Toggle(What::Home)),
+        Pill::Timer => (tr("Timer").into(), Act::Toggle(What::Dial)),
         Pill::Runs => (st.runs.first()?.name.clone(), Act::Toggle(What::Home)),
         _ => return None,
     })

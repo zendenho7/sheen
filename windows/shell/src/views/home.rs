@@ -193,7 +193,9 @@ fn timer(ui: &mut Ui, r: Rect) {
         let ring = a.cut_left(32.0);
         ui.p.ring(ring.cx(), ring.cy(), 12.0, 3.2, left / t.total.max(1) as f32, c.accent, c.track);
         a.cut_left(9.0);
-        ui.text(&countdown(left.ceil() as i64), a.cut_left(78.0), 19.0, 600, c.text);
+        let clock = a.cut_left(78.0);
+        ui.text(&countdown(left.ceil() as i64), clock, 19.0, 600, c.text);
+        ui.spot(clock, tr("Timer"), 12.0, Act::Open(What::Dial));
         ui.icon_button(a.cut_right(32.0), g::CLOSE, tr("End"), Act::TimerStop);
         let (gl, l) = if t.paused.is_some() { (g::PLAY, tr("Resume")) } else { (g::PAUSE, tr("Pause")) };
         ui.icon_button(a.cut_right(32.0), gl, l, Act::TimerPause);
@@ -211,6 +213,7 @@ fn timer(ui: &mut Ui, r: Rect) {
         ui.button(a.cut_right(w), None, &label, Kind::Normal, Act::Timer(n * 60)).label = format!("{} {label}", tr("Timer"));
     }
     a.cut_right(6.0);
+    ui.spot(a, tr("Timer"), 12.0, Act::Open(What::Dial));
     ui.p.icon(g::TIMER, a.cut_left(18.0), 15.0, c.dim);
     a.cut_left(6.0);
     ui.text(tr("Timer"), a, 13.0, 600, c.text);

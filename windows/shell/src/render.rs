@@ -90,6 +90,12 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     Some(vec![match name {
         "bar" => return Some(vec![]),
         "home" => What::Home,
+        "dial" | "dial-runs" => {
+            if name == "dial-runs" {
+                st.timer = Some(Timer { total: 1500, ends: Instant::now() + Duration::from_secs(1112), paused: None, focus: true });
+            }
+            What::Dial
+        }
         "shelf" => What::Shelf,
         "start" => What::Start,
         "search" => {

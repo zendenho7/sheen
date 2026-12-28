@@ -2,6 +2,7 @@
 pub mod agents;
 pub mod bar;
 pub mod clips;
+pub mod dial;
 pub mod home;
 pub mod menu;
 pub mod quick;
@@ -52,6 +53,7 @@ pub fn title(st: &State, w: &What) -> String {
     use sheen_core::i18n::tr;
     match w {
         What::Home => tr("Home").into(),
+        What::Dial => tr("Timer").into(),
         What::Start => tr("Start").into(),
         What::Code => tr("Login code").into(),
         What::Clips | What::Shelf => tr("Clipboard").into(),
@@ -93,6 +95,7 @@ pub fn topics(w: &What) -> u32 {
         What::Island(I::Wallpaper) | What::Widget(I::Wallpaper) => WALL | ICONS,
         What::Widget(_) => VIEW,
         What::Home => TIMER | NOTES | ICONS | AGENDA | CLOCK | LISTS | EDIT | VIEW | UPDATE | WEATHER,
+        What::Dial => TIMER | CLOCK,
         What::Start => SEARCH | ICONS | APPS | EDIT | VIEW,
         What::Code => PILL | VIEW,
         What::Clips | What::Shelf => LISTS | ICONS | EDIT | VIEW | CLOCK,
@@ -168,6 +171,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
     match w {
         What::Island(i) => bar::size(st, sh, ctx, *i),
         What::Home => home::size(st, ctx),
+        What::Dial => dial::SIZE,
         What::Shelf => home::shelf_size(st),
         What::Start => start::size(st, ctx),
         What::Code => bar::CODE_SIZE,
@@ -212,6 +216,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
     match w {
         What::Island(i) => bar::draw(ui, *i),
         What::Home => home::draw(ui),
+        What::Dial => dial::draw(ui),
         What::Shelf => home::shelf(ui),
         What::Start => start::draw(ui),
         What::Code => bar::code(ui),

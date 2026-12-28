@@ -73,6 +73,9 @@ pub enum Tick {
     Update,
     /// What an update has left behind can go.
     Clean,
+    /// The dial goes to a whole minute, and the timer begins.
+    Glide,
+    Dial,
     Save,
     Restyle,
     Display,
@@ -697,6 +700,8 @@ impl App {
             Tick::Clean => crate::update::clean(),
             Tick::Save => self.save(),
             Tick::Restyle => self.restyle(),
+            Tick::Glide => self.dial_glide(),
+            Tick::Dial => self.dial_done(),
             Tick::Display => self.rebuild(),
             Tick::Trim => {
                 if self.shown.panel.is_none() {
@@ -1740,6 +1745,10 @@ impl App {
             }
             What::Clips => self.open_clips(),
             What::Widget(Island::Agents) => self.set_field(self.first_reply()),
+            What::Dial => {
+                self.st.dial = None;
+                self.st.now = util::local_now();
+            }
             What::Home => {
                 self.st.day = self.st.today();
                 self.st.now = util::local_now();

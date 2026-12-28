@@ -26,6 +26,8 @@ use std::time::{Duration, Instant};
 pub enum What {
     Island(Island),
     Home,
+    /// The timer, to be set or turned.
+    Dial,
     Start,
     Code,
     /// What was copied, to choose from.
@@ -176,6 +178,9 @@ pub enum Act {
     Focus,
     TimerPause,
     TimerStop,
+    /// Takes the dial, and begins with what it stands at.
+    Dial,
+    DialDone,
     /// Copy it and put it where the user was writing.
     Paste(u64),
     StashCopy(u64),
@@ -429,6 +434,8 @@ pub struct State {
     pub wallpapers: Vec<String>,
     pub recent: Vec<(String, String)>,
     pub timer: Option<Timer>,
+    /// The minutes the dial was turned to, until they are taken over.
+    pub dial: Option<f32>,
 
     // The interface itself.
     pub day: Date,
@@ -518,6 +525,7 @@ impl State {
             wallpapers: vec![],
             recent: vec![],
             timer: None,
+            dial: None,
             day: Date::of(now),
             drafts: Default::default(),
             field: None,
