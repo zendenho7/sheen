@@ -3,7 +3,7 @@
 A floating glass desktop for Ubuntu and Windows 11, for one who works with agents and local models.
 
 > **Status:** early. Ubuntu and Windows have the same dock and the same island. The Windows shell is made from
-> [Smooth](https://github.com/fursonek/smooth) 0.6.0 and still has its icon. GitHub runs every change on a Windows desktop,
+> [Smooth](https://github.com/fursonek/smooth) 0.6.0. GitHub runs every change on a Windows desktop,
 > but nobody has worked with it on Windows for a day yet.
 
 ## On Ubuntu
@@ -73,15 +73,15 @@ $ gsettings set org.gnome.desktop.background picture-uri "file://$PWD/design/wal
 
 ## On Windows 11
 
-It is one file, `sheen.exe`. Open it, and it asks: **Install** puts it into your own programs, without an administrator,
+It is one file, [`sheen.exe`](https://github.com/zendenho7/sheen/releases/latest). Open it, and it asks: **Install** puts it into your own programs, without an administrator,
 and starts it with Windows. **Only try it** leaves it beside your taskbar and changes nothing. Later versions come with a
 button in the island. To remove it, use *Installed apps* in Windows.
 
 The file is not signed, so Windows may say that it protected your PC. *More info*, then *Run anyway*, opens it; a computer
 managed by a company may not allow that.
 
-There is no download before the first release. Until then `tools/share-windows` on the Ubuntu computer builds it and offers
-it to your other computers over Tailscale.
+To try a build that is not released yet, `tools/share-windows` on the Ubuntu computer builds it and offers it to your other
+computers over Tailscale.
 
 - **The dock** comes when the pointer touches the bottom edge and leaves after it. **The island** is at the top. Over a window
   it is a thin line that lets every click through; push the pointer against the top to get it back.
