@@ -48,6 +48,13 @@ function Ours($x, $y) { [Hand]::Owner($x, $y) -eq $script:sheen.Id }
 function Bar { [bool](200..($screen.Width - 200) | Where-Object { $_ % 20 -eq 0 -and (Ours $_ ($screen.Height - 30)) }) }
 # How bright the screen is at a place, from 0 to 1.
 function Bright($x, $y) { $b = New-Object System.Drawing.Bitmap 1, 1; $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($x, $y, 0, 0, $b.Size); $b.GetPixel(0, 0).GetBrightness(); $g.Dispose(); $b.Dispose() }
+# Does the first app in the dock reach higher once the pointer is on it? The dock is dark, a folder is not.
+function Grows($name) {
+    $x = $script:ours[0] + 110; $y = $screen.Height - 82
+    To ($script:ours[-1] - 120) ($screen.Height - 53); Start-Sleep -Milliseconds 900; $before = Bright $x $y
+    To $x ($screen.Height - 53); Start-Sleep -Milliseconds 900; Shot $name
+    $before -lt 0.3 -and (Bright $x $y) -gt 0.4
+}
 function Expect($what, $is, $want) { if ($is -eq $want) { "ok     $what" } else { "wrong  ${what}: $is"; $script:wrong++ } }
 
 $env:SHEEN_HOME = Join-Path ([IO.Path]::GetTempPath()) ('sheen-' + [guid]::NewGuid())
@@ -86,7 +93,7 @@ try {
     $row = $screen.Height - 53
     $ours = 0..($screen.Width - 1) | Where-Object { $_ % 4 -eq 0 -and (Ours $_ $row) }
     Expect 'the dock is one piece' (($ours[-1] - $ours[0]) / 4 + 1) $ours.Count
-    To ($ours[0] + 110) $row; Start-Sleep -Milliseconds 900; Shot 'app'
+    Expect 'an app grows under the pointer' (Grows 'app') $true
     To ($ours[-1] - 120) $row; Start-Sleep -Milliseconds 400; Click; Start-Sleep -Milliseconds 1200; Shot 'quick'
     Expect 'a panel stands on the dock' (Ours ($ours[-1] - 120) ($screen.Height - 200)) $true
     Expect 'and the dock stays below it' (Ours ($ours[0] + 110) $row) $true
@@ -100,6 +107,15 @@ try {
     if (Test-Path (Join-Path $env:SHEEN_HOME 'crash.txt')) { Get-Content (Join-Path $env:SHEEN_HOME 'crash.txt'); $script:wrong++ }
     if (-not $script:sheen.HasExited) { Stop-Process -Id $script:sheen.Id }
 }
+# Where Windows shows no animations, as in many remote sessions.
+[void][Hand]::SystemParametersInfoW(0x1043, 0, [IntPtr]::Zero, 3)
+To $mid 400
+$script:sheen = Start-Process $exe '--try' -PassThru
+Start-Sleep 5; To $mid ($screen.Height - 1); Start-Sleep -Milliseconds 1500
+Expect 'without animations an app grows too' (Grows 'app-without-animations') $true
+Start-Process $exe '--quit' -Wait
+if (-not $script:sheen.HasExited) { Stop-Process -Id $script:sheen.Id }
+[void][Hand]::SystemParametersInfoW(0x1043, 0, [IntPtr]1, 3)
 # From a download, as its owner opens it.
 Remove-Item Env:SHEEN_HOME
 $download = Join-Path ([IO.Path]::GetTempPath()) 'downloads\sheen.exe'

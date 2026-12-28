@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Sheen: what they will notice, in plain words.
 
+## 0.1.1
+
+On Windows:
+
+- The icons in the dock grow under the pointer also where Windows has its animation effects off, as it often has in a remote
+  session. "Magnify icons" under Settings → Dock switches it off.
+
 ## 0.1.0
 
 The first version of Sheen, made from Smooth 0.6.0.

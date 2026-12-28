@@ -505,7 +505,8 @@ impl Page {
                     }
                     if fresh && s.magnify {
                         holder.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: self.ground(cx, r.h), Z: 0.0 })?;
-                        if cx.st.cfg.bar.magnify && !cx.motion.reduced {
+                        // Also where Windows shows no animations: it follows the pointer, and has a switch of its own.
+                        if cx.st.cfg.bar.magnify {
                             cx.lens.attach(&holder.cast()?, views::bar::slot(cx.st) * 2.2 * k, GROWTH)?;
                         }
                     }

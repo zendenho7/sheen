@@ -74,7 +74,8 @@ To put a moving value somewhere *at once*, start an animation of a millisecond (
 and is wrong now and then: the compositor skips a value it believes to be there already, and does not know where an animation has left it.
 For the same reason a spring from a value to the same value is not started at all.
 
-If Windows is set to show no animations, values jump and only short fades remain.
+If Windows is set to show no animations, as many remote sessions are, values jump and only short fades remain. Icons still grow under the pointer:
+that has a switch of its own.
 
 ## Painting
 
