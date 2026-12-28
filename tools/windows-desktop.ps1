@@ -250,7 +250,7 @@ Mood 2; Start-Sleep 5; Shot 'mood-opened'
 Expect 'a program that was closed is opened again' ([bool](Pad)) $true
 Expect 'and in its place' (Place) $first
 # Quickly after each other: what counts is the last one, and nothing is lost.
-foreach ($n in 3, 4, 1) { Mood $n 0 }
+foreach ($next in 3, 4, 1) { Mood $next 0 }
 Start-Sleep 5; Shot 'mood-own'
 Expect 'after three at once the own wallpaper is there' (Ground) $own
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process
