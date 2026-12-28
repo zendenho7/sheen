@@ -10,17 +10,22 @@ Each module uses only those below it.
 | Module | What it owns |
 | --- | --- |
 | `extension.js` | Loading the newest version that starts, swapping it while the desktop runs, and no overview at login |
-| `dock.js` | Which screens have a dock and an island, and telling the docks what has changed |
+| `dock.js` | Which screens have a dock and an island, telling the docks what has changed, and opening the settings and the first run |
 | `bar.js` | The dock on one screen: where it stands, when it leaves, which apps it shows, the swelling |
 | `island.js` | The island on one screen: its place and size, when it grows, when it is only a line |
 | `faces.js` | What the island looks like for each thing it tells, small and grown |
 | `now.js` | All there is to tell, shared by the islands: messages, the volume, questions, a timer, the music |
 | `banners.js` | Taking the place of GNOME's notification banners and of its volume window |
-| `topBar.js` | GNOME's own bar: out of the way, back when it is called, and its menus under the island |
+| `topBar.js` | GNOME's own bar: out of the way, and back when it is called |
+| `today.js` | The calendar, the notifications and the to-dos, under the island |
+| `quick.js` | The quick settings under the island: network, sound, brightness, theme, power |
+| `settingsPanel.js`, `hello.js` | The settings and the first run, in the middle of the screen |
+| `settings.js`, `settingsList.js` | What is set, in `~/.config/sheen/settings.json`, and the rules for what can be |
+| `switcher.js`, `previews.js` | The windows as live pictures: for Alt and Tab, and above an icon of the dock |
 | `clips.js`, `clipList.js` | What was copied: remembering, choosing and pasting it, and the rules for what stays |
-| `search.js` | Search through what GNOME's overview asks: apps, files, settings and sums. Timers are its own |
+| `search.js`, `recents.js` | Search through what GNOME's overview asks: apps, files, settings and sums. Timers, agents, the web and the newest files are its own |
 | `finder.js` | The field and the list under it that both of those use |
-| `keys.js` | Super and V, Super and Space, and giving both back to GNOME |
+| `keys.js` | All keys of Sheen, and giving GNOME's back |
 | `overviewDock.js` | GNOME's dock in the overview, out of the way of ours |
 | `linger.js` | How long something that was called waits for the pointer before it leaves |
 | `runs.js` | Long commands, from the files that `sheen run` writes |
@@ -29,6 +34,10 @@ Each module uses only those below it.
 | `updates.js` | Whether there is a newer Sheen, and the button that gets it |
 | `shelf.js` | When the shelf opens and where it stands |
 | `shelfWindow.js`, `shelfList.js` | The shelf itself, a program of its own, and its list of files |
+| `todos.js`, `todoList.js` | The to-dos, in `~/.local/share/sheen`, and the rules for a day and time typed in words |
+| `weather.js`, `skies.js` | The weather of the town that is set, from Open-Meteo, asked for when somebody looks |
+| `machine.js`, `machineList.js` | The disk and the network of this computer |
+| `awake.js` | Keeping the computer awake while a model runs, when that is set |
 | `using.js` | Whether the microphone, the camera or the screen is in use |
 | `covered.js` | Whether a window lies where the island floats |
 | `moments.js` | Rules without a desktop: what the island tells first, and login codes in messages |
@@ -36,11 +45,14 @@ Each module uses only those below it.
 | `musicTile.js`, `musicPanel.js` | What is shown of the music, small and large |
 | `agents.js`, `usage.js`, `model.js`, `modes.js` | The live tiles, each with its panel |
 | `parts.js` | What those are made of: words, buttons, rings, meters, columns |
+| `controls.js`, `themes.js`, `pairing.js` | What is set with the pointer: switches, sliders, fields; the themes and accents; pairing with Starling |
 | `figures.js` | Rules without a desktop: short numbers, which limit counts, what can be allowed here |
 | `popup.js` | One open panel: its place, how it opens, what closes it |
 | `appIcon.js` | One app: its picture, its dot, its clicks and menu |
 | `glass.js` | The blurred, tinted material and its shader |
 | `palette.js` | The tint for dark and for light. Other colours are in `stylesheet.css` |
+| `accent.js`, `pace.js` | Another accent than teal, and how lively things move |
+| `opening.js` | Opening an address, a file or a page of Ubuntu's settings |
 | `feed.js` | Running the [helper](ARCHITECTURE.md#the-helper), and the newest it told of Starling, Perch and Roost |
 | `song.js` | The song that tile and panel share, with its cover |
 | `media.js` | The adapter to media players, over MPRIS on the session bus |
@@ -48,8 +60,8 @@ Each module uses only those below it.
 | `track.js` | Rules without a desktop: reading a song, times, repeat, a cover's colour |
 
 `linux/tools/desktop` runs all of it in a desktop of its own. There `linux/tests/fakePlayer.js` stands in for Spotify and
-`linux/tests/fakeHelper.js` for the helper. `linux/tools/check` tests `track.js`, `figures.js`,
-`moments.js` and the `sheen` command.
+`linux/tests/fakeHelper.js` for the helper. `linux/tools/check` tests the rules
+without a desktop, the `sheen` command, and in that desktop the start, the settings and every key.
 
 ## Versions
 
@@ -91,14 +103,19 @@ kept in `~/.local/state/sheen/runs.json` under a fingerprint of the command, bec
 - **Switching off gives GNOME all of it back.** What is replaced is set on GNOME's objects, and deleted from them again.
 - **A timer outlives the lock screen and an update.** GNOME switches extensions off while the screen is locked, so the loader
   keeps an object for what has to go on.
-- **Nothing is installed by itself.** Sheen looks for a newer version four times a day, and gets it when the button is pressed.
+- **Nothing is installed by itself.** Sheen looks for a newer version when the island is opened and four times a day, unless that is
+  switched off, and gets it when the button is pressed.
 - **Only known places get a Join button,** over https: the text of an invitation comes from other people.
 - **What was copied stays in memory.** It is never written to a file, logging out forgets it, and what a password manager
   marks as secret is not read.
 - **The shelf keeps where files are,** not copies, and at most 12 of them.
+- **An agent that starts from the search asks first.** It begins as the last one in that folder did, but always with Starling's
+  "ask before each command and change", whatever that one had.
+- **The key for Allow shows the question first.** Only the second press answers, so nothing is allowed unseen.
 - **The helper ends with the dock.** It stops when its input closes, also when the desktop crashes.
 - **The spot under the pointer stays under it** while icons swell, so a click hits what was aimed at.
-- **Only covers come from the internet:** the address that the player gives, over https, up to 4 MB.
+- **Only covers and the weather come from the internet:** the address that the player gives, over https, up to 4 MB, and the
+  weather only once a town is chosen.
 
 ## Decisions
 
@@ -108,8 +125,10 @@ kept in `~/.local/state/sheen/runs.json` under a fingerprint of the command, bec
 | Programs that need a key or a lasting connection go through a helper beside the extension | A stuck connection must not stop the desktop, and no key belongs in its process |
 | MPRIS for Spotify, not Spotify's web service | No account, no key, and it works with other players |
 | The island is dark on every wallpaper, and not of glass | It is always in sight. Glass copies the windows behind it with every frame; this costs nothing while it is still |
+| Another accent is a second stylesheet with the teal lines said again | One stylesheet to write, and GNOME takes it without a restart |
 | `tests/desktop/start.sh` starts Sheen under a window | It starts that way after each update and each time the screen is unlocked, and once failed only there |
 | The clipboard is read with `Meta.Selection` | `St.Clipboard.get_content` hands JavaScript bytes that it frees itself, which can end the desktop |
+| Today and the quick settings are panels of our own | They look as the rest does and as on Windows. GNOME's stay in its bar, which a push against the top brings |
 | The search asks GNOME's own finders | Files, settings and sums are found already, and each can be switched off in Ubuntu's settings |
 | GNOME's dock is made flat, not hidden | Hidden, it trips over icons that it never made; and it keeps the room for ours |
 | The shelf is a program of its own | GNOME's shell can't hand a file to a window; an ordinary program can |

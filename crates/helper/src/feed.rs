@@ -44,6 +44,23 @@ pub struct Starling {
     pub done: usize,
     pub limits: Vec<Account>,
     pub today: Option<Today>,
+    /// Where a new session can begin: the folders of the newest ones, at most [`MOST_FOLDERS`].
+    pub folders: Vec<Folder>,
+}
+pub const MOST_FOLDERS: usize = 6;
+
+/// A folder with sessions, and what the newest of them was begun with.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Folder {
+    pub path: String,
+    pub name: String,
+    /// In Starling's words. Nothing where Starling chooses.
+    #[serde(default)]
+    pub agent: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub thinking: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -204,6 +221,8 @@ pub enum Ask {
     },
     /// Say yes or no to what an agent asked.
     Answer { agent: String, request: String, generation: u64, yes: bool },
+    /// Begin a session in a folder, as the newest one there was begun. It asks before it runs a command or changes a file.
+    Begin { folder: Folder, task: String },
     /// Open Starling: at this session, or where it opens by itself when there is none.
     Open {
         #[serde(default)]
@@ -221,6 +240,7 @@ impl Ask {
             Self::Look { .. } => "look",
             Self::Pair { .. } => "pair",
             Self::Answer { .. } => "answer",
+            Self::Begin { .. } => "begin",
             Self::Open { .. } => "open",
             Self::Serve { .. } => "serve",
             Self::Mode { .. } => "mode",

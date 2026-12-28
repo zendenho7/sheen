@@ -23,6 +23,7 @@ const starling = {
         {name: 'Main', service: 'Claude', trouble: '', windows: [used('5 hours', 62, 134), used('Week', 38.8, 4000), used('Opus week', 91, 4000)]},
         {name: 'Company', service: 'ChatGPT', trouble: 'Resting', windows: [used('Week', 100, 1500)]},
     ],
+    folders: [{path: '~/workspace/perch-studios', name: 'perch-studios', agent: 'claude'}, {path: '~/workspace/moult', name: 'moult'}],
     today: {
         requests: 1284, dollars: 51.344, tokens: 48200000,
         hours: [0, 0, 0, 0, 0, 0, 0, 1.2, 4.1, 6.3, 3.2, 0.4, 2.2, 5.4, 7.9, 6.1, 8.2, 3.2].map(m => m * 1e6),
@@ -55,6 +56,10 @@ const does = {
             return;
         }
         Object.assign(starling.agents.find(each => each.id === id), {doing: 'working', since: Date.now(), note: yes ? 'cargo test --workspace' : 'Thinking', question: null});
+        sayStarling();
+    },
+    begin: ({folder, task}) => {
+        starling.agents.push(agent(`n${starling.agents.length}`, task, folder.name, 'working', 0, 'Thinking'));
         sayStarling();
     },
     open: () => {},

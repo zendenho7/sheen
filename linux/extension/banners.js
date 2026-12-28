@@ -9,13 +9,14 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 export class Banners {
     /**
      * `show` gets a notification, and returns false while another one is there. `level` gets {icon, label, part},
-     * with a part from 0 to 1 or null. `seen` says whether the island on a screen, given by index, can be seen.
+     * with a part from 0 to 1 or null. `seen` says whether the island on a screen, given by index, can be seen, and `may`
+     * whether it may tell a `message` or a `level`.
      */
-    constructor({show, level, seen}) {
+    constructor({show, level, seen, may}) {
         const tray = Main.messageTray, osd = Main.osdWindowManager;
         const {_showNotification: banner} = tray, {_showOsdWindow: osdWindow} = osd;
         tray._showNotification = () => {
-            if (!seen(Main.layoutManager.primaryIndex)) {
+            if (!seen(Main.layoutManager.primaryIndex) || !may('message')) {
                 banner.call(tray);
                 return;
             }
@@ -28,7 +29,7 @@ export class Banners {
             notification.playSound();
         };
         osd._showOsdWindow = (index, icon, label, value, most) => {
-            if (seen(index))
+            if (seen(index) && may('level'))
                 level({icon, label: label ?? '', part: typeof value === 'number' ? value / Math.max(1, most ?? 1) : null});
             else
                 osdWindow.call(osd, index, icon, label, value, most);

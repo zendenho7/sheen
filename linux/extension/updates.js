@@ -17,10 +17,11 @@ export class Updates {
     /**
      * `folder` is where this version lies. `kept.update` outlives it: {checked, commit, changes, busy}. `found` is called
      * when there is news that was not told yet, and `ended` with a sentence when an update did not bring a new version
-     * to the screen.
+     * to the screen. It looks by itself only while `may` returns true.
      */
-    constructor(folder, kept, {found, ended}) {
+    constructor(folder, kept, {found, ended, may}) {
         this._found = found;
+        this._may = may;
         this._ended = ended;
         this._gone = new Gio.Cancellable();
         this._kept = kept.update ??= {checked: 0, commit: '', changes: [], busy: false};
@@ -66,26 +67,31 @@ export class Updates {
 
     /** Looks because somebody opened the island. What it finds is shown there, by `told`, and not announced as well. */
     glance(told) {
-        if (this._about.tool && !this.busy && Date.now() - this._kept.checked > GLANCE * 1000)
+        if (this._about.tool && this._may() && !this.busy && Date.now() - this._kept.checked > GLANCE * 1000)
             this.look(told);
     }
 
-    look(told = this._found) {
+    /** Looks now. `told` is called when there is news, and `ended` in any case, with whether GitHub answered. */
+    look(told = this._found, ended = () => {}) {
         this._kept.checked = Date.now();
         this._call(['--check'], (good, said) => {
-            if (!good)
+            if (!good) {
+                ended(false);
                 return;
+            }
             const {commit, changes} = JSON.parse(said), fresh = commit !== this._kept.commit;
             Object.assign(this._kept, {commit, changes});
             if (fresh && this.news)
                 told();
+            ended(true);
         });
     }
 
     _wait(seconds) {
         this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, Math.round(seconds), () => {
             this._timer = 0;
-            this.look();
+            if (this._may())
+                this.look();
             this._wait(EVERY);
             return GLib.SOURCE_REMOVE;
         });

@@ -17,7 +17,15 @@ The first version of Sheen, made from Smooth 0.6.0.
 - On Ubuntu, search copies the link to Sheen for another computer.
 - On Ubuntu, the island also tells of meetings with a button to join, of long commands started with `sheen run`, and of
   headphones. A shelf keeps files and screenshots at hand: drag a file against the top of the screen.
-- On Ubuntu, search with Super and Space, and what you copied with Super and V.
+- On Ubuntu, press Super for the search: your apps, the newest files, sums, settings, timers and the web. Press it twice for all
+  windows. Type "agent" and a task, and an agent in Starling starts on it. It asks before it changes something.
+- On Ubuntu, Super and V has what you copied, Super and N the calendar, notifications and to-dos, Super and A the quick settings,
+  and Alt and Tab the windows as live pictures. Each is a panel of Sheen's own, in the same look.
+- On Ubuntu, Super and Y shows what an agent asks. Pressed again, it allows it; with Shift it says no.
+- On Ubuntu, settings: dark or light, four accents, how lively it moves, which tiles the dock has, whether it hides, what the
+  island tells, the keys, and what goes online. The first start shows the basics and pairs with Starling.
+- On Ubuntu, rest the pointer on an app in the dock and its windows show above it.
+- On Ubuntu, the island also tells of a screenshot, with buttons to open, move or delete it, and of a to-do that is due.
 - On Ubuntu, the island stays while the pointer is anywhere along the top edge, and can be pressed from the edge itself.
 - On Ubuntu, the overview shows Sheen's dock too, with room for the names of windows.
 - `tools/share-windows` brings the Windows version to another computer of yours without a GitHub account.

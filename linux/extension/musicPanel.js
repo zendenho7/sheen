@@ -9,17 +9,18 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
-import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
+import {slider} from './controls.js';
 import {iconButton, showCover} from './musicTile.js';
 import {clockText} from './track.js';
 
 export const MusicPanel = GObject.registerClass(
 class SheenMusicPanel extends St.Widget {
-    constructor(song) {
+    /** With `glow` it takes the colour of the cover. */
+    constructor(song, glow) {
         super({layout_manager: new Clutter.BinLayout()});
         this._song = song;
         const {media} = song;
-        this._glow = new St.Widget({style_class: 'sheen-glow', x_expand: true, y_expand: true});
+        this._glow = new St.Widget({style_class: 'sheen-glow', x_expand: true, y_expand: true, visible: glow});
         this.add_child(this._glow);
         const column = new St.BoxLayout({style_class: 'sheen-music', orientation: Clutter.Orientation.VERTICAL});
         this.add_child(column);
@@ -29,7 +30,7 @@ class SheenMusicPanel extends St.Widget {
         this._artist = new St.Label({style_class: 'sheen-artist'});
         this._title.clutter_text.ellipsize = this._artist.clutter_text.ellipsize = Pango.EllipsizeMode.END;
 
-        this._place = this._slider('Position in song', value => media.seek(value * this._length()));
+        this._place = slider('Position in song', value => media.seek(value * this._length()));
         const times = new St.BoxLayout({style_class: 'sheen-times'});
         this._past = new St.Label({x_expand: true});
         this._left = new St.Label();
@@ -47,7 +48,7 @@ class SheenMusicPanel extends St.Widget {
             this._repeat].forEach(key => keys.add_child(key));
 
         this._loudness = new St.BoxLayout({style_class: 'sheen-volume'});
-        this._volume = this._slider('Volume', value => media.setVolume(value));
+        this._volume = slider('Volume', value => media.setVolume(value));
         this._loudness.add_child(new St.Icon({icon_name: 'audio-volume-high-symbolic', y_align: Clutter.ActorAlign.CENTER}));
         this._loudness.add_child(this._volume);
 
@@ -67,31 +68,6 @@ class SheenMusicPanel extends St.Widget {
         });
     }
 
-    /** A slider that calls `moved` for what the user does, never for what `_put` shows. */
-    _slider(name, moved) {
-        const slider = new Slider(0);
-        slider.accessible_name = name;
-        slider.x_expand = true;
-        slider.connect('drag-begin', () => (slider.held = true));
-        slider.connect('drag-end', () => {
-            slider.held = false;
-            moved(slider.value);
-        });
-        slider.connect('notify::value', () => {
-            if (!slider.showing && !slider.held)
-                moved(slider.value);
-        });
-        return slider;
-    }
-
-    _put(slider, value) {
-        if (slider.held)
-            return;
-        slider.showing = true;
-        slider.value = value;
-        slider.showing = false;
-    }
-
     _length() {
         return this._song.player?.track.length ?? 0;
     }
@@ -101,7 +77,7 @@ class SheenMusicPanel extends St.Widget {
             if (this._closed)
                 return;
             const length = this._length();
-            this._put(this._place, length ? Math.min(1, seconds / length) : 0);
+            this._place.put(length ? Math.min(1, seconds / length) : 0);
             this._past.text = clockText(seconds);
             this._left.text = length ? `-${clockText(length - seconds)}` : '';
         });
@@ -122,6 +98,6 @@ class SheenMusicPanel extends St.Widget {
         this._repeat.child.icon_name = player?.repeat === 'Track'
             ? 'media-playlist-repeat-song-symbolic' : 'media-playlist-repeat-symbolic';
         this._loudness.visible = typeof player?.volume === 'number';
-        this._put(this._volume, player?.volume ?? 0);
+        this._volume.put(player?.volume ?? 0);
     }
 });

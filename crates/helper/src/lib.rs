@@ -71,6 +71,7 @@ impl Helper {
                     let _ = paired.try_send(());
                 }),
                 Ask::Answer { agent, request, generation, yes } => starling.answer(&agent, &request, generation, yes),
+                Ask::Begin { folder, task } => starling.begin(&folder, &task),
                 Ask::Open { agent } => starling.show(&agent),
                 Ask::Serve { model, on } => perch::serve(&model, on),
                 #[cfg(unix)]

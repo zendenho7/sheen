@@ -1,12 +1,13 @@
 //! Starling: the agents, what is left of the accounts and what went through its proxy.
 //!
 //! One thread holds a lasting connection and only reads on it. An answer to an agent goes over a connection of its
-//! own, so it leaves at once and nothing has to be woken up. Of all that Starling lets a device do, the dock does
-//! two things: look, and answer a question with yes or no. Start at [`follow`].
+//! own, so it leaves at once and nothing has to be woken up; so does a new session. Of all that Starling lets a device do,
+//! the dock does three things: look, answer a question with yes or no, and begin a session that asks before it acts.
+//! Start at [`follow`].
 mod pass;
 mod view;
 
-use crate::feed::{Link, News, Starling};
+use crate::feed::{Folder, Link, News, Starling};
 use crate::{now, socket, Tell};
 use pass::{No, Pass, Safe};
 use serde_json::{json, Value};
@@ -63,23 +64,40 @@ impl Home {
 
     /// Tells an agent yes or no. Starling refuses it when the question was answered or withdrawn meanwhile.
     pub fn answer(&self, agent: &str, request: &str, generation: u64, yes: bool) -> Result<(), String> {
+        let answer = if yes { json!({"kind": "yes"}) } else { json!({"kind": "no"}) };
+        let action = json!({"kind": "answer", "request": request, "answer": answer});
+        self.call("your answer", json!({"op": "act", "thread": agent, "command": {"id": fresh_id()?, "generation": generation, "action": action}}))
+    }
+
+    /// Begins a session with `task` as its first message.
+    pub fn begin(&self, folder: &Folder, task: &str) -> Result<(), String> {
+        let task = task.trim();
+        if task.is_empty() {
+            return Err("Say what the agent should do.".into());
+        }
+        let mut call = json!({"op": "create", "thread": fresh_id()?, "command": fresh_id()?, "folder": folder.path, "message": task, "asking": "ask_first"});
+        for (name, value) in [("agent", &folder.agent), ("model", &folder.model), ("thinking", &folder.thinking)] {
+            if let Some(value) = value {
+                call[name] = json!(value);
+            }
+        }
+        self.call("the new session", call)
+    }
+
+    /// Sends one thing about sessions and waits until Starling took it. `what` names it in what a person reads.
+    fn call(&self, what: &str, mut call: Value) -> Result<(), String> {
         let pass = self.safe.load().ok_or("This dock isn't paired with Starling.")?;
         let said = |no| match no {
             No::Later(why) => why,
             No::Unpaired => "This dock isn't paired with Starling any more.".into(),
         };
         let mut line = open(&pass, Duration::from_secs(10)).map_err(said)?;
-        let mut id = [0; 16];
-        getrandom::fill(&mut id).map_err(|_| "This computer gave no random numbers.")?;
-        let id: String = id.iter().map(|b| format!("{b:02x}")).collect();
-        let answer = if yes { json!({"kind": "yes"}) } else { json!({"kind": "no"}) };
-        let action = json!({"kind": "answer", "request": request, "answer": answer});
-        let call = json!({"method": "thread", "op": "act", "thread": agent, "command": {"id": id, "generation": generation, "action": action}});
-        let lost = "The connection to Starling broke off. Look there whether your answer arrived.";
-        line.send(rpc(1, call)).map_err(|_| lost)?;
+        call["method"] = json!("thread");
+        let lost = || format!("The connection to Starling broke off. Look there whether {what} arrived.");
+        line.send(rpc(1, call)).map_err(|_| lost())?;
         let until = Instant::now() + Duration::from_secs(10);
         while Instant::now() < until {
-            let frame = read(&mut line).map_err(|_| lost)?;
+            let frame = read(&mut line).map_err(|_| lost())?;
             match frame["type"].as_str() {
                 Some("reply") if frame["id"] == 1 => {
                     let _ = line.close(None);
@@ -87,13 +105,20 @@ impl Home {
                 }
                 Some("error") => {
                     let code = frame["error"]["code"].as_str().unwrap_or("no reason given");
-                    return Err(format!("Starling didn't take the answer: {code}."));
+                    return Err(format!("Starling didn't take {what}: {code}."));
                 }
                 _ => {}
             }
         }
-        Err(lost.into())
+        Err(lost())
     }
+}
+
+/// A new id for something Starling keeps.
+fn fresh_id() -> Result<String, String> {
+    let mut id = [0; 16];
+    getrandom::fill(&mut id).map_err(|_| "This computer gave no random numbers.")?;
+    Ok(id.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 /// Asks the Starling on this computer for a one-time code. The person who pressed Pair is at this computer, which is

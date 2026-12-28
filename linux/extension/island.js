@@ -6,7 +6,6 @@
  * nothing that lies behind it, so it costs nothing while it is still. Start at `Island`.
  */
 import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -16,9 +15,13 @@ import {Edge} from './edge.js';
 import {TABS, grows, makeBeside, makeFace} from './faces.js';
 import {Linger} from './linger.js';
 import {choices, inOrder, pick, shrinks} from './moments.js';
+import {openAddress} from './opening.js';
+import {takes} from './pace.js';
 import {row} from './parts.js';
 import {Popup} from './popup.js';
+import {QuickPanel} from './quick.js';
 import {searchPanel} from './search.js';
+import {TodayPanel} from './today.js';
 
 const FROM_EDGE = 8;
 const HEIGHT = 36;
@@ -57,20 +60,27 @@ class SheenIsleHolder extends St.Widget {
 });
 
 export class Island {
-    /** `now`, `clips`, `topBar` and `shelf` are shared by all islands. `main` is true on the screen that has GNOME's bar. */
-    constructor(monitor, {now, clips, topBar, shelf, main}) {
-        Object.assign(this, {index: monitor.index, _monitor: monitor, _now: now, _bar: main ? topBar : null});
+    /**
+     * The `parts` are shared by all islands: {now, clips, topBar, shelf, weather, todos, settings}, with `openSettings`, which
+     * gets the screen. `main` is true on the screen that has GNOME's bar.
+     */
+    constructor(monitor, parts, main) {
+        const {now, clips, topBar, shelf, weather, settings, openSettings} = parts;
+        Object.assign(this, {index: monitor.index, _monitor: monitor, _parts: parts, _now: now, _settings: settings, _bar: main ? topBar : null});
         Object.assign(this, {_grown: false, _called: false, _chosen: null});
         this._doors = {
-            now,
-            menu: name => this._away(() => topBar.open(name, this.anchor)),
+            now, weather,
             search: () => this.search(),
             clips: () => this.clips(),
+            today: () => this.today(),
+            quick: () => this.quick(),
+            settings: () => this._away(() => openSettings(monitor)),
             shelf: () => this._away(() => shelf.open(monitor, BELOW)),
             link: address => this._away(() => {
-                Gio.AppInfo.launch_default_for_uri(address, global.create_app_launch_context(0, -1));
+                openAddress(address);
                 now.away('meet');
             }),
+            show: uri => this._away(() => openAddress(uri)),
             open: agent => this._away(() => now.feed.ask({ask: 'open', agent})),
         };
         this._leaving = new Linger(LINGER, () => this._near(), () => {
@@ -78,7 +88,7 @@ export class Island {
             this._shrink();
         });
         this._clips = clips;
-        this._popup = new Popup(monitor, () => {}, {below: true});
+        this._popup = new Popup(monitor, () => (this._opened = null), 'below');
         this._build();
         this._covered = new Covered(monitor, ROOM.width, ROOM.height, () => this.show());
         this._edge = new Edge(monitor, () => this._call(), {top: true, carried: () => shelf.open(monitor, BELOW, true)});
@@ -110,32 +120,61 @@ export class Island {
 
     /** The overview has its search at the top, so it leaves for as long. */
     overview(open) {
-        this._ground.ease({opacity: open ? 0 : 255, duration: 150, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        this._ground.ease({opacity: open ? 0 : 255, duration: takes(150), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         this._body.reactive = !open;
         if (open)
             this._shrink();
     }
 
-    /** Opens the search under it, or closes it. */
-    search() {
-        const {menu, shelf, clips} = this._doors;
-        this._open(close => searchPanel({now: this._now, close, doors: [
-            {title: 'What you copied', note: 'Super V', icon: 'edit-paste-symbolic', go: clips},
-            {title: 'Shelf for files', note: 'Drag a file to the top edge', icon: 'folder-symbolic', go: shelf},
-            {title: 'All apps', note: 'Super A', icon: 'view-app-grid-symbolic', go: () => Main.overview.showApps()},
-            {title: 'Quick settings', note: 'Super S', icon: 'emblem-system-symbolic', go: () => menu('quickSettings')},
-            {title: 'Sheen for another computer', note: 'Copies the link', icon: 'computer-symbolic', go: () => this._now.share()},
-            {title: 'Calendar and notifications', note: 'Super M', icon: 'x-office-calendar-symbolic', go: () => menu('dateMenu')},
-        ]}));
+    /** Opens the search under it, or closes it. With `twice` it only opens it, and says whether it was open: it closes then. */
+    search(twice = false) {
+        const {now, song, settings} = this._parts, {shelf, clips, today, quick} = this._doors, was = this._opened === 'search';
+        this._open('search', close => searchPanel({now, song, settings, close, doors: {clips, shelf, today, quick, settings: this._doors.settings}}));
+        return twice && was;
     }
 
     /** Opens what was copied under it, or closes it. */
     clips() {
-        this._open(close => clipsPanel(this._clips, close));
+        this._open('clips', close => clipsPanel(this._clips, close));
     }
 
-    _open(make) {
-        this._away(() => this._popup.toggle(this.anchor, make));
+    /** Opens the calendar, the notifications and the to-dos under it, or closes them. */
+    today() {
+        const {now, weather, todos} = this._parts;
+        this._open('today', close => new TodayPanel({now, weather, todos, close}));
+    }
+
+    /** Opens the quick settings under it, or closes them. */
+    quick() {
+        this._open('quick', close => new QuickPanel({now: this._now, feed: this._now.feed, settings: this._doors.settings, close}));
+    }
+
+    /** Shows the question of the agent that waits longest; once it was there to be read, says yes or no to it. */
+    answer(yes) {
+        if (!this._now.asking.length)
+            return;
+        if (this._first === 'ask' && this._grown) {
+            this._face.answer(yes);
+            return;
+        }
+        this._popup.close();
+        this._now.hush();
+        [this._chosen, this._grown, this._called] = ['ask', true, true];
+        this.show();
+        this._settle();
+    }
+
+    _open(name, make) {
+        const was = this._opened;
+        this._away(() => {
+            // It would lie under the panel.
+            this._now.hush();
+            this._popup.close(!!was && was !== name);
+            if (was === name)
+                return;
+            this._popup.toggle(this.anchor, make);
+            this._opened = this._popup.isOpen ? name : null;
+        });
     }
 
     _build() {
@@ -154,10 +193,12 @@ export class Island {
         this._body.connect('notify::hover', () => this._hovered());
         this._beside = new St.Button({style_class: 'sheen-beside sheen-dark', can_focus: true, visible: false});
         this._beside.connect('clicked', () => {
-            this._chosen = this._besideKind;
+            const kind = this._besideKind;
+            this._now.hush();
+            this._chosen = kind;
             this.show();
         });
-        /** Where GNOME's menus open: it stays while the island changes its size. */
+        /** Where its panels open: it stays while the island changes its size. */
         this.anchor = new St.Widget({width: LINE.width, height: HEIGHT, y: FROM_EDGE});
         this.anchor.x = Math.round((this._monitor.width - LINE.width) / 2);
         // Once it was called, a press at the very edge above it counts too: the pointer is there already.
@@ -191,7 +232,7 @@ export class Island {
         if (this._chosen && !order.includes(this._chosen))
             this._chosen = null;
         const grown = this._grown && grows(first);
-        const thin = shrinks({first, covered: this._covered.yes, called: this._called || grown, fresh: now.fresh});
+        const thin = shrinks({first, covered: this._covered.yes && this._settings.get('isleThin'), called: this._called || grown, fresh: now.fresh});
         const tabs = grown ? choices(order) : [];
         const told = ONCE.includes(first) ? now[first] : null;
         const key = thin ? 'line' : `${first} ${grown} ${tabs}`;
@@ -210,7 +251,7 @@ export class Island {
     _turn(kind, grown, thin, tabs) {
         for (const old of this._holder.get_children().filter(child => !child.leaving)) {
             old.leaving = true;
-            old.ease({opacity: 0, duration: 90, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onStopped: () => old.destroy()});
+            old.ease({opacity: 0, duration: takes(90), mode: Clutter.AnimationMode.EASE_OUT_QUAD, onStopped: () => old.destroy()});
         }
         this._thin = thin;
         this._body.reactive = !thin && !Main.overview.visible;
@@ -224,7 +265,7 @@ export class Island {
             if (tabs.length > 1)
                 this._whole.add_child(this._tabs(tabs, kind));
             this._holder.add_child(this._whole);
-            this._whole.ease({opacity: 255, duration: 200, delay: 60, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            this._whole.ease({opacity: 255, duration: takes(200), delay: takes(60), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         }
         this._fit();
     }
@@ -262,7 +303,7 @@ export class Island {
             return;
         [this._width, this._height] = [width, height];
         this._body.ease({
-            width, height, y: this._thin ? LINE.y : FROM_EDGE, duration: 340, mode: Clutter.AnimationMode.EASE_OUT_QUINT,
+            width, height, y: this._thin ? LINE.y : FROM_EDGE, duration: takes(340), mode: Clutter.AnimationMode.EASE_OUT_QUINT,
         });
     }
 

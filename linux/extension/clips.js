@@ -23,13 +23,13 @@ const CLIPBOARD = Meta.SelectionType.SELECTION_CLIPBOARD;
 const ICONS = {text: 'insert-text-symbolic', link: 'web-browser-symbolic', files: 'folder-documents-symbolic', picture: 'image-x-generic-symbolic'};
 
 export class Clips {
-    /** `kept` is an object that outlives this version and the lock screen. */
-    constructor(kept) {
+    /** `kept` is an object that outlives this version and the lock screen. Nothing is read while `may` returns false. */
+    constructor(kept, may) {
         this._kept = kept;
         kept.clips ??= [];
         this._selection = global.display.get_selection();
         this._selection.connectObject('owner-changed', (_selection, type, source) => {
-            if (type === CLIPBOARD && source)
+            if (type === CLIPBOARD && source && may())
                 this._read(source.get_mimetypes());
         }, this);
     }

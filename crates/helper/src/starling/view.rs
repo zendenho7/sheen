@@ -1,7 +1,7 @@
 //! What Starling's events add up to, as the dock shows it. No connection and no clock here.
 //!
 //! It reads only the fields the dock needs and passes over the rest, so a newer Starling still works.
-use crate::feed::{Account, Agent, Doing, Model, Question, Starling, Today, Window, TOP_MODELS};
+use crate::feed::{Account, Agent, Doing, Folder, Model, Question, Starling, Today, Window, MOST_FOLDERS, TOP_MODELS};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -111,7 +111,26 @@ impl View {
         let count = |doing| agents.iter().filter(|a| a.doing == doing).count();
         let (asking, working, done) = (count(Doing::Asking), count(Doing::Working), count(Doing::Done));
         agents.truncate(MOST_AGENTS);
-        Starling { agents, asking, working, done, limits: self.limits(now), today: self.today.clone(), ..Default::default() }
+        Starling { agents, asking, working, done, limits: self.limits(now), today: self.today.clone(), folders: self.folders(), ..Default::default() }
+    }
+
+    fn folders(&self) -> Vec<Folder> {
+        let mut rows: Vec<&Value> = self.rows.values().collect();
+        rows.sort_by_key(|row| std::cmp::Reverse(row["created_ms"].as_i64().or(row["since_ms"].as_i64())));
+        let mut folders: Vec<Folder> = vec![];
+        for row in rows {
+            let path = text(row, "folder");
+            // Starling keeps its worktrees in a folder that ends so: those belong to a piece of work that is on its way.
+            if path.is_empty() || path.split(['/', '\\']).any(|part| part.ends_with(".trees")) || folders.iter().any(|f| f.path == path) {
+                continue;
+            }
+            let own = |key: &str| row[key].as_str().map(String::from);
+            folders.push(Folder { name: last_part(&path), path, agent: own("agent"), model: own("model"), thinking: own("thinking") });
+            if folders.len() == MOST_FOLDERS {
+                break;
+            }
+        }
+        folders
     }
 
     fn limits(&self, now: i64) -> Vec<Account> {
@@ -172,13 +191,17 @@ fn doing(row: &Value) -> Option<Doing> {
     }
 }
 
+fn last_part(folder: &str) -> String {
+    folder.rsplit(['/', '\\']).next().unwrap_or_default().to_string()
+}
+
 fn agent(row: &Value, now: i64) -> Option<Agent> {
     let doing = doing(row)?;
     let since = row["since_ms"].as_i64();
     if doing == Doing::Broken && since.is_none_or(|at| at < now - BROKEN_FOR) {
         return None;
     }
-    let project = text(row, "folder").rsplit(['/', '\\']).next().unwrap_or_default().to_string();
+    let project = last_part(&text(row, "folder"));
     let title = one_line(row["title"].as_str().unwrap_or_default());
     let note = match doing {
         Doing::Asking => String::new(),
@@ -247,6 +270,18 @@ mod tests {
         let rested = json!([{"id": "a", "title": "T", "folder": "~/x", "status": "stopped"}]);
         assert_eq!(seen(&[rows(working.clone())]).working, 1);
         assert_eq!(seen(&[rows(working), rows(rested)]).agents, []);
+    }
+
+    #[test]
+    fn a_new_session_can_begin_where_the_newest_ones_did() {
+        let s = seen(&[rows(json!([
+            {"id": "a", "folder": "~/old", "status": "stopped", "created_ms": 1},
+            {"id": "b", "folder": "~/code/maps", "status": "stopped", "created_ms": 5, "agent": "claude", "model": "opus", "thinking": "high"},
+            {"id": "c", "folder": "~/code/maps", "status": "stopped", "created_ms": 4},
+            {"id": "d", "folder": "~/code/maps.trees/fix", "status": "working", "created_ms": 9}
+        ]))]);
+        let maps = Folder { path: "~/code/maps".into(), name: "maps".into(), agent: Some("claude".into()), model: Some("opus".into()), thinking: Some("high".into()) };
+        assert_eq!(s.folders, [maps, Folder { path: "~/old".into(), name: "old".into(), ..Default::default() }]);
     }
 
     #[test]

@@ -53,6 +53,8 @@ function changing(holder) {
     };
 }
 
+/** Something to do with a screenshot. */
+const fileKey = (icon, name, go) => iconButton(icon, name, go, 'sheen-mini');
 const dismiss = go => iconButton('window-close-symbolic', 'Dismiss', go, 'sheen-mini');
 const plain = message => {
     const body = (message.body ?? '').replace(/\s+/g, ' ').trim();
@@ -146,6 +148,24 @@ const SMALL = {
         return face(row('sheen-isle-row tall news', picture('software-update-available-symbolic'), said.actor,
             ...fresh ? [pill('Update', () => now.install(), 'go')] : [], dismiss(() => now.away('update'))));
     },
+    shot({now, shelf, show}) {
+        const {file} = now.shot, said = lines(), then = go => () => {
+            now.away('shot');
+            go();
+        };
+        said.say('Screenshot', 'It is on your clipboard too');
+        const path = file.get_path().replace(/[\\"]/g, '\\$&');
+        return face(row('sheen-isle-row tall news', middle(new St.Widget({style_class: 'sheen-isle-shot', style: `background-image: url("${path}");`})), said.actor,
+            fileKey('document-edit-symbolic', 'Open it', then(() => show(file.get_uri()))),
+            fileKey('folder-symbolic', 'Take it to a program, from the shelf', then(shelf)),
+            fileKey('user-trash-symbolic', 'Delete it', then(() => file.trash_async(GLib.PRIORITY_DEFAULT, null, null))), dismiss(() => now.away('shot'))));
+    },
+    due({now}) {
+        const said = lines();
+        said.say(now.due.text, 'To do now');
+        return face(row('sheen-isle-row tall news', picture('object-select-symbolic'), said.actor,
+            pill('Done', () => now.finish(), 'go'), dismiss(() => now.away('due'))));
+    },
     working({now}) {
         const title = text();
         return face(row('sheen-isle-row', mark('working'), title),
@@ -182,7 +202,7 @@ const SMALL = {
     },
     message({now}) {
         const {message} = now, said = lines(), body = plain(message);
-        const code = codeIn(`${message.title}\n${body}`);
+        const code = now.settings.get('isleCode') ? codeIn(`${message.title}\n${body}`) : null;
         said.say(message.title || message.source.title, code ? 'A code to log in' : body);
         const parts = [picture(message.gicon ?? message.source.icon ?? 'dialog-information-symbolic'), said.actor];
         if (code) {
@@ -212,7 +232,7 @@ function showRun(run, ring) {
 }
 
 const BIG = {
-    rest({now, menu, search, clips, shelf}) {
+    rest({now, weather, today, quick, settings, search, clips, shelf}) {
         const time = words('sheen-isle-clock'), date = text('sheen-isle-note');
         date.x_expand = true;
         const door = (icon, name, go) => {
@@ -225,17 +245,19 @@ const BIG = {
             return Object.assign(button, {label_actor: label, say: said => (label.text = said)});
         };
         const update = pill('Update Sheen', () => now.install(), 'go');
-        const today = door('x-office-calendar-symbolic', 'Today', () => menu('dateMenu'));
-        return face(column('sheen-isle-big rest', row('sheen-isle-head', time, date, update), row('sheen-doors',
+        const day = door('x-office-calendar-symbolic', 'Today', today);
+        const gear = iconButton('emblem-system-symbolic', 'Settings of Sheen', settings, 'sheen-mini');
+        weather.look();
+        return face(column('sheen-isle-big rest', row('sheen-isle-head', time, date, update, gear), row('sheen-doors',
             door('system-search-symbolic', 'Search', search), door('edit-paste-symbolic', 'Clipboard', clips),
-            door('folder-symbolic', 'Shelf', shelf)), row('sheen-doors', today,
-            door('emblem-system-symbolic', 'Settings', () => menu('quickSettings')),
+            door('folder-symbolic', 'Shelf', shelf)), row('sheen-doors', day,
+            door('display-brightness-symbolic', 'Quick', quick),
             door('alarm-symbolic', `${FOCUS} min`, () => now.startTimer(FOCUS, 'Focus')))), () => {
             time.text = now.time;
             update.visible = !!now.updates.news && !now.updates.busy;
-            date.text = GLib.DateTime.new_now_local().format('%A, %-d %B');
+            date.text = [GLib.DateTime.new_now_local().format('%A, %-d %B'), weather.now?.degrees].filter(Boolean).join('  ·  ');
             const waiting = Main.messageTray.getSources().reduce((sum, source) => sum + source.count, 0);
-            today.say(waiting ? `${waiting} new` : 'Today');
+            day.say(waiting ? `${waiting} new` : 'Today');
         });
     },
     ask({now, open}) {
@@ -255,6 +277,11 @@ const BIG = {
                     wrong.say('');
                     return true;
                 });
+                holder.answer = yes => {
+                    // The keys follow what is offered: a question that can't be read here is not allowed here.
+                    const label = yes ? 'Allow' : 'Deny';
+                    keys.find(key => key.label === label && key.reactive)?.emit('clicked', 1);
+                };
                 holder.failed = why => {
                     wrong.say(why);
                     keys.forEach(key => (key.reactive = true));
@@ -354,8 +381,8 @@ export const TABS = {
 };
 
 /**
- * The face for `kind`. `doors` is {now, menu, search, clips, shelf, open, link}: what there is to tell, and what a face can
- * call: one of GNOME's menus by name, the search, what was copied, the shelf, an agent in Starling, or a link in the browser.
+ * The face for `kind`. `doors` is what there is to tell, {now, weather}, and what a face can call: {search, clips, shelf, today,
+ * quick, settings}, `open` for an agent in Starling, `link` for a meeting, and `show` for a file.
  */
 export function makeFace(kind, grown, doors) {
     return (grown ? BIG : SMALL)[kind](doors);

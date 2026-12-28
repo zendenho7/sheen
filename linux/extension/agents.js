@@ -9,6 +9,7 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 import {agentWords, canAllow, lengthText} from './figures.js';
+import {Pairing} from './pairing.js';
 import {LiveTile, column, heading, pill, row, trouble, words} from './parts.js';
 
 /** After a question came or moved, presses count only from here on, in microseconds: they were meant for another. */
@@ -81,14 +82,15 @@ class SheenAgentsPanel extends St.BoxLayout {
             hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC, overlay_scrollbars: true,
         });
         this._quiet = words('sheen-quiet', '', true);
-        this._pairing = this._makePairing();
+        this._pairing = column('', words('sheen-quiet', 'See who works and who needs you, and say yes or no from here. ' +
+            'Starling lists this dock under Devices, where you can remove it again.', true), new Pairing(feed));
         this._trouble = trouble();
         this._head = heading('Agents', pill('Open Starling', () => this._open('')));
         [this._head, this._scroll, this._quiet, this._pairing, this._trouble].forEach(part => this.add_child(part));
 
         feed.connectObject(
             'changed', (_feed, name) => name === 'starling' && this._show(),
-            'failed', (_feed, ask, text) => ['answer', 'open', 'pair'].includes(ask) && this._fail(text), this);
+            'failed', (_feed, ask, text) => ['answer', 'open'].includes(ask) && this._fail(text), this);
         this._show();
         this._clock = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 20, () => {
             this._rows.forEach(each => each.tick());
@@ -97,25 +99,8 @@ class SheenAgentsPanel extends St.BoxLayout {
         this.connect('destroy', () => GLib.source_remove(this._clock));
     }
 
-    _makePairing() {
-        const pair = link => {
-            this._trouble.say('');
-            this._pairButton.reactive = false;
-            this._feed.ask({ask: 'pair', link});
-        };
-        this._pairButton = pill('Pair with Starling', () => pair(''), 'go');
-        this._pairButton.x_align = Clutter.ActorAlign.START;
-        const entry = new St.Entry({style_class: 'sheen-entry', hint_text: 'Or a link from “starlingd pair”', can_focus: true});
-        entry.clutter_text.connect('activate', () => entry.text.trim() && pair(entry.text));
-        return column('sheen-pairing',
-            words('sheen-quiet', 'See who works and who needs you, and say yes or no from here. ' +
-                'Starling lists this dock under Devices, where you can remove it again.', true),
-            this._pairButton, entry);
-    }
-
     _fail(text) {
         this._trouble.say(text);
-        this._pairButton.reactive = true;
         this._rows.forEach(each => each.wake());
     }
 
@@ -128,8 +113,6 @@ class SheenAgentsPanel extends St.BoxLayout {
         this._quiet.visible = !this._pairing.visible && !agents.length;
         this._quiet.text = starling?.link === 'up' ? 'No agent works now, and nothing waits for you.'
             : 'Starling doesn’t answer. The dock goes on trying.';
-        if (!this._pairing.visible)
-            this._pairButton.reactive = true;
         const order = agents.filter(agent => agent.question).map(agent => agent.id + agent.question.request).join();
         if (order !== this._order)
             this._moved = GLib.get_monotonic_time();

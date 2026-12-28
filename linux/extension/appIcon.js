@@ -73,21 +73,22 @@ class SheenSlot extends St.Button {
     }
 });
 
-/** The drawing `icons/<name>.svg`, at the size a `Slot` wants. */
-export function drawing(folder, name) {
+/** The drawing `icons/<name>.svg`, at the size a `Slot` wants unless another is given. */
+export function drawing(folder, name, size = DRAWN) {
     const gicon = Gio.FileIcon.new(Gio.File.new_for_path(`${folder}/icons/${name}.svg`));
-    return new St.Icon({gicon, icon_size: DRAWN});
+    return new St.Icon({gicon, icon_size: size});
 }
 
-function pictureOf(app, folder) {
+/** The icon of an app as the dock shows it. `folder` has the drawings. */
+export function appPicture(app, folder, size = DRAWN) {
     const id = app.get_id();
     if (DRAWINGS[id])
-        return drawing(folder, DRAWINGS[id]);
+        return drawing(folder, DRAWINGS[id], size);
     if (!ON_WHITE.includes(id))
-        return new St.Icon({gicon: app.get_icon(), icon_size: DRAWN});
+        return new St.Icon({gicon: app.get_icon(), icon_size: size});
     return new St.Bin({
-        style_class: 'sheen-plate', width: DRAWN, height: DRAWN,
-        child: new St.Icon({gicon: app.get_icon(), icon_size: 60}),
+        style_class: 'sheen-plate', width: size, height: size, style: `border-radius: ${Math.round(size * 0.24)}px;`,
+        child: new St.Icon({gicon: app.get_icon(), icon_size: Math.round(size * 0.73)}),
     });
 }
 
@@ -95,7 +96,7 @@ export const AppIcon = GObject.registerClass(
 class SheenAppIcon extends Slot {
     /** Calls `menuClosed` each time its menu has closed. */
     constructor(app, folder, menuClosed) {
-        super(app.get_name(), pictureOf(app, folder));
+        super(app.get_name(), appPicture(app, folder));
         this.app = app;
         this._menuClosed = menuClosed;
         app.connectObject('notify::state', () => this._mark(), 'windows-changed', () => this._mark(), this);

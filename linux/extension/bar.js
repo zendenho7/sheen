@@ -20,6 +20,8 @@ import {MusicPanel} from './musicPanel.js';
 import {MusicTile} from './musicTile.js';
 import {paletteNow} from './palette.js';
 import {Popup} from './popup.js';
+import {Previews} from './previews.js';
+import {takes} from './pace.js';
 import {UsagePanel, UsageTile} from './usage.js';
 
 const SPOTIFY = 'spotify_spotify.desktop';
@@ -40,8 +42,10 @@ export class Bar {
         return FROM_EDGE + HEIGHT;
     }
 
-    /** `song` and `feed` are shared by all bars. `folder` is where this version lies. `apps` opens the app grid. */
-    constructor(monitor, song, feed, folder, apps) {
+    /** `song`, `feed` and `settings` are shared by all bars. `folder` is where this version lies. `apps` opens the app grid. */
+    constructor(monitor, {song, feed, settings, folder, apps}) {
+        this._settings = settings;
+        this._stays = !settings.get('dockHides');
         this._openApps = apps;
         this.index = monitor.index;
         this._monitor = monitor;
@@ -56,14 +60,18 @@ export class Bar {
         this._leaving = 0;
         this._popup = new Popup(monitor, () => this._settle());
         this._build();
+        this._previews = new Previews(this._ground, monitor, () => this._tell(null));
         this._edge = new Edge(monitor, () => this.show());
         this.fill();
+        if (this._stays)
+            this.show();
     }
 
     destroy() {
         // Taking it apart moves the pointer off it, which must not start the wait to leave.
         this._shown = false;
         this._edge.destroy();
+        this._previews.destroy();
         this._stay();
         this._popup.close(true);
         this._frames.stop();
@@ -73,6 +81,10 @@ export class Bar {
         Main.layoutManager.removeChrome(this._ground);
         this._ground.destroy();
         this._name.destroy();
+        if (this._room) {
+            Main.layoutManager.removeChrome(this._room);
+            this._room.destroy();
+        }
     }
 
     /** Slides it in. */
@@ -89,7 +101,7 @@ export class Bar {
                 this._feed.watch(this, true);
                 this._place();
             }
-            this._bar.ease({translation_y: 0, duration: 280, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+            this._bar.ease({translation_y: 0, duration: takes(280), mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
         }
         this._settle();
     }
@@ -99,6 +111,10 @@ export class Bar {
         if (yes === this._held)
             return;
         this._held = yes;
+        if (!yes && this._stays) {
+            this._glass.showWindows(true);
+            return;
+        }
         if (!yes) {
             this.hide();
             return;
@@ -108,6 +124,14 @@ export class Bar {
         this.show();
     }
 
+    /** A program fills the screen, or no longer does. */
+    filled(yes) {
+        if (this._stays && !yes)
+            this.show();
+        else
+            this.hide();
+    }
+
     /** Slides it out, with whatever is open on it. */
     hide() {
         this._stay();
@@ -115,9 +139,10 @@ export class Bar {
             return;
         this._shown = false;
         this._popup.close();
+        this._previews.close(true);
         this._name.opacity = 0;
         this._bar.ease({
-            translation_y: HEIGHT + FROM_EDGE, duration: 200, mode: Clutter.AnimationMode.EASE_IN_CUBIC,
+            translation_y: HEIGHT + FROM_EDGE, duration: takes(200), mode: Clutter.AnimationMode.EASE_IN_CUBIC,
             onComplete: () => {
                 this._ground.hide();
                 this._glass.showWindows(false);
@@ -132,12 +157,12 @@ export class Bar {
     /** Leaves in a moment, unless the pointer is on it by then or something of it is open. */
     _settle() {
         this._stay();
-        if (!this._shown || this._held)
+        if (!this._shown || this._held || this._stays)
             return;
         this._leaving = GLib.timeout_add(GLib.PRIORITY_DEFAULT, LINGER, () => {
             this._leaving = 0;
             this._ground.sync_hover();
-            if (!this._ground.hover && !this._popup.isOpen && !this._icons.some(icon => icon.menuOpen))
+            if (!this._ground.hover && !this._popup.isOpen && !this._previews.isOpen && !this._icons.some(icon => icon.menuOpen))
                 this.hide();
             return GLib.SOURCE_REMOVE;
         });
@@ -170,15 +195,19 @@ export class Bar {
         this._row.add_child(this._apps);
         this._row.add_child(new St.Widget({style_class: 'sheen-line', y_align: Clutter.ActorAlign.CENTER}));
         this._music = new MusicTile(this._song, () => this._openSpotify());
-        this._music.connect('clicked', () => this._popup.toggle(this._music, () => new MusicPanel(this._song)));
+        this._music.connect('clicked', () => this._popup.toggle(this._music, () => new MusicPanel(this._song, this._settings.get('album'))));
         this._tiles = new St.BoxLayout({style_class: 'sheen-tiles'});
-        this._tiles.add_child(this._music);
+        if (this._settings.get('tileMusic'))
+            this._tiles.add_child(this._music);
         this._row.add_child(this._tiles);
         const feed = this._feed;
         this._live = [];
-        for (const [Tile, Panel] of [[AgentsTile, AgentsPanel], [UsageTile, UsagePanel], [ModelTile, ModelPanel], [ModesTile, ModesPanel]]) {
+        const kinds = {tileAgents: [AgentsTile, AgentsPanel], tileLimits: [UsageTile, UsagePanel], tileModel: [ModelTile, ModelPanel], tileComputer: [ModesTile, ModesPanel]};
+        for (const [name, [Tile, Panel]] of Object.entries(kinds)) {
+            if (!this._settings.get(name))
+                continue;
             const tile = new Tile(feed);
-            tile.connect('clicked', () => this._popup.toggle(tile, close => new Panel(feed, close)));
+            tile.connect('clicked', () => this._popup.toggle(tile, close => new Panel(feed, close, this._settings)));
             this._tiles.add_child(tile);
             this._live.push(tile);
         }
@@ -188,6 +217,11 @@ export class Bar {
         this._name = new St.Label({style_class: 'sheen-name', opacity: 0});
         Main.layoutManager.uiGroup.add_child(this._name);
         Main.layoutManager.addChrome(this._ground);
+        if (this._stays) {
+            // Windows end above it.
+            this._room = new St.Widget({width: this._monitor.width, height: Bar.reach + SPACING, x: this._monitor.x, y: this._monitor.y + this._monitor.height - Bar.reach - SPACING});
+            Main.layoutManager.addChrome(this._room, {affectsStruts: true});
+        }
         this._ground.set_position(this._monitor.x, this._monitor.y + this._monitor.height - FROM_EDGE);
 
         this._apps.connect('captured-event', (_actor, event) => {
@@ -258,16 +292,21 @@ export class Bar {
 
     _watch(icon) {
         icon.track_hover = true;
-        icon.connect('notify::hover', () => this._tell(icon));
+        icon.connect('notify::hover', () => {
+            this._tell(icon);
+            if (this._settings.get('previews'))
+                this._previews.point(icon.hover && !this._popup.isOpen ? icon : null);
+        });
         icon.connect('destroy', () => this._name.opacity = 0);
         return icon;
     }
 
     _tell(icon) {
-        this._told = icon.hover ? icon : this._told === icon ? null : this._told;
+        if (icon)
+            this._told = icon.hover ? icon : this._told === icon ? null : this._told;
         if (this._told)
             this._name.text = this._told.title;
-        this._name.ease({opacity: this._told ? 255 : 0, duration: 110, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        this._name.ease({opacity: this._told && !this._previews.isOpen ? 255 : 0, duration: takes(110), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         this._placeName();
     }
 
@@ -292,7 +331,7 @@ export class Bar {
         const start = this._restingLeft() + PADDING;
         this._icons.forEach((icon, index) => {
             const middle = start + index * (SIZE + SPACING) + SIZE / 2;
-            const near = this._pointer === null ? 1 : Math.min(1, Math.abs(this._pointer - middle) / REACH);
+            const near = this._pointer === null || !this._settings.get('swell') ? 1 : Math.min(1, Math.abs(this._pointer - middle) / REACH);
             const wanted = 1 + SWELL * (Math.cos(near * Math.PI) + 1) / 2;
             const rest = wanted - icon.scale;
             if (Math.abs(rest) > 0.002)

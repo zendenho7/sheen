@@ -4,6 +4,7 @@
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
+import {option, toggle} from './controls.js';
 import {gigabytes} from './figures.js';
 import {Columns, LiveTile, Ring, column, heading, measure, pill, row, trouble, words} from './parts.js';
 
@@ -33,7 +34,7 @@ class SheenModelTile extends LiveTile {
 
 export const ModelPanel = GObject.registerClass(
 class SheenModelPanel extends St.BoxLayout {
-    constructor(feed) {
+    constructor(feed, _close, settings) {
         super({style_class: 'sheen-usage', orientation: Clutter.Orientation.VERTICAL});
         this._feed = feed;
         this._speed = words('sheen-figure');
@@ -43,7 +44,8 @@ class SheenModelPanel extends St.BoxLayout {
         this._models = column('sheen-served');
         this._cards = column('sheen-cards');
         this._trouble = trouble();
-        [heading('Models on this computer'), this._models, row('sheen-rate', this._speed, unit), this._chart, this._cards, this._trouble]
+        const awake = option('Stay awake while a model runs', '', toggle('Stay awake while a model runs', settings.get('awake'), on => settings.set('awake', on)));
+        [heading('Models on this computer'), this._models, row('sheen-rate', this._speed, unit), this._chart, this._cards, awake, this._trouble]
             .forEach(part => this.add_child(part));
         feed.connectObject(
             'changed', (_feed, name) => name === 'perch' && this._show(),

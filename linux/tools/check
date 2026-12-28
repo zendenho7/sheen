@@ -6,7 +6,9 @@ for test in tests/*.test.js; do gjs -m "$test"; done
 python3 tests/switch_test.py
 # In a desktop of its own, where there is the GNOME it is made for.
 if gnome-shell --version 2>/dev/null | grep -q ' 50\.'; then
-    said=$(tools/desktop tests/desktop/start.sh 2>/dev/null)
-    grep '^ok\|^wrong' <<< "$said" || { echo "The desktop test said nothing." >&2; exit 1; }
-    ! grep '^wrong\|JS ERROR' <<< "$said" >&2
+    for test in tests/desktop/*.sh; do
+        said=$(tools/desktop "$test" 2>/dev/null)
+        grep '^ok\|^wrong' <<< "$said" || { echo "The desktop test $test said nothing." >&2; exit 1; }
+        ! grep '^wrong\|JS ERROR' <<< "$said" >&2
+    done
 fi

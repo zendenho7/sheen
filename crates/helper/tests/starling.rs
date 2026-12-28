@@ -2,7 +2,7 @@
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde_json::{json, Value};
 use sheen_helper::{
-    feed::{Ask, Link, News},
+    feed::{Ask, Folder, Link, News},
     Helper,
 };
 use std::io::{Read, Write};
@@ -111,7 +111,7 @@ impl Fake {
                     "ask": {"id": "r2", "ask": {"kind": "approval", "tool": "bash", "detail": {"text": "cargo test"}}}});
                 send(&mut line, json!({"type": "event", "seq": 1, "event": {"kind": "thread", "op": "rows", "rows": [row], "more": false, "start": "ready"}})).unwrap();
             }
-            if call["op"] == "act" {
+            if call["op"] == "act" || call["op"] == "create" {
                 self.acts.send(call.clone()).unwrap();
                 send(&mut line, json!({"type": "reply", "id": id, "reply": {"kind": "thread", "op": "done"}})).unwrap();
             }
@@ -168,6 +168,20 @@ fn once_paired_it_shows_who_asks_and_brings_the_answer_back() {
     let act = acts.recv_timeout(Duration::from_secs(10)).unwrap();
     assert_eq!((&act["method"], &act["thread"], &act["command"]["generation"]), (&json!("thread"), &json!("a1"), &json!(4)));
     assert_eq!(act["command"]["action"], json!({"kind": "answer", "request": "r2", "answer": {"kind": "no"}}));
+}
+
+#[test]
+fn a_new_session_begins_as_the_last_one_did_and_always_asks_first() {
+    let ((fake, calls), dock) = (Fake::start(), Dock::open("begin"));
+    dock.pair(&fake, CODE);
+    dock.hears_link(Link::Up);
+    let folder = Folder { path: "~/tidepool".into(), name: "tidepool".into(), agent: Some("claude".into()), ..Default::default() };
+    dock.helper.ask(Ask::Begin { folder, task: " Fix the tests ".into() });
+    let mut call = calls.recv_timeout(Duration::from_secs(10)).unwrap();
+    for id in ["thread", "command"] {
+        assert_eq!(call[id].take().as_str().map(str::len), Some(32));
+    }
+    assert_eq!(call, json!({"method": "thread", "op": "create", "thread": null, "command": null, "agent": "claude", "folder": "~/tidepool", "message": "Fix the tests", "asking": "ask_first"}));
 }
 
 #[test]

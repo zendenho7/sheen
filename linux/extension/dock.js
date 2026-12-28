@@ -1,23 +1,36 @@
 /**
- * The dock and the island on every screen: one `Bar` and one `Island` each, which share the song, the live feed
- * and the news, and follow the same apps.
+ * The dock and the island on every screen: one `Bar` and one `Island` each, which share the song, the live feed,
+ * the settings and the news, and follow the same apps.
  *
- * Owns which screens have them, and tells the bars when what they show has changed.
+ * Owns which screens have them, tells the bars when what they show has changed, and opens the panels that belong to
+ * neither: the settings and the first run.
  */
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {Accent} from './accent.js';
+import {Awake} from './awake.js';
 import {Bar} from './bar.js';
 import {Clips} from './clips.js';
 import {Feed} from './feed.js';
+import {HelloPanel} from './hello.js';
 import {Island} from './island.js';
 import {Keys} from './keys.js';
 import {Now} from './now.js';
 import {OverviewDock} from './overviewDock.js';
+import {setPace} from './pace.js';
+import {Popup} from './popup.js';
+import {Settings} from './settings.js';
+import {SettingsPanel} from './settingsPanel.js';
 import {Shelf} from './shelf.js';
 import {Song} from './song.js';
+import {Todos} from './todos.js';
 import {TopBar} from './topBar.js';
+import {Weather} from './weather.js';
+
+/** What the docks and islands are made anew for when it is set otherwise. */
+const BUILT = ['dockHides', 'everyScreen', 'tileMusic', 'tileAgents', 'tileLimits', 'tileModel', 'tileComputer'];
 
 /** The pointer has to pass the edge between two screens, so nothing can be called from there. */
 function hasScreenAt(monitor, y) {
@@ -41,20 +54,26 @@ export class Dock {
         this._bars = [];
         this._islands = [];
         this._folder = folder;
+        this._settings = new Settings();
+        this._accent = new Accent(folder);
         this._song = new Song();
         this._feed = new Feed(`${folder}/sheen-helper`);
         this._now = new Now({
-            song: this._song, feed: this._feed, folder, kept,
+            song: this._song, feed: this._feed, folder, kept, settings: this._settings, todos: this._todos = new Todos(),
             seen: index => this._islands?.find(island => island.index === index)?.visible ?? true,
         });
         this._shelf = new Shelf(folder);
-        this._topBar = new TopBar(() => this._mainIsland()?.anchor ?? Main.panel);
-        this._clips = new Clips(kept);
-        this._keys = new Keys({clips: () => this._nearIsland()?.clips(), search: () => this._nearIsland()?.search()});
+        this._topBar = new TopBar();
+        this._clips = new Clips(kept, () => this._settings.get('clips'));
+        this._weather = new Weather(this._settings);
+        this._awake = new Awake(this._settings, this._feed);
+        const near = name => value => this._nearIsland()?.[name](value);
+        this._keys = new Keys(this._settings, {search: near('search'), clips: near('clips'), quick: near('quick'), today: near('today'), answer: near('answer')});
+        this._dress();
         this._build();
 
         const fill = () => this._bars.forEach(bar => bar.fill());
-        const hide = () => this._bars.forEach(bar => bar.hide());
+        const filled = () => this._bars.forEach(bar => bar.filled(Main.layoutManager.monitors[bar.index]?.inFullscreen));
         const overview = open => this._islands.forEach(island => island.overview(open));
         const hold = open => this._mainBar()?.hold(open);
         Shell.AppSystem.get_default().connectObject('app-state-changed', fill, 'installed-changed', fill, this);
@@ -66,36 +85,77 @@ export class Dock {
             hold(true);
             overview(true);
         }, 'hiding', () => hold(false), 'hidden', () => overview(false), this);
-        global.display.connectObject('in-fullscreen-changed', hide, this);
+        global.display.connectObject('in-fullscreen-changed', filled, this);
+        this._settings.connectObject('changed', (_settings, name) => {
+            this._dress();
+            if (BUILT.includes(name))
+                this._build();
+        }, this);
+        if (!this._settings.get('welcomed'))
+            this._hello();
         // At logout GNOME takes the actors away without switching extensions off; news must not reach them then.
         global.connectObject('shutdown', () => this._feed.stop(), this);
     }
 
     destroy() {
         for (const source of [Shell.AppSystem.get_default(), AppFavorites.getAppFavorites(),
-            Main.layoutManager, St.Settings.get(), Main.overview, global.display, global])
-            source.disconnectObject(this);
+            Main.layoutManager, St.Settings.get(), Main.overview, global.display, global, this._settings])
+            source?.disconnectObject(this);
+        this._popup?.close(true);
         this._bars.forEach(bar => bar.destroy());
         this._islands.forEach(island => island.destroy());
         this._bars = this._islands = [];
         this._overviewDock?.destroy();
         this._keys?.destroy();
         this._clips?.destroy();
+        this._awake?.destroy();
+        this._weather?.destroy();
         this._topBar?.destroy();
         this._now?.destroy();
         this._shelf?.destroy();
         this._song?.destroy();
         this._feed?.destroy();
+        this._todos?.destroy();
+        this._accent?.destroy();
+        this._settings?.destroy();
+    }
+
+    _dress() {
+        setPace(this._settings.get('motion'));
+        const accent = this._settings.get('accent');
+        if (accent !== this._accented)
+            this._accent.use(accent);
+        this._accented = accent;
+    }
+
+    /** Opens the settings in the middle of `monitor`. */
+    openSettings(monitor, page) {
+        this._show(monitor, close => new SettingsPanel({
+            settings: this._settings, weather: this._weather, feed: this._feed, now: this._now, folder: this._folder,
+        }, close, page));
+    }
+
+    /** The first run. It counts as over once it was there, however it was closed. */
+    _hello() {
+        this._show(Main.layoutManager.primaryMonitor, close => new HelloPanel({settings: this._settings, feed: this._feed, folder: this._folder}, close));
+        this._settings.set('welcomed', true);
+    }
+
+    _show(monitor, make) {
+        this._popup?.close(true);
+        this._popup = new Popup(monitor, () => {}, 'middle');
+        this._popup.toggle(null, make);
     }
 
     _build() {
         this._bars.forEach(bar => bar.destroy());
         this._islands.forEach(island => island.destroy());
-        const {monitors, primaryIndex} = Main.layoutManager;
+        const {monitors: all, primaryIndex} = Main.layoutManager;
+        const monitors = all.filter(each => this._settings.get('everyScreen') || each.index === primaryIndex);
         // One by one, so that those that are there can be taken away when a later one can't be made.
         this._bars = [];
         for (const monitor of monitors.filter(each => !hasScreenAt(each, each.y + each.height)))
-            this._bars.push(new Bar(monitor, this._song, this._feed, this._folder, () => this._openApps()));
+            this._bars.push(new Bar(monitor, {song: this._song, feed: this._feed, settings: this._settings, folder: this._folder, apps: () => this._openApps()}));
         // Where a screen lies below the main one there is no dock of ours, so GNOME's stays.
         this._overviewDock?.destroy();
         this._overviewDock = this._mainBar() ? new OverviewDock(Bar.reach) : null;
@@ -103,10 +163,10 @@ export class Dock {
         this._islands = [];
         for (const monitor of monitors.filter(each => each.index === primaryIndex || !hasScreenAt(each, each.y))) {
             this._islands.push(new Island(monitor, {
-                now: this._now, clips: this._clips, topBar: this._topBar, shelf: this._shelf, main: monitor.index === primaryIndex,
-            }));
+                now: this._now, clips: this._clips, topBar: this._topBar, shelf: this._shelf, song: this._song, weather: this._weather, todos: this._todos,
+                settings: this._settings, openSettings: on => this.openSettings(on),
+            }, monitor.index === primaryIndex));
         }
-        this._topBar.anchorChanged();
     }
 
     _openApps() {

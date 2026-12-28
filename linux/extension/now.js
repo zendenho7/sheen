@@ -10,6 +10,7 @@ import GnomeDesktop from 'gi://GnomeDesktop';
 import St from 'gi://St';
 import {NotificationDestroyedReason, Urgency} from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Banners} from './banners.js';
 import {NEARLY, tightest} from './figures.js';
 import {Headphones} from './headphones.js';
@@ -29,6 +30,13 @@ const FRESH = 8000;
 const MINUTE = 60000;
 /** Where Sheen is to be had. */
 const GET = 'https://github.com/zendenho7/sheen/releases/latest';
+/** What is told only while its setting is on. */
+const SWITCHES = {
+    ask: 'isleAsk', meet: 'isleMeet', use: 'isleUse', run: 'isleRun', ran: 'isleRun', music: 'isleMusic', working: 'isleWork',
+    shot: 'isleShot', buds: 'isleBuds', limit: 'warn',
+};
+/** The icon GNOME gives its own message about a screenshot. */
+const SCREENSHOTS = 'screenshooter-symbolic';
 
 /** Something that is told for a while: longer while the pointer is on it, or while nobody is there to read it. */
 class Passing {
@@ -78,8 +86,12 @@ export class Now extends EventEmitter {
      * `seen` says whether the island on a screen, given by index, can be seen. `folder` is where this version lies. What
      * has to go on while the screen is locked, and into a newer version, lives in `kept`: the timer, and what was sent away.
      */
-    constructor({song, feed, seen, folder, kept}) {
+    constructor({song, feed, seen, folder, kept, settings, todos}) {
         super();
+        this.settings = settings;
+        /** Where this version lies. */
+        this.folder = folder;
+        this._todos = todos;
         this._kept = kept;
         this.song = song;
         this.feed = feed;
@@ -92,16 +104,26 @@ export class Now extends EventEmitter {
         this._level = new Passing(changed, LEVEL, () => false);
         this._message = new Passing(changed, MESSAGE, () => held() || away());
         const news = () => new Passing(changed, NEWS, () => held() || away());
-        [this._limit, this._ran, this._buds, this._update] = [news(), news(), news(), news()];
+        [this._limit, this._ran, this._buds, this._update, this._shot, this._due] = [...Array(6)].map(news);
         this._using = new Using(changed);
-        this._banners = new Banners({show: message => this._tell(message), level: value => this._level.put(value), seen});
+        this._banners = new Banners({
+            show: message => this._tell(message), level: value => this._level.put(value), seen,
+            may: kind => settings.get(kind === 'level' ? 'isleLevel' : 'isleMessage'),
+        });
+        settings.connectObject('changed', changed, this);
+        Main.screenshotUI.connectObject('screenshot-taken', (_ui, file) => {
+            if (file && settings.get('isleShot'))
+                this._shot.put({file});
+        }, this);
         this._settings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._clock = new GnomeDesktop.WallClock();
         this._clock.connectObject('notify::clock', () => {
             this._meetings.look();
             this._runs.look();
+            this._remind();
             changed();
         }, this);
+        feed.connectObject('failed', (_feed, ask, why) => ask === 'begin' && this.say('No agent was started', why), this);
         this._runs = new Runs(() => {
             this._count();
             changed();
@@ -127,7 +149,7 @@ export class Now extends EventEmitter {
         this._meetings.look();
         this.updates = new Updates(folder, kept, {
             found: () => this._update.put({title: 'There is a newer Sheen', note: this.updates.news.at(0), fresh: true}),
-            ended: note => this._update.put({title: 'Sheen', note}),
+            ended: note => this._update.put({title: 'Sheen', note}), may: () => settings.get('updates'),
         });
         if (this.updates.fresh)
             this._update.put({title: 'Sheen is up to date', note: 'This is the new version'});
@@ -137,10 +159,10 @@ export class Now extends EventEmitter {
     destroy() {
         this._gone = true;
         this.disconnectAll();
-        [this._clock, this.song, this.feed].forEach(source => source.disconnectObject(this));
+        [this._clock, this.song, this.feed, this.settings, Main.screenshotUI].forEach(source => source.disconnectObject(this));
         this._banners.destroy();
         [this._using, this._runs, this._meetings, this._headphones, this.updates].forEach(source => source.destroy());
-        [this._level, this._message, this._limit, this._ran, this._buds, this._update].forEach(passing => passing.clear());
+        this.hush();
         if (this._stale)
             GLib.source_remove(this._stale);
         this._stopCount();
@@ -149,12 +171,15 @@ export class Now extends EventEmitter {
 
     /** What there is, by the names `moments.js` knows. */
     get there() {
-        return {
+        const there = {
             level: this._level.value, message: this._message.value, limit: this._limit.value,
             ran: this._ran.value, buds: this._buds.value, update: this._update.value, over: this.timer?.done,
+            shot: this._shot.value, due: this._due.value,
             ask: this.asking.length, meet: this.meeting, use: this.using.length, run: this.runs.length, timer: this.timer && !this.timer.done,
             music: this.song.player?.playing || this.song.player && this._pause, working: this.working.length,
         };
+        Object.entries(SWITCHES).filter(([, name]) => !this.settings.get(name)).forEach(([kind]) => delete there[kind]);
+        return there;
     }
 
     get level() {
@@ -200,6 +225,22 @@ export class Now extends EventEmitter {
         return this._update.value;
     }
 
+    /** {file} of the screenshot that was just taken. */
+    get shot() {
+        return this._shot.value;
+    }
+
+    /** The to-do that has just become due, as `todos.js` has it. */
+    get due() {
+        return this._due.value;
+    }
+
+    /** Marks the to-do that is due as done. */
+    finish() {
+        this._todos.turn(this.due.id);
+        this._due.clear();
+    }
+
     /** The time as GNOME is set to tell it. */
     get time() {
         const twelve = this._settings.get_string('clock-format') === '12h';
@@ -225,15 +266,25 @@ export class Now extends EventEmitter {
             this[`_${kind}`].clear();
     }
 
+    /** Sends away all that is only told for a moment, for what the person asks to see. */
+    hush() {
+        [this._level, this._message, this._limit, this._ran, this._buds, this._update, this._shot, this._due].forEach(passing => passing.clear());
+    }
+
     /** The island was opened: a newer version that is out by now shows its button there. */
     glance() {
         this.updates.glance(() => this.emit('changed'));
     }
 
+    /** Tells something in two short lines, for a moment. */
+    say(title, note) {
+        this._update.put({title, note});
+    }
+
     /** Puts the address where Sheen is to be had into the clipboard, for another computer. */
     share() {
         St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, GET);
-        this._update.put({title: 'Link copied', note: 'Open it on the other computer'});
+        this.say('Link copied', 'Open it on the other computer');
     }
 
     /** Gets the newer version. */
@@ -312,6 +363,9 @@ export class Now extends EventEmitter {
     }
 
     _tell(message) {
+        // The screenshot itself is told already, with more that can be done with it.
+        if (this._shot.value && message.source?.iconName === SCREENSHOTS)
+            return true;
         if (this._message.value)
             return false;
         message.connect('destroy', () => {
@@ -327,6 +381,12 @@ export class Now extends EventEmitter {
             },
         });
         return true;
+    }
+
+    _remind() {
+        const due = !this._due.value && this._todos.next();
+        if (due)
+            this._due.put(due);
     }
 
     _after() {

@@ -15,9 +15,10 @@ class SheenFinder extends St.BoxLayout {
     /**
      * `typed(query)` is called when the text changes, and answers with `show_rows`. `chosen(row, {control})` is called for
      * Enter or a click, and `keys(row, key, control)` for other keys; it returns whether it was one of its own. `empty(query)`
-     * says what stands there when nothing is found, and `hint` is a line at the bottom.
+     * says what stands there when nothing is found, and `hint` is a line at the bottom. `start` and `foot` are actors
+     * that stand above and below the list for as long as nothing is typed.
      */
-    constructor({placeholder, hint, empty, typed, chosen, keys = () => false}) {
+    constructor({placeholder, hint, empty, typed, chosen, keys = () => false, start = null, foot = null}) {
         super({style_class: 'sheen-finder', orientation: Clutter.Orientation.VERTICAL});
         Object.assign(this, {_empty: empty, _chosen: chosen, _keys: keys, _rows: [], _at: 0});
         this.entry = new St.Entry({
@@ -27,9 +28,11 @@ class SheenFinder extends St.BoxLayout {
         this._list = column('sheen-found');
         this._scroll = new St.ScrollView({style_class: 'sheen-found-scroll', child: this._list, hscrollbar_policy: St.PolicyType.NEVER, overlay_scrollbars: true});
         this._quiet = words('sheen-quiet', '', true);
-        [this.entry, this._scroll, this._quiet, words('sheen-find-hint', hint)].forEach(part => this.add_child(part));
+        const idle = [start, foot].filter(Boolean);
+        [this.entry, start, this._scroll, this._quiet, foot, words('sheen-find-hint', hint)].filter(Boolean).forEach(part => this.add_child(part));
         this.entry.clutter_text.connect('text-changed', () => {
             this._at = 0;
+            idle.forEach(part => (part.visible = !this.query));
             typed(this.query);
         });
         this.entry.clutter_text.connect('key-press-event', (_text, event) =>
@@ -50,8 +53,8 @@ class SheenFinder extends St.BoxLayout {
         this._lines = rows.map((each, index) => this._line(each, index));
         this._lines.forEach(line => this._list.add_child(line));
         this._scroll.visible = rows.length > 0;
-        this._quiet.visible = !rows.length;
-        this._quiet.text = this._empty(this.query);
+        this._quiet.text = rows.length ? '' : this._empty(this.query);
+        this._quiet.visible = !!this._quiet.text;
         this._mark();
     }
 

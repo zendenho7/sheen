@@ -3,7 +3,7 @@
  */
 
 /** What comes and goes by itself. It is told at once, whatever was chosen. */
-const PASSING = ['level', 'message', 'ran', 'limit', 'buds', 'update', 'over'];
+const PASSING = ['level', 'message', 'shot', 'ran', 'due', 'limit', 'buds', 'update', 'over'];
 /** What waits for the person. It opens when it is new, and shrinks again over a window. */
 const WAITING = ['ask', 'meet'];
 /** What goes on. */
@@ -103,6 +103,11 @@ export function joinLink(entry) {
 export function progress({began, usual}, now) {
     // It is never full before the end, however long it takes this time.
     return usual ? {part: Math.min(0.97, (now - began) / usual), left: Math.max(0, usual - (now - began))} : null;
+}
+
+/** What a new agent should do, in what was typed, or null: "agent fix the tests". */
+export function taskIn(text) {
+    return /^agent\s+(\S.*)$/is.exec(text.trim())?.[1] ?? null;
 }
 
 /** The minutes of a timer in what was typed, or null: "timer 10", "25 min", "timer 1 h". A number alone is none. */

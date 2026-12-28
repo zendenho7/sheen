@@ -224,3 +224,195 @@
 .sheen-found-note { font-size: 12.5px; max-width: 280px; color: rgba(255, 255, 255, 0.78); }
 .sheen-light .sheen-found-note, .sheen-light .sheen-find-hint { color: rgba(17, 20, 28, 0.76); }
 .sheen-find-hint { font-size: 12px; color: rgba(255, 255, 255, 0.74); padding: 2px 10px 0 10px; }
+.sheen-finder-foot { spacing: 2px; padding: 4px 6px 0 10px; }
+.sheen-pins { spacing: 4px; padding: 4px 0 6px 0; }
+.sheen-pins-row { spacing: 4px; }
+.sheen-pin { width: 92px; padding: 10px 0 8px 0; border: none; border-radius: 16px; background-color: transparent; color: inherit; transition-duration: 140ms; }
+.sheen-pin:hover, .sheen-pin:focus { background-color: rgba(255, 255, 255, 0.12); }
+.sheen-light .sheen-pin:hover, .sheen-light .sheen-pin:focus { background-color: rgba(20, 30, 60, 0.08); }
+.sheen-pin StBoxLayout { spacing: 7px; }
+.sheen-pin-name { font-size: 12.5px; font-weight: 500; max-width: 84px; }
+.sheen-isle-shot { width: 66px; height: 40px; border-radius: 8px; background-size: cover; }
+
+/* What is set with the pointer. */
+.sheen-switch { width: 40px; height: 22px; padding: 2px; border: none; border-radius: 13px; background-color: rgba(255, 255, 255, 0.24); transition-duration: 140ms; }
+.sheen-light .sheen-switch { background-color: rgba(20, 30, 60, 0.22); }
+.sheen-switch:checked { background-color: #6fdcc8; }
+.sheen-light .sheen-switch:checked { background-color: #0b7f74; }
+.sheen-switch:focus { box-shadow: inset 0 0 0 2px #ffffff; }
+.sheen-light .sheen-switch:focus { box-shadow: inset 0 0 0 2px #11141c; }
+.sheen-knob { width: 22px; height: 22px; border-radius: 11px; background-color: #ffffff; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.35); }
+.sheen-segments { padding: 3px; spacing: 2px; border-radius: 13px; background-color: rgba(255, 255, 255, 0.1); }
+.sheen-light .sheen-segments { background-color: rgba(20, 30, 60, 0.09); }
+.sheen-segment { padding: 5px 13px; border: none; border-radius: 10px; font-size: 13px; font-weight: 500; background-color: transparent; color: inherit; }
+.sheen-segment:hover, .sheen-segment:focus { background-color: rgba(255, 255, 255, 0.12); }
+.sheen-segment:checked { background-color: rgba(255, 255, 255, 0.24); font-weight: 600; }
+.sheen-light .sheen-segment:hover, .sheen-light .sheen-segment:focus { background-color: rgba(255, 255, 255, 0.5); }
+.sheen-light .sheen-segment:checked { background-color: #ffffff; }
+.sheen-options { border-radius: 18px; background-color: rgba(255, 255, 255, 0.07); }
+.sheen-light .sheen-options { background-color: rgba(255, 255, 255, 0.55); }
+.sheen-option { padding: 11px 16px; spacing: 16px; min-height: 30px; }
+.sheen-option-lines { spacing: 2px; }
+.sheen-option-keys { spacing: 10px; }
+.sheen-option-title { font-size: 14px; font-weight: 500; }
+.sheen-option-note, .sheen-option-said, .sheen-options-hint { font-size: 12.5px; color: rgba(255, 255, 255, 0.76); }
+.sheen-light .sheen-option-note, .sheen-light .sheen-option-said, .sheen-light .sheen-options-hint { color: rgba(17, 20, 28, 0.76); }
+.sheen-options-title { font-size: 13px; font-weight: 600; padding: 10px 4px 0 4px; }
+.sheen-options-hint { padding: 2px 4px; }
+.sheen-entry.field { margin: 0; height: 40px; border-radius: 14px; }
+.sheen-entry.field StIcon { padding: 0 8px 0 0; }
+.sheen-usage > .sheen-option { padding: 14px 0 0 0; }
+.sheen-panel .sheen-fat { height: 40px; -barlevel-height: 40px; -slider-handle-radius: 0; color: transparent; }
+.sheen-fat-icon { icon-size: 18px; margin-left: 13px; color: #11141c; }
+.sheen-light .sheen-fat-icon { color: #ffffff; }
+
+/* The settings and the first run, in the middle of the screen. */
+.sheen-settings { width: 800px; height: 600px; }
+.sheen-pages { width: 176px; padding: 18px 12px; spacing: 3px; background-color: rgba(0, 0, 0, 0.16); border-radius: 28px 0 0 28px; }
+.sheen-light .sheen-pages { background-color: rgba(255, 255, 255, 0.35); }
+.sheen-page-key { padding: 9px 12px; border: none; border-radius: 12px; background-color: transparent; color: inherit; font-size: 14px; font-weight: 500; }
+.sheen-page-key StBoxLayout { spacing: 11px; }
+.sheen-page-key StIcon { icon-size: 16px; }
+.sheen-page-key:hover, .sheen-page-key:focus { background-color: rgba(255, 255, 255, 0.09); }
+.sheen-page-key:checked { background-color: rgba(255, 255, 255, 0.17); font-weight: 600; }
+.sheen-light .sheen-page-key:hover, .sheen-light .sheen-page-key:focus { background-color: rgba(20, 30, 60, 0.06); }
+.sheen-light .sheen-page-key:checked { background-color: rgba(20, 30, 60, 0.12); }
+.sheen-page-side { padding: 18px 22px 0 24px; }
+.sheen-page { spacing: 10px; padding: 0 4px 24px 0; }
+.sheen-caps { spacing: 4px; }
+.sheen-cap { padding: 3px 9px; border-radius: 7px; font-size: 12px; font-weight: 600; background-color: rgba(255, 255, 255, 0.15); }
+.sheen-light .sheen-cap { background-color: rgba(20, 30, 60, 0.1); }
+.sheen-themes { spacing: 14px; }
+.sheen-theme-key { padding: 7px; border: none; border-radius: 20px; background-color: transparent; color: inherit; }
+.sheen-theme-key StBoxLayout { spacing: 8px; }
+.sheen-theme-key:hover, .sheen-theme-key:focus { background-color: rgba(255, 255, 255, 0.09); }
+.sheen-light .sheen-theme-key:hover, .sheen-light .sheen-theme-key:focus { background-color: rgba(20, 30, 60, 0.07); }
+.sheen-theme { width: 160px; height: 94px; border: 3px solid transparent; border-radius: 15px; background-gradient-direction: vertical; }
+.sheen-theme.dark { background-gradient-start: #2a2450; background-gradient-end: #0c3a44; }
+.sheen-theme.light { background-gradient-start: #d9d3ff; background-gradient-end: #a9e6dc; }
+.sheen-theme-key:checked .sheen-theme { border-color: #6fdcc8; }
+.sheen-light .sheen-theme-key:checked .sheen-theme { border-color: #0b7f74; }
+.sheen-theme-isle { width: 36px; height: 7px; border-radius: 4px; background-color: #0d0f17; }
+.sheen-theme-window { width: 100px; height: 42px; border-radius: 7px; background-color: #1a1e2c; }
+.sheen-theme-dock { width: 84px; height: 13px; border-radius: 6px; background-color: rgba(26, 30, 44, 0.85); }
+.light .sheen-theme-window { background-color: #ffffff; }
+.light .sheen-theme-dock { background-color: rgba(255, 255, 255, 0.85); }
+.sheen-accents { spacing: 8px; }
+.sheen-accent { padding: 4px; border: none; border-radius: 17px; background-color: transparent; }
+.sheen-accent-dot { width: 24px; height: 24px; border-radius: 12px; }
+.sheen-accent:hover, .sheen-accent:focus { background-color: rgba(255, 255, 255, 0.2); }
+.sheen-accent:checked { background-color: #ffffff; }
+.sheen-light .sheen-accent:hover, .sheen-light .sheen-accent:focus { background-color: rgba(20, 30, 60, 0.18); }
+.sheen-light .sheen-accent:checked { background-color: #11141c; }
+.sheen-mark-large { width: 72px; height: 72px; border-radius: 18px; background-size: contain; margin: 6px 0 8px 0; }
+.sheen-hello { width: 470px; height: 480px; padding: 32px 34px 28px 34px; }
+.sheen-hello-body { spacing: 14px; }
+.sheen-hello-title { font-size: 25px; font-weight: 700; }
+.sheen-hello-text { font-size: 14.5px; color: rgba(255, 255, 255, 0.84); padding-bottom: 6px; }
+.sheen-light .sheen-hello-text { color: rgba(17, 20, 28, 0.82); }
+.sheen-point { spacing: 13px; }
+.sheen-point StIcon { icon-size: 18px; color: #6fdcc8; }
+.sheen-light .sheen-point StIcon { color: #0b7f74; }
+.sheen-hello-foot { spacing: 10px; }
+.sheen-steps { spacing: 7px; }
+.sheen-step { width: 7px; height: 7px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.3); }
+.sheen-light .sheen-step { background-color: rgba(20, 30, 60, 0.25); }
+.sheen-step.on { width: 21px; background-color: #6fdcc8; }
+.sheen-light .sheen-step.on { background-color: #0b7f74; }
+.sheen-okay { icon-size: 34px; padding: 15px; border-radius: 32px; background-color: #6fdcc8; color: #06241f; }
+
+/* Today and the quick settings, under the island. */
+.sheen-quick { width: 372px; padding: 14px; spacing: 10px; }
+.sheen-quick-row { spacing: 10px; }
+.sheen-quick-tile { width: 165px; height: 38px; padding: 10px 8px 10px 10px; border: none; border-radius: 19px; background-color: rgba(255, 255, 255, 0.09); color: inherit; transition-duration: 140ms; }
+.sheen-quick-tile StBoxLayout { spacing: 10px; }
+.sheen-quick-tile StBoxLayout StBoxLayout { spacing: 0; }
+.sheen-quick-tile:hover, .sheen-quick-tile:focus { background-color: rgba(255, 255, 255, 0.15); }
+.sheen-light .sheen-quick-tile, .sheen-light .sheen-quick-act { background-color: rgba(255, 255, 255, 0.55); }
+.sheen-light .sheen-quick-tile:hover, .sheen-light .sheen-quick-tile:focus { background-color: rgba(255, 255, 255, 0.85); }
+.sheen-quick-dot { width: 36px; height: 36px; border-radius: 18px; background-color: rgba(255, 255, 255, 0.15); }
+.sheen-light .sheen-quick-dot { background-color: rgba(20, 30, 60, 0.1); }
+.sheen-quick-dot StIcon { icon-size: 17px; }
+.sheen-quick-tile:checked .sheen-quick-dot { background-color: #6fdcc8; color: #06241f; }
+.sheen-quick-group { padding: 10px; spacing: 10px; border-radius: 22px; background-color: rgba(255, 255, 255, 0.07); }
+.sheen-light .sheen-quick-group { background-color: rgba(255, 255, 255, 0.45); }
+.sheen-quick-app { spacing: 12px; }
+.sheen-quick-app .sheen-option-note { width: 104px; }
+.sheen-quick-act { width: 105px; padding: 11px 0 9px 0; border: none; border-radius: 17px; background-color: rgba(255, 255, 255, 0.09); color: inherit; transition-duration: 140ms; }
+.sheen-quick-act StBoxLayout { spacing: 6px; }
+.sheen-quick-act StIcon { icon-size: 18px; }
+.sheen-quick-act:hover, .sheen-quick-act:focus { background-color: rgba(255, 255, 255, 0.18); }
+.sheen-light .sheen-quick-act:hover, .sheen-light .sheen-quick-act:focus { background-color: rgba(255, 255, 255, 0.85); }
+.sheen-quick-act:checked, .sheen-light .sheen-quick-act:checked { background-color: #6fdcc8; color: #06241f; }
+.sheen-quick-unseen { spacing: 4px; padding: 0 4px 0 8px; }
+.sheen-quick-foot { spacing: 2px; padding: 0 0 0 8px; }
+.sheen-quick .sheen-key { width: 36px; height: 36px; border-radius: 18px; }
+.sheen-quick .sheen-key StIcon { icon-size: 16px; }
+.sheen-today { padding: 20px; spacing: 24px; }
+.sheen-today-side { width: 330px; spacing: 10px; }
+.sheen-today-now { spacing: 14px; }
+.sheen-today-head { min-height: 34px; }
+.sheen-heading.small { font-size: 15px; }
+.sheen-calendar { spacing: 2px; }
+.sheen-calendar-head { padding: 0 2px 4px 6px; }
+.sheen-week { spacing: 2px; }
+.sheen-day-slot { width: 45px; }
+.sheen-weekday { font-size: 11.5px; font-weight: 500; color: rgba(255, 255, 255, 0.72); }
+.sheen-light .sheen-weekday { color: rgba(17, 20, 28, 0.72); }
+.sheen-day { height: 34px; padding: 0; border: none; border-radius: 12px; background-color: transparent; color: inherit; font-size: 13.5px; font-weight: 500; font-feature-settings: "tnum"; }
+.sheen-day StBoxLayout { spacing: 1px; padding-top: 7px; }
+.sheen-day:hover, .sheen-day:focus { background-color: rgba(255, 255, 255, 0.12); }
+.sheen-day:checked { background-color: rgba(255, 255, 255, 0.2); }
+.sheen-light .sheen-day:hover, .sheen-light .sheen-day:focus { background-color: rgba(20, 30, 60, 0.08); }
+.sheen-light .sheen-day:checked { background-color: rgba(20, 30, 60, 0.14); }
+.sheen-day.other { color: rgba(255, 255, 255, 0.5); }
+.sheen-light .sheen-day.other { color: rgba(17, 20, 28, 0.55); }
+.sheen-day.today, .sheen-light .sheen-day.today { background-color: #6fdcc8; color: #06241f; font-weight: 700; }
+.sheen-day-dot { width: 4px; height: 4px; border-radius: 2px; background-color: #6fdcc8; }
+.sheen-light .sheen-day-dot { background-color: #0b7f74; }
+.sheen-day.today .sheen-day-dot, .sheen-light .sheen-day.today .sheen-day-dot { background-color: #06241f; }
+.sheen-events { spacing: 6px; padding: 2px 6px; }
+.sheen-event { spacing: 12px; }
+.sheen-event-time { width: 50px; font-size: 12.5px; font-weight: 600; font-feature-settings: "tnum"; color: #6fdcc8; }
+.sheen-light .sheen-event-time { color: #0b7f74; }
+.sheen-today-timer { spacing: 8px; padding: 0 0 0 6px; }
+.sheen-notes-scroll { max-height: 230px; }
+.sheen-notes { spacing: 6px; padding-right: 8px; }
+.sheen-note { padding: 9px 4px 9px 12px; border: none; border-radius: 15px; background-color: rgba(255, 255, 255, 0.08); color: inherit; transition-duration: 140ms; }
+.sheen-note:hover, .sheen-note:focus { background-color: rgba(255, 255, 255, 0.15); }
+.sheen-light .sheen-note { background-color: rgba(255, 255, 255, 0.55); }
+.sheen-light .sheen-note:hover, .sheen-light .sheen-note:focus { background-color: rgba(255, 255, 255, 0.85); }
+.sheen-note StBoxLayout { spacing: 11px; }
+.sheen-note StBoxLayout StBoxLayout { spacing: 1px; }
+.sheen-note-icon { icon-size: 26px; }
+.sheen-todos-scroll { max-height: 220px; }
+.sheen-todos { spacing: 1px; padding-right: 8px; }
+.sheen-todo { padding: 3px 0 3px 8px; border: none; border-radius: 12px; background-color: transparent; color: inherit; }
+.sheen-todo:hover, .sheen-todo:focus { background-color: rgba(255, 255, 255, 0.08); }
+.sheen-light .sheen-todo:hover, .sheen-light .sheen-todo:focus { background-color: rgba(20, 30, 60, 0.06); }
+.sheen-todo StBoxLayout { spacing: 11px; }
+.sheen-todo:checked .sheen-option-title { color: rgba(255, 255, 255, 0.6); text-decoration: line-through; }
+.sheen-light .sheen-todo:checked .sheen-option-title { color: rgba(17, 20, 28, 0.62); }
+.sheen-tick { width: 18px; height: 18px; border-radius: 7px; border: 1.5px solid rgba(255, 255, 255, 0.5); }
+.sheen-tick StIcon { icon-size: 12px; }
+.sheen-light .sheen-tick { border-color: rgba(20, 30, 60, 0.45); }
+.sheen-todo:checked .sheen-tick, .sheen-light .sheen-todo:checked .sheen-tick { background-color: #6fdcc8; border-color: #6fdcc8; color: #06241f; }
+.sheen-when.late { color: #ffb454; }
+.sheen-light .sheen-when.late { color: #9c4f00; }
+
+/* Windows, in the switcher and above the dock. */
+.sheen-switch-panel { padding: 18px; spacing: 12px; }
+.sheen-switch-rows, .sheen-switch-row { spacing: 6px; }
+.sheen-switch-cell { padding: 9px; border: none; border-radius: 18px; background-color: transparent; color: inherit; }
+.sheen-switch-cell:checked, .sheen-previews .sheen-switch-cell:hover, .sheen-previews .sheen-switch-cell:focus { background-color: rgba(255, 255, 255, 0.18); }
+.sheen-light .sheen-switch-cell:checked, .sheen-light.sheen-previews .sheen-switch-cell:hover, .sheen-light.sheen-previews .sheen-switch-cell:focus { background-color: rgba(20, 30, 60, 0.13); }
+.sheen-switch-cell StBoxLayout { spacing: 8px; }
+.sheen-switch-title { font-size: 13px; font-weight: 600; }
+.sheen-switch-number { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
+.sheen-light .sheen-switch-number, .sheen-light .sheen-switch-typed { color: rgba(17, 20, 28, 0.72); }
+.sheen-switch-typed { font-size: 13px; color: rgba(255, 255, 255, 0.76); }
+.sheen-previews { border-radius: 20px; }
+.sheen-shade.previews { border-radius: 20px; }
+.sheen-previews-row { padding: 6px; spacing: 2px; }
+.sheen-mini.small { width: 24px; height: 24px; border-radius: 12px; }
+.sheen-mini.small StIcon { icon-size: 13px; }
