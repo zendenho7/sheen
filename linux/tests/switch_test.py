@@ -85,7 +85,8 @@ class Updating(Case):
         super().setUp()
         self.author, self.checkout = self.home / "source", self.home / "checkout"
         self.git(self.home, "init", "-q", "-b", "main", str(self.author))
-        for part in [*switch.PARTS[1:], "windows"]:
+        for part in [*switch.PARTS[1:], "crates/core", "windows"]:
+            (self.author / part).parent.mkdir(exist_ok=True)
             (self.author / part).write_text("x")
         self.commit("first")
         self.git(self.home, "clone", "-q", str(self.author), str(self.checkout))
@@ -131,7 +132,9 @@ class Updating(Case):
 
     def test_a_change_for_windows_alone_is_no_update(self):
         self.update()
-        self.git(self.author, "commit", "-qm", "windows", "--allow-empty")
+        for part in "windows", "crates/core":
+            (self.author / part).write_text("new")
+        self.git(self.author, "commit", "-qam", "windows")
         self.assertEqual(json.loads(self.update("--check"))["changes"], [])
 
 
