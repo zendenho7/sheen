@@ -22,7 +22,7 @@ export const DEFAULTS = {
     accent: 'Teal', album: true, motion: 'Lively', swell: true,
     dockHides: true, everyScreen: true, previews: true,
     tileMusic: true, tileAgents: true, tileLimits: true, tileModel: true, tileComputer: true,
-    isleThin: true, isleAsk: true, isleMeet: true, isleCode: true, isleMusic: true, isleWork: true, isleRun: true, isleUse: true,
+    isleThin: true, isleAsk: true, isleMeet: true, isleCode: true, isleMusic: true, isleWork: true, isleRun: true, isleLoad: true, isleUse: true,
     isleMessage: true, isleShot: true, isleBuds: true, isleLevel: true,
     engine: 'Google', findFiles: true, recents: true,
     keySuper: true, keyClips: true, keySwitch: true,

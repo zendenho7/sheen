@@ -2,6 +2,7 @@
  * Opening what is not Sheen's: a program, a page of the system's settings, a file or an address.
  */
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 
 /** Opens the program with this id, or brings it forward. Says whether it is there. */
@@ -23,4 +24,16 @@ export function openAddress(uri) {
     } catch (error) {
         console.warn(`Sheen: nothing opens ${uri.split(':')[0]}: ${error.message}`);
     }
+}
+
+/** Opens the folder of a file, with the file chosen in it. */
+export function openFolderOf(uri) {
+    Gio.DBus.session.call('org.freedesktop.FileManager1', '/org/freedesktop/FileManager1', 'org.freedesktop.FileManager1', 'ShowItems',
+        new GLib.Variant('(ass)', [[uri], '']), null, Gio.DBusCallFlags.NONE, -1, null, (bus, result) => {
+            try {
+                bus.call_finish(result);
+            } catch (error) {
+                console.warn(`Sheen: the folder does not open: ${error.message}`);
+            }
+        });
 }

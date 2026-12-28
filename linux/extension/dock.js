@@ -58,11 +58,12 @@ export class Dock {
         this._accent = new Accent(folder);
         this._song = new Song();
         this._feed = new Feed(`${folder}/sheen-helper`);
+        this._shelf = new Shelf(folder);
         this._now = new Now({
+            shelf: this._shelf,
             song: this._song, feed: this._feed, folder, kept, settings: this._settings, todos: this._todos = new Todos(),
             seen: index => this._islands?.find(island => island.index === index)?.visible ?? true,
         });
-        this._shelf = new Shelf(folder);
         this._topBar = new TopBar();
         this._clips = new Clips(kept, () => this._settings.get('clips'));
         this._weather = new Weather(this._settings);

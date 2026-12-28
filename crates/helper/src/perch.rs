@@ -1,8 +1,9 @@
 //! Perch Studios: the models on this computer, how fast they write, and the graphics cards.
 //!
 //! Perch gives programs of its owner a key in a file, and sends its live state over a WebSocket: one picture, then what
-//! changed, each time it is asked for more. So it sends no faster than [`EVERY`], and nothing while the dock is hidden.
-use crate::feed::{Card, Link, News, Perch, Served, Serving};
+//! changed, each time it is asked for more. So it sends no faster than [`EVERY`]. While the dock is hidden there is only a
+//! glance at it now and then, which stays for as long as a model is downloaded: the island tells of that.
+use crate::feed::{Card, Download, Link, News, Perch, Served, Serving};
 use crate::sight::Sight;
 use crate::{socket, Tell};
 use serde_json::{json, Value};
@@ -15,10 +16,13 @@ use tungstenite::Message;
 const CONTRACT: &str = "2.0";
 const EVERY: Duration = Duration::from_secs(1);
 const RETRY: Duration = Duration::from_secs(4);
+/// How often it looks for downloads while the dock is hidden, and how often it asks how one goes.
+const GLANCE: Duration = Duration::from_secs(45);
+const UNSEEN: Duration = Duration::from_secs(3);
 /// Perch pings every 5 seconds.
 const SILENT: Duration = Duration::from_secs(15);
 /// What the dock reads of all that Perch sends.
-const KINDS: [&str; 7] = ["service", "machine", "readings", "model", "deployment", "instance", "open_call"];
+const KINDS: [&str; 8] = ["service", "machine", "readings", "model", "deployment", "instance", "open_call", "model_download"];
 
 struct Access {
     address: String,
@@ -37,7 +41,7 @@ fn access() -> Option<Access> {
 }
 
 pub(crate) fn follow(sight: &Sight, tell: &Tell) {
-    while sight.wait() {
+    while sight.wait_for(GLANCE) {
         let mut view = View::default();
         if stay(sight, tell, &mut view).is_err() && sight.rest(Duration::ZERO) {
             tell(News::Perch(Perch { link: Link::Away, ..Default::default() }));
@@ -46,19 +50,19 @@ pub(crate) fn follow(sight: &Sight, tell: &Tell) {
     }
 }
 
-/// Stays connected while the dock is seen.
+/// Stays connected while the dock is seen, or while something is downloaded.
 fn stay(sight: &Sight, tell: &Tell, view: &mut View) -> Result<(), tungstenite::Error> {
     let access = access().ok_or(tungstenite::Error::ConnectionClosed)?;
     let bearer = format!("Bearer {}", access.key);
     let headers = [("authorization", bearer.as_str()), ("perch-studios-contract", CONTRACT)];
     let mut line = socket::open(&format!("ws://{}/live", access.address), &headers, SILENT)?;
-    let (mut last, start) = (None, Instant::now());
+    let (mut last, mut busy, start) = (None, false, Instant::now());
     line.send(Message::text(json!({"seen": null}).to_string()))?;
     loop {
         let frame = match line.read()? {
             Message::Text(text) => serde_json::from_str::<Value>(&text).unwrap_or_default(),
             Message::Close(_) => return Err(tungstenite::Error::ConnectionClosed),
-            _ if !sight.rest(Duration::ZERO) => return Ok(()),
+            _ if !busy && !sight.rest(Duration::ZERO) => return Ok(()),
             _ => continue,
         };
         if frame["frame"] == "failed" {
@@ -66,11 +70,12 @@ fn stay(sight: &Sight, tell: &Tell, view: &mut View) -> Result<(), tungstenite::
         }
         view.take(&frame, start.elapsed().as_secs_f64());
         let shown = view.show();
+        busy = !shown.downloads.is_empty();
         if last.as_ref() != Some(&shown) {
             tell(News::Perch(shown.clone()));
             last = Some(shown);
         }
-        if !sight.rest(EVERY) {
+        if !sight.rest(EVERY) && !(busy && sight.wait_for(UNSEEN)) {
             return Ok(());
         }
         line.send(Message::text(json!({"seen": {"run": frame["run"], "number": frame["number"]}}).to_string()))?;
@@ -109,6 +114,7 @@ fn key_of(piece: &Value, gone: bool) -> Option<(String, String)> {
     let field = match (kind, gone) {
         ("service", _) => return Some((kind.into(), String::new())),
         ("readings", _) => "machine",
+        ("model_download", _) => "build",
         ("open_call", _) => "number",
         (_, true) => kind,
         (_, false) => "id",
@@ -149,7 +155,24 @@ impl View {
     }
 
     fn show(&self) -> Perch {
-        Perch { link: Link::Up, models: self.of("deployment").map(|d| self.served(d)).collect(), speed: self.speed.round(), cards: self.cards() }
+        Perch { link: Link::Up, models: self.of("deployment").map(|d| self.served(d)).collect(), speed: self.speed.round(), cards: self.cards(), downloads: self.downloads() }
+    }
+
+    /// Those that go on. One that was stopped or failed is Perch's to tell.
+    fn downloads(&self) -> Vec<Download> {
+        let goes = |d: &&Value| matches!(d["state"]["is"].as_str(), Some("getting" | "reconnecting" | "checking"));
+        let number = |v: &Value| v.as_u64().unwrap_or(0);
+        self.of("model_download")
+            .filter(goes)
+            .map(|d| Download {
+                id: d["build"].as_str().unwrap_or_default().into(),
+                name: d["name"].as_str().unwrap_or("A model").into(),
+                got: number(&d["got"]),
+                size: number(&d["size"]),
+                left: d["left"].as_f64().map(|ms| (ms / 1000.0).round() as u64),
+                checking: d["state"]["is"] == "checking",
+            })
+            .collect()
     }
 
     fn served(&self, deployment: &Value) -> Served {
@@ -212,7 +235,21 @@ mod tests {
         view.take(&picture(), 0.0);
         let card = Card { name: "RTX 5070 Ti".into(), used: 435_159_040, total: 17_094_934_528, celsius: Some(64.0), watts: Some(183.0) };
         let model = Served { id: "d1".into(), name: "Qwen4 35B".into(), state: Serving::Off, answering: false };
-        assert_eq!(view.show(), Perch { link: Link::Up, models: vec![model], speed: 0.0, cards: vec![card] });
+        assert_eq!(view.show(), Perch { link: Link::Up, models: vec![model], speed: 0.0, cards: vec![card], downloads: vec![] });
+    }
+
+    #[test]
+    fn a_model_on_its_way_is_told_until_it_is_here() {
+        let mut view = View::default();
+        view.take(&picture(), 0.0);
+        let on_its_way = |is: &str| json!({"kind": "model_download", "build": "b1", "model": "m", "name": "Qwen4 35B", "got": 7, "size": 28, "left": 90_000, "state": {"is": is}});
+        view.take(&json!({"frame": "changes", "set": [on_its_way("getting")], "removed": []}), 1.0);
+        assert_eq!(view.show().downloads, [Download { id: "b1".into(), name: "Qwen4 35B".into(), got: 7, size: 28, left: Some(90), checking: false }]);
+        view.take(&json!({"frame": "changes", "set": [on_its_way("stopped")], "removed": []}), 2.0);
+        assert_eq!(view.show().downloads, []);
+        view.take(&json!({"frame": "changes", "set": [on_its_way("getting")], "removed": []}), 3.0);
+        view.take(&json!({"frame": "changes", "set": [], "removed": [{"kind": "model_download", "build": "b1"}]}), 4.0);
+        assert_eq!(view.show().downloads, []);
     }
 
     #[test]

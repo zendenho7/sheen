@@ -206,6 +206,21 @@ pub struct Perch {
     /// Tokens written each second, over all models.
     pub speed: f64,
     pub cards: Vec<Card>,
+    /// Models on their way to this computer. Told also while the dock is hidden.
+    pub downloads: Vec<Download>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Download {
+    pub id: String,
+    pub name: String,
+    /// Bytes.
+    pub got: u64,
+    pub size: u64,
+    /// Seconds it still takes, when that is known.
+    pub left: Option<u64>,
+    /// All of it is here and is being compared with what it should be.
+    pub checking: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

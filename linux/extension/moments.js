@@ -3,13 +3,15 @@
  */
 
 /** What comes and goes by itself. It is told at once, whatever was chosen. */
-const PASSING = ['level', 'sent', 'message', 'shot', 'ran', 'due', 'limit', 'buds', 'update', 'over'];
+const PASSING = ['level', 'sent', 'message', 'shot', 'here', 'ran', 'due', 'limit', 'buds', 'update', 'over'];
 /** What waits for the person. It opens when it is new, and shrinks again over a window. */
 const WAITING = ['ask', 'meet'];
 /** What goes on. */
-const GOING = ['use', 'run', 'timer', 'music', 'working'];
+const GOING = ['use', 'run', 'timer', 'load', 'music', 'working'];
 /** What is worth a place beside the island while it tells something else. */
-const BESIDE = ['ask', 'meet', 'use', 'run', 'timer', 'music'];
+const BESIDE = ['ask', 'meet', 'use', 'run', 'timer', 'load', 'music'];
+/** What keeps to the place beside the island unless the person turns to it. */
+const ASIDE = 'load';
 
 /**
  * All there is to tell, the most urgent first: what just happened, what waits for the person, what goes
@@ -21,7 +23,8 @@ export function inOrder(there) {
 
 /** {first, beside}: what the island tells, and what stands beside it or null. `chosen` is what the person turned to. */
 export function pick(order, chosen) {
-    const first = PASSING.includes(order[0]) || !order.includes(chosen) ? order[0] : chosen;
+    const [top] = order.filter(kind => kind !== ASIDE);
+    const first = PASSING.includes(top) || !order.includes(chosen) ? top : chosen;
     return {first, beside: order.find(kind => kind !== first && BESIDE.includes(kind)) ?? null};
 }
 

@@ -187,6 +187,9 @@
 .sheen-isle-big .sheen-asked { font-size: 17px; margin: 0; }
 .sheen-isle-big .sheen-question { background-color: rgba(255, 255, 255, 0.09); }
 .sheen-isle-head { spacing: 12px; }
+.sheen-isle-load { spacing: 9px; }
+.sheen-isle-big .sheen-isle-icon { icon-size: 20px; }
+.sheen-beside-load { icon-size: 10px; color: #ffffff; }
 .sheen-dial { height: 48px; font-size: 12px; font-weight: 500; color: #ffffff; -sheen-mark: #6fdcc8; }
 .sheen-dial-face { spacing: 12px; }
 .sheen-dial-top { spacing: 7px; }

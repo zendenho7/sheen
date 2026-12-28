@@ -12,6 +12,7 @@ import {NotificationDestroyedReason, Urgency} from 'resource:///org/gnome/shell/
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Banners} from './banners.js';
+import {Downloads} from './downloads.js';
 import {NEARLY, tightest} from './figures.js';
 import {Headphones} from './headphones.js';
 import {Meetings} from './meetings.js';
@@ -34,7 +35,7 @@ const GET = 'https://github.com/zendenho7/sheen/releases/latest';
 /** What is told only while its setting is on. */
 const SWITCHES = {
     ask: 'isleAsk', meet: 'isleMeet', use: 'isleUse', run: 'isleRun', ran: 'isleRun', music: 'isleMusic', working: 'isleWork',
-    shot: 'isleShot', buds: 'isleBuds', limit: 'warn',
+    shot: 'isleShot', load: 'isleLoad', here: 'isleLoad', buds: 'isleBuds', limit: 'warn',
 };
 /** The icon GNOME gives its own message about a screenshot. */
 const SCREENSHOTS = 'screenshooter-symbolic';
@@ -87,7 +88,7 @@ export class Now extends EventEmitter {
      * `seen` says whether the island on a screen, given by index, can be seen. `folder` is where this version lies. What
      * has to go on while the screen is locked, and into a newer version, lives in `kept`: the timer, and what was sent away.
      */
-    constructor({song, feed, seen, folder, kept, settings, todos}) {
+    constructor({song, feed, seen, folder, kept, settings, todos, shelf}) {
         super();
         this.settings = settings;
         /** Where this version lies. */
@@ -105,9 +106,16 @@ export class Now extends EventEmitter {
         this._level = new Passing(changed, LEVEL, () => false);
         this._message = new Passing(changed, MESSAGE, () => held() || away());
         const news = () => new Passing(changed, NEWS, () => held() || away());
-        [this._limit, this._ran, this._buds, this._update, this._shot, this._due] = [...Array(6)].map(news);
+        [this._limit, this._ran, this._buds, this._update, this._shot, this._due, this._arrived] = [...Array(7)].map(news);
         this._sent = new Passing(changed, SENT, () => false);
         this._using = new Using(changed);
+        this._downloads = new Downloads(feed, changed, file => {
+            if (!settings.get('isleLoad'))
+                return;
+            if (file.uri)
+                shelf.keep(file.uri);
+            this._arrived.put(file);
+        });
         this._banners = new Banners({
             show: message => this._tell(message), level: value => this._level.put(value), seen,
             may: kind => settings.get(kind === 'level' ? 'isleLevel' : 'isleMessage'),
@@ -163,7 +171,7 @@ export class Now extends EventEmitter {
         this.disconnectAll();
         [this._clock, this.song, this.feed, this.settings, Main.screenshotUI].forEach(source => source.disconnectObject(this));
         this._banners.destroy();
-        [this._using, this._runs, this._meetings, this._headphones, this.updates].forEach(source => source.destroy());
+        [this._using, this._runs, this._meetings, this._headphones, this.updates, this._downloads].forEach(source => source.destroy());
         this.hush();
         if (this._stale)
             GLib.source_remove(this._stale);
@@ -176,7 +184,7 @@ export class Now extends EventEmitter {
         const there = {
             level: this._level.value, message: this._message.value, limit: this._limit.value,
             ran: this._ran.value, buds: this._buds.value, update: this._update.value, over: this.timer?.done,
-            shot: this._shot.value, due: this._due.value, sent: this._sent.value,
+            shot: this._shot.value, here: this._arrived.value, load: this.downloads.length, due: this._due.value, sent: this._sent.value,
             ask: this.asking.length, meet: this.meeting, use: this.using.length, run: this.runs.length, timer: this.timer && !this.timer.done,
             music: this.song.player?.playing || this.song.player && this._pause, working: this.working.length,
         };
@@ -237,6 +245,16 @@ export class Now extends EventEmitter {
         return this._shot.value;
     }
 
+    /** What is on its way here, as `downloads.js` has it. */
+    get downloads() {
+        return this._downloads.list;
+    }
+
+    /** {name, size, uri} of the download that is here now. */
+    get arrived() {
+        return this._arrived.value;
+    }
+
     /** The to-do that has just become due, as `todos.js` has it. */
     get due() {
         return this._due.value;
@@ -280,7 +298,7 @@ export class Now extends EventEmitter {
 
     /** Sends away all that is only told for a moment, for what the person asks to see. */
     hush() {
-        [this._level, this._sent, this._message, this._limit, this._ran, this._buds, this._update, this._shot, this._due].forEach(passing => passing.clear());
+        [this._level, this._sent, this._message, this._arrived, this._limit, this._ran, this._buds, this._update, this._shot, this._due].forEach(passing => passing.clear());
     }
 
     /** The island was opened: a newer version that is out by now shows its button there. */

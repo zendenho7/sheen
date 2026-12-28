@@ -9,6 +9,7 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {SETTLES, answers, questionText} from './agents.js';
+import {progressText, sizeText} from './arriving.js';
 import {Dial} from './dial.js';
 import {lengthText} from './figures.js';
 import {clockGone, clockLeft, codeIn, progress, untilText} from './moments.js';
@@ -124,6 +125,26 @@ const SMALL = {
             note.text = clockGone(Date.now() - run.began);
             showRun(run, ring);
         });
+    },
+    load({now}) {
+        const ring = new Ring(), title = text(), note = text('sheen-isle-time');
+        return face(row('sheen-isle-row', middle(ring), title, note), () => {
+            const [one, ...others] = now.downloads;
+            if (!one)
+                return;
+            title.text = others.length ? `${others.length + 1} downloads` : one.name;
+            note.text = one.part === null ? sizeText(one.got) : `${Math.floor(one.part * 100)}%`;
+            ring.show_part(one.part ?? 0);
+        });
+    },
+    here({now, show, folder}) {
+        const {name, size, uri} = now.arrived, said = lines(), then = go => () => {
+            now.away('arrived');
+            go(uri);
+        };
+        said.say(name, [sizeText(size), uri ? 'on the shelf' : 'ready in Perch Studios'].join(', '));
+        return face(row('sheen-isle-row tall news', picture('folder-download-symbolic'), said.actor,
+            ...uri ? [pill('Open', then(show), 'go'), fileKey('folder-symbolic', 'Show in folder', then(folder))] : [], dismiss(() => now.away('arrived'))));
     },
     ran({now}) {
         const {name, folder, began, ended, code} = now.ran, said = lines();
@@ -330,6 +351,22 @@ const BIG = {
             }
         });
     },
+    load({now}) {
+        const holder = column('sheen-isle-big list'), put = changing(holder);
+        let shown = [];
+        return face(holder, () => {
+            const all = now.downloads.slice(0, 4);
+            put(JSON.stringify(all.map(({id}) => id)), () => {
+                shown = all.map(() => ({said: lines(), meter: new Meter()}));
+                return shown.map(({said, meter}) => column('sheen-isle-load', row('sheen-isle-head', picture('folder-download-symbolic'), said.actor), meter));
+            });
+            all.forEach((one, i) => {
+                shown[i].said.say(one.name, progressText(one));
+                shown[i].meter.visible = one.part !== null;
+                shown[i].meter.show_part(one.part ?? 0);
+            });
+        });
+    },
     use({now}) {
         const holder = column('sheen-isle-big list'), put = changing(holder);
         return face(holder, () => {
@@ -414,7 +451,7 @@ export const grows = kind => kind in BIG;
 export const TABS = {
     ask: ['dialog-question-symbolic', 'Agents that need you'], use: ['audio-input-microphone-symbolic', 'What listens or watches'],
     meet: ['x-office-calendar-symbolic', 'Meeting'], run: ['utilities-terminal-symbolic', 'Commands'],
-    timer: ['alarm-symbolic', 'Timer'], music: ['folder-music-symbolic', 'Music'],
+    timer: ['alarm-symbolic', 'Timer'], load: ['folder-download-symbolic', 'Downloads'], music: ['folder-music-symbolic', 'Music'],
     working: ['system-run-symbolic', 'Agents at work'], rest: ['preferences-system-time-symbolic', 'Time'],
 };
 
@@ -435,6 +472,12 @@ export function makeBeside(kind, now) {
     if (kind === 'timer') {
         const ring = new Ring();
         return face(ring, () => now.timer && ring.show_part((now.timer.ends - Date.now()) / now.timer.all));
+    }
+    if (kind === 'load') {
+        const ring = new Ring(), holder = new St.Widget({layout_manager: new Clutter.BinLayout()});
+        [ring, new St.Icon({style_class: 'sheen-beside-load', icon_name: 'go-down-symbolic', x_align: CENTER, y_align: CENTER, x_expand: true, y_expand: true})]
+            .forEach(part => holder.add_child(part));
+        return face(holder, () => now.downloads[0] && ring.show_part(now.downloads[0].part ?? 0));
     }
     if (kind === 'run') {
         const ring = new Ring();

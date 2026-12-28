@@ -44,6 +44,9 @@ color-scheme='$([ "$scheme" = dark ] && echo prefer-dark || echo prefer-light)'
 picture-uri='file://${SHEEN_WALLPAPER:-/usr/share/backgrounds/ubuntu-wallpaper-d.png}'
 picture-uri-dark='file://${SHEEN_WALLPAPER:-/usr/share/backgrounds/ubuntu-wallpaper-d.png}'
 INI
+# Never the owner's own: the island tells what arrives there.
+mkdir -p "$home/downloads"
+echo "XDG_DOWNLOAD_DIR=\"$home/downloads\"" > "$XDG_CONFIG_HOME/user-dirs.dirs"
 export GSETTINGS_BACKEND=keyfile XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_SESSION_TYPE=wayland root script home
 export XDG_DATA_DIRS=/usr/local/share:/usr/share:/var/lib/snapd/desktop
 unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS

@@ -42,6 +42,11 @@ impl Sight {
         let state = self.changed.wait_while(self.state(), |s| !s.seen && !s.over);
         !state.unwrap_or_else(PoisonError::into_inner).over
     }
+    /// Waits until the dock is seen, or for so long. False when it is over.
+    pub fn wait_for(&self, time: Duration) -> bool {
+        let waited = self.changed.wait_timeout_while(self.state(), time, |s| !s.seen && !s.over);
+        !waited.unwrap_or_else(PoisonError::into_inner).0.over
+    }
     /// Waits for so long, or until the dock is hidden. Says whether it is still seen.
     pub fn rest(&self, time: Duration) -> bool {
         let state = self.state();

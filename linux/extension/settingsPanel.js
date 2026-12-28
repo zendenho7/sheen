@@ -131,7 +131,8 @@ class SheenSettingsPanel extends St.BoxLayout {
             title('Waits for you'), options(this._switch('isleAsk', 'An agent asks', 'Stays until you answer'), this._switch('isleMeet', 'Meetings', 'With a button to join'),
                 this._switch('isleCode', 'Login codes', 'One press copies them')),
             title('Goes on'), options(this._switch('isleMusic', 'Music'), this._switch('isleWork', 'Agents at work'),
-                this._switch('isleRun', 'Long commands', 'Anything you start with sheen run'), this._switch('isleUse', 'Microphone and camera in use')),
+                this._switch('isleRun', 'Long commands', 'Anything you start with sheen run'),
+                this._switch('isleLoad', 'Downloads', 'From your browser and Perch Studios; what has arrived goes on the shelf'), this._switch('isleUse', 'Microphone and camera in use')),
             title('Just happened'), options(this._switch('isleMessage', 'Messages', 'For six seconds; else GNOME shows them'), this._switch('isleShot', 'Screenshots', 'With what you can do with one'),
                 this._switch('isleBuds', 'Headphones'), this._switch('isleLevel', 'Volume and brightness'))].forEach(part => body.add_child(part));
     }

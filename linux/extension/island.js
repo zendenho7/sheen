@@ -17,7 +17,7 @@ import {TABS, grows, makeBeside, makeFace} from './faces.js';
 import {Ink} from './ink.js';
 import {Linger} from './linger.js';
 import {choices, inOrder, pick, shrinks} from './moments.js';
-import {openAddress} from './opening.js';
+import {openAddress, openFolderOf} from './opening.js';
 import {arrives, takes} from './pace.js';
 import {row} from './parts.js';
 import {Popup} from './popup.js';
@@ -39,7 +39,7 @@ const RUNS = 20;
 /** Where the shelf stands, from the top of the screen. Its window has a clear edge of its own. */
 const BELOW = FROM_EDGE + HEIGHT;
 /** These never change once they are told, so another one gets a face of its own. All other faces are refreshed. */
-const ONCE = ['sent', 'message', 'ran', 'limit', 'buds', 'update'];
+const ONCE = ['sent', 'message', 'here', 'ran', 'limit', 'buds', 'update'];
 /** How long it stays without the pointer, in milliseconds, and how far down the pointer still counts as on its way. */
 const LINGER = 900;
 const NEAR = 72;
@@ -92,6 +92,7 @@ export class Island {
                 now.away('meet');
             }),
             show: uri => this._away(() => openAddress(uri)),
+            folder: uri => this._away(() => openFolderOf(uri)),
             open: agent => this._away(() => now.feed.ask({ask: 'open', agent})),
         };
         this._leaving = new Linger(LINGER, () => this._near(), () => {
@@ -209,6 +210,11 @@ export class Island {
             const kind = this._besideKind;
             this._now.hush();
             this._chosen = kind;
+            // Of a download there is no more to see small than what the bubble says.
+            if (kind === 'load') {
+                this._grown = true;
+                this._settle();
+            }
             this.show();
         });
         /** Where its panels open: it stays while the island changes its size. */
@@ -273,7 +279,7 @@ export class Island {
         const grown = this._grown && grows(first);
         const thin = shrinks({first, covered: this._covered.yes && this._settings.get('isleThin'), called: this._called || grown, fresh: now.fresh});
         const tabs = grown && first !== 'dial' ? choices(order) : [];
-        const told = ONCE.includes(first) ? now[first] : null;
+        const told = ONCE.includes(first) ? first === 'here' ? now.arrived : now[first] : null;
         const key = thin ? 'line' : `${first} ${grown} ${tabs}`;
         if (key === this._key && told === this._told)
             this._refresh();

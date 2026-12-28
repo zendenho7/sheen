@@ -14,6 +14,8 @@ same(pick(['ask', 'music', 'rest'], null), {first: 'ask', beside: 'music'}, 'a q
 same(pick(['ask', 'music', 'rest'], 'music'), {first: 'music', beside: 'ask'}, 'what was chosen, and the question stays in sight');
 same(pick(['level', 'ask', 'rest'], 'rest'), {first: 'level', beside: 'ask'}, 'the volume is told at once');
 same(pick(['working', 'rest'], 'music'), {first: 'working', beside: null}, 'what was chosen has ended');
+same([pick(['load', 'rest'], null), pick(['load', 'music', 'rest'], null), pick(['load', 'rest'], 'load')],
+    [{first: 'rest', beside: 'load'}, {first: 'music', beside: 'load'}, {first: 'load', beside: null}], 'a download keeps beside the island until one turns to it');
 same(choices(['message', 'ask', 'rest']), ['ask', 'rest'], 'nobody turns to a message');
 
 const over = {first: 'music', covered: true, called: false, fresh: false};

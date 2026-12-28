@@ -15,7 +15,7 @@ export class Shelf {
         this._program = `${folder}/shelfWindow.js`;
         this._list = Gio.File.new_for_path(`${GLib.get_user_state_dir()}/sheen/shelf.json`);
         GLib.mkdir_with_parents(this._list.get_parent().get_path(), 0o700);
-        Main.screenshotUI.connectObject('screenshot-taken', (_ui, file) => file && this._keep(file), this);
+        Main.screenshotUI.connectObject('screenshot-taken', (_ui, file) => file && this.keep(file.get_uri()), this);
         global.display.connectObject('window-created', (_display, window) => {
             if (this._client?.owns_window(window))
                 this._dress(window);
@@ -63,8 +63,9 @@ export class Shelf {
         window.connect('shown', place);
     }
 
-    _keep(file) {
-        const uris = addFiles(readShelf(this._list), [file.get_uri()]);
+    /** Puts the file at this address in front. */
+    keep(uri) {
+        const uris = addFiles(readShelf(this._list), [uri]);
         this._list.replace_contents_bytes_async(new TextEncoder().encode(JSON.stringify(uris)), null, false,
             Gio.FileCreateFlags.PRIVATE, null, null);
     }
