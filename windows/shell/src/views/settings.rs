@@ -328,6 +328,7 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr("Goes on"));
             l.toggle(tr("Music"), "", cfg.alerts.music, |c| c.alerts.music ^= true);
             l.toggle(tr("Long commands"), tr("Anything you start with “sheen run” in a terminal"), cfg.alerts.runs, |c| c.alerts.runs ^= true);
+            l.toggle(tr("Downloads"), tr("What has arrived waits in the clipboard, to be dragged on"), cfg.alerts.downloads, |c| c.alerts.downloads ^= true);
             l.toggle(tr("Microphone and camera in use"), "", cfg.alerts.in_use, |c| c.alerts.in_use ^= true);
             l.section(tr("Just happened"));
             l.toggle(tr("Do not disturb"), tr("New ones wait quietly in the home panel"), cfg.alerts.do_not_disturb, |c| c.alerts.do_not_disturb ^= true);

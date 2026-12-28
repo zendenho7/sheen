@@ -5,7 +5,7 @@ param([string]$exe, [string]$out)
 New-Item -ItemType Directory -Force $out | Out-Null
 $exe = (Resolve-Path $exe).Path
 $wrong = 0
-$views = 'bar', 'home', 'dial', 'dial-runs', 'level', 'windows-loud', 'shelf', 'quick', 'agents', 'agents-unpaired', 'widget-music', 'widget-computer', 'widget-ai', 'widget-github', 'weather', 'start', 'search', 'clips',
+$views = 'bar', 'home', 'dial', 'dial-runs', 'loads', 'level', 'windows-loud', 'shelf', 'quick', 'agents', 'agents-unpaired', 'widget-music', 'widget-computer', 'widget-ai', 'widget-github', 'weather', 'start', 'search', 'clips',
     'welcome0', 'welcome1', 'welcome2', 'offer', 'update', 'settings-general', 'settings-look', 'settings-bar', 'settings-island', 'settings-search', 'settings-keys', 'settings-starling',
     'settings-privacy', 'settings-about', 'pill-agent', 'pill-timer', 'pill-music'
 foreach ($theme in 'dark', 'light') {

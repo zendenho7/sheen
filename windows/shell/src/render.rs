@@ -90,6 +90,11 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     Some(vec![match name {
         "bar" => return Some(vec![]),
         "home" => What::Home,
+        "loads" => {
+            let load = |name: Option<&str>, got, speed| os::downloads::Download { name: name.map(String::from), got, speed };
+            st.loads = vec![load(Some("qwen4-35b-q6.gguf"), 12_400_000_000, 38_000_000), load(None, 81_000_000, 2_100_000)];
+            What::Loads
+        }
         "dial" | "dial-runs" => {
             if name == "dial-runs" {
                 st.timer = Some(Timer { total: 1500, ends: Instant::now() + Duration::from_secs(1112), paused: None, focus: true });

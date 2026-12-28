@@ -283,10 +283,11 @@ pub struct Alerts {
     pub agents: Agents,
     /// Screenshots wait in the pill for a moment, to be dragged somewhere.
     pub shots: bool,
-    /// What the pill tells while it goes on: music, who listens or watches, and commands begun with `sheen run`.
+    /// What the pill tells while it goes on: music, who listens or watches, commands begun with `sheen run`, and downloads.
     pub music: bool,
     pub in_use: bool,
     pub runs: bool,
+    pub downloads: bool,
     pub muted: Vec<String>,
 }
 
@@ -396,7 +397,7 @@ impl Default for SearchCfg {
 }
 impl Default for Alerts {
     fn default() -> Self {
-        Self { do_not_disturb: false, in_pill: true, codes: true, seconds: 6, agents: Agents::Needed, shots: true, music: true, in_use: true, runs: true, muted: vec![] }
+        Self { do_not_disturb: false, in_pill: true, codes: true, seconds: 6, agents: Agents::Needed, shots: true, music: true, in_use: true, runs: true, downloads: true, muted: vec![] }
     }
 }
 impl Default for Games {

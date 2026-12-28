@@ -28,6 +28,8 @@ pub enum What {
     Home,
     /// The timer, to be set or turned.
     Dial,
+    /// What a browser is getting.
+    Loads,
     Start,
     Code,
     /// What was copied, to choose from.
@@ -283,6 +285,8 @@ pub enum To {
     Sender,
     Update,
     Agents,
+    /// The folder of this file.
+    Folder(String),
 }
 
 /// What is known about new versions.
@@ -347,6 +351,8 @@ pub enum Pill {
     /// Somebody listens or watches.
     InUse,
     Runs,
+    /// Only ever in the bubble.
+    Loads,
     Volume,
     Toast,
     Shot,
@@ -399,6 +405,7 @@ pub struct State {
     pub in_use: os::privacy::InUse,
     /// The oldest first.
     pub runs: Vec<Running>,
+    pub loads: Vec<os::downloads::Download>,
 
     pub stats: os::stats::Stats,
     pub cpu: VecDeque<f32>,
@@ -500,6 +507,7 @@ impl State {
             plans: vec![],
             in_use: Default::default(),
             runs: vec![],
+            loads: vec![],
             stats: Default::default(),
             cpu: Default::default(),
             traffic: Default::default(),
@@ -657,7 +665,7 @@ impl State {
         } else if self.code.as_ref().is_some_and(|c| c.until > now) {
             Pill::Code
         } else {
-            self.lasting().into_iter().next().unwrap_or(Pill::Idle)
+            self.lasting().into_iter().find(|p| *p != Pill::Loads).unwrap_or(Pill::Idle)
         }
     }
     /// What the bubble beside the pill shows: the first of what goes on that the pill has no room for.
@@ -677,6 +685,7 @@ impl State {
         v.extend((tell.in_use && self.cfg.bar.apart() && !(self.in_use.microphone.is_empty() && self.in_use.camera.is_empty())).then_some(Pill::InUse));
         v.extend(self.timer.as_ref().map(|_| Pill::Timer));
         v.extend((tell.runs && !self.runs.is_empty()).then_some(Pill::Runs));
+        v.extend((tell.downloads && !self.loads.is_empty()).then_some(Pill::Loads));
         v.extend(song.filter(|t| t.playing).map(|_| Pill::Media));
         v.extend(next);
         v.extend((!waits && !busy.is_empty()).then_some(Pill::Agents));

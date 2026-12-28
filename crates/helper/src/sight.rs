@@ -38,6 +38,7 @@ impl Sight {
     }
 
     /// Waits until the dock is seen. False when it is over.
+    #[cfg(unix)]
     pub fn wait(&self) -> bool {
         let state = self.changed.wait_while(self.state(), |s| !s.seen && !s.over);
         !state.unwrap_or_else(PoisonError::into_inner).over

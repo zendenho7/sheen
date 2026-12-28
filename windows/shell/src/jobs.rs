@@ -29,6 +29,7 @@ pub enum Msg {
     Screens(Vec<os::power::Screen>),
     Schemes((Option<os::power::Mode>, Vec<os::power::Plan>)),
     InUse(os::privacy::InUse),
+    Download(os::downloads::Told),
     Notes(os::notify::Event),
     Tray(os::tray::Event),
     Windows(os::wins::Change),

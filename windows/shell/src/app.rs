@@ -361,6 +361,7 @@ impl App {
         // Everything else arrives while the bar is already there.
         wins::watch(a.link.post(Msg::Windows));
         os::privacy::watch(a.link.post(Msg::InUse));
+        os::downloads::watch(a.link.post(Msg::Download));
         os::apps::watch(a.link.post(|()| Msg::AppsChanged));
         a.refresh_apps();
         a.wallpaper();
@@ -994,6 +995,7 @@ impl App {
                 st.in_use = v;
                 self.dirty |= topic::PRIVACY;
             }
+            Msg::Download(d) => self.download(d),
             Msg::Notes(e) => self.notes(e),
             Msg::Tray(e) => self.tray(e),
             Msg::Windows(wins::Change::List) => self.after(Tick::Windows, 40),
@@ -2073,6 +2075,27 @@ impl App {
         if let Some(t) = &mut self.st.toast {
             t.to = To::Update;
             t.until += Duration::from_secs(6);
+        }
+    }
+    fn download(&mut self, d: os::downloads::Told) {
+        match d {
+            os::downloads::Told::Coming(list) => {
+                self.st.loads = list;
+                self.dirty |= topic::PILL;
+            }
+            os::downloads::Told::Here(path, size) if self.st.cfg.alerts.downloads => {
+                let path = path.to_string_lossy().into_owned();
+                self.keep(StashKind::Files(vec![path.clone()]));
+                self.dirty |= topic::LISTS;
+                if !self.quiet() {
+                    let name = path.rsplit('\\').next().unwrap_or(&path).to_string();
+                    self.say(&name, &format!("{} · {}", crate::ui::bytes(size), tr("Show in folder")));
+                    if let Some(t) = &mut self.st.toast {
+                        t.to = To::Folder(path);
+                    }
+                }
+            }
+            os::downloads::Told::Here(..) => {}
         }
     }
     pub fn look_for_update(&mut self) {

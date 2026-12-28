@@ -145,6 +145,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
                         To::Sender => Act::NoteOpen(t.note.id),
                         To::Update => Act::Open(What::Update),
                         To::Agents => Act::Open(What::Widget(Island::Agents)),
+                        To::Folder(p) => Act::Reveal(p.clone()),
                     },
                 )
             }
@@ -182,6 +183,7 @@ fn told(st: &State, p: &Pill) -> Option<(String, Act)> {
         Pill::InUse => (in_use(st)?.1, Act::Toggle(What::Quick(Quick::Main))),
         Pill::Timer => (tr("Timer").into(), Act::Toggle(What::Dial)),
         Pill::Runs => (st.runs.first()?.name.clone(), Act::Toggle(What::Home)),
+        Pill::Loads => (tr("Downloads").into(), Act::Toggle(What::Loads)),
         _ => return None,
     })
 }
@@ -874,6 +876,10 @@ fn bubble(f: &mut Flow, st: &State) {
             f.add(h, |ui, r| ui.p.ring(r.cx(), r.cy(), 9.0, 3.0, left, c.accent, c.track))
         }
         Some(Pill::Runs) => f.add(h, |ui, r| ui.p.icon(g::PROMPT, r, 14.0, c.accent)),
+        Some(Pill::Loads) => f.add(h, |ui, r| {
+            ui.p.ring(r.cx(), r.cy(), 11.0, 2.5, 0.0, c.accent, c.track);
+            ui.p.icon(g::DOWNLOAD, r, 11.0, c.accent)
+        }),
         Some(Pill::Media) => {
             let Some(t) = &st.track else { return };
             f.add(h, |ui, r| cover(ui, t, r.center(24.0, 24.0), 12.0))
@@ -888,7 +894,7 @@ fn line_color(st: &State, c: &Palette) -> Color {
         c.warn
     } else if !st.in_use.microphone.is_empty() || !st.in_use.camera.is_empty() {
         c.bad
-    } else if st.timer.is_some() || !st.runs.is_empty() || works(|a| a.phase == Phase::Working) {
+    } else if st.timer.is_some() || !st.runs.is_empty() || !st.loads.is_empty() || works(|a| a.phase == Phase::Working) {
         c.accent
     } else {
         sheen_core::color::rgb(0x788092)
@@ -975,7 +981,7 @@ fn pill(f: &mut Flow, st: &State) {
             }
             f.gap(16.0);
         }
-        Pill::InUse => {}
+        Pill::InUse | Pill::Loads => {}
         Pill::Timer => {
             let Some(t) = &st.timer else { return };
             let left = t.left().as_secs_f32();
