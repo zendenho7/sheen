@@ -51,11 +51,8 @@ class SheenGlassEffect extends Shell.GLSLEffect {
 
 export const Glass = GObject.registerClass(
 class SheenGlass extends St.Widget {
-    /**
-     * `radius` is in pixels. With `windows`, those open now show through as well as the wallpaper,
-     * which draws each a second time: only for what is open for a short time.
-     */
-    constructor({radius, windows = false}) {
+    /** `radius` is in pixels, `monitor` the screen it is on. Only the wallpaper shows through at first. */
+    constructor({radius, monitor}) {
         super({x_expand: true, y_expand: true, clip_to_allocation: true});
         this._effect = new GlassEffect();
         this.add_effect(this._effect);
@@ -67,13 +64,34 @@ class SheenGlass extends St.Widget {
         this._world = new Clutter.Actor();
         this._blurred.add_child(this._world);
         this._wallpaper = new Background.BackgroundManager({
-            container: this._world, monitorIndex: Main.layoutManager.primaryIndex, controlPosition: true,
+            container: this._world, monitorIndex: monitor.index, controlPosition: true,
         });
-        if (windows) {
-            global.get_window_actors().filter(actor => actor.visible).forEach(source =>
-                this._world.add_child(new Clutter.Clone({source, x: source.x, y: source.y})));
-        }
+        this._windows = new Clutter.Actor();
+        this._world.add_child(this._windows);
         this.connect('destroy', () => this._wallpaper.destroy());
+    }
+
+    /**
+     * Whether windows show through too, as they move, open and close. Each is drawn a second time
+     * for it, so ask for it only while the glass can be seen.
+     */
+    showWindows(yes) {
+        global.display.disconnectObject(this);
+        if (yes)
+            global.display.connectObject('restacked', () => this._copyWindows(), this);
+        this._windows.destroy_all_children();
+        if (yes)
+            this._copyWindows();
+    }
+
+    _copyWindows() {
+        this._windows.destroy_all_children();
+        for (const source of global.get_window_actors()) {
+            const copy = new Clutter.Clone({source});
+            copy.add_constraint(new Clutter.BindConstraint({source, coordinate: Clutter.BindCoordinate.POSITION}));
+            source.bind_property('visible', copy, 'visible', GObject.BindingFlags.SYNC_CREATE);
+            this._windows.add_child(copy);
+        }
     }
 
     /** The glass takes the size it is given. The wallpaper in it must not ask for more. */

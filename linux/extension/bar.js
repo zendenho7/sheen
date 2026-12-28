@@ -1,0 +1,278 @@
+/**
+ * The dock on one screen: the apps, how they swell under the pointer, and the live tiles.
+ *
+ * It floats over the windows and takes no room from them. It is away until the pointer is pushed
+ * against the bottom edge, and leaves a moment after the pointer does. Start at `Bar`.
+ */
+import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
+import Shell from 'gi://Shell';
+import St from 'gi://St';
+import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {AppIcon, SIZE, Slot, drawing} from './appIcon.js';
+import {Edge} from './edge.js';
+import {Glass} from './glass.js';
+import {MusicPanel} from './musicPanel.js';
+import {MusicTile} from './musicTile.js';
+import {paletteNow} from './palette.js';
+import {Popup} from './popup.js';
+
+const SPOTIFY = 'spotify_spotify.desktop';
+const HEIGHT = 78;
+const FROM_EDGE = 14;
+const RADIUS = 27;
+const PADDING = 11;
+const SPACING = 8;
+/** How much the icon under the pointer grows, and how far its neighbours feel it. */
+const SWELL = 0.46;
+const REACH = 150;
+/** How long it stays without the pointer, in milliseconds: enough to come over from a corner. */
+const LINGER = 500;
+
+export class Bar {
+    /** `song` is shared by all bars. `folder` is where the extension is installed. */
+    constructor(monitor, song, folder) {
+        this._monitor = monitor;
+        this._song = song;
+        this._folder = folder;
+        this._icons = [];
+        this._pointer = null;
+        this._lastPointer = 0;
+        this._shown = false;
+        this._leaving = 0;
+        this._popup = new Popup(monitor, () => this._settle());
+        this._build();
+        this._edge = new Edge(monitor, () => this.show());
+        this.fill();
+    }
+
+    destroy() {
+        // Taking it apart moves the pointer off it, which must not start the wait to leave.
+        this._shown = false;
+        this._edge.destroy();
+        this._stay();
+        this._popup.close(true);
+        this._frames.stop();
+        this._icons = [];
+        Main.layoutManager.removeChrome(this._ground);
+        this._ground.destroy();
+        this._name.destroy();
+    }
+
+    /** Slides it in. */
+    show() {
+        if (Main.overview.visible)
+            return;
+        if (!this._shown) {
+            this._shown = true;
+            if (!this._ground.visible) {
+                this._ground.show();
+                this._bar.translation_y = HEIGHT + FROM_EDGE;
+                this._glass.showWindows(true);
+                this._place();
+            }
+            this._bar.ease({translation_y: 0, duration: 280, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+        }
+        this._settle();
+    }
+
+    /** Slides it out, with whatever is open on it. */
+    hide() {
+        this._stay();
+        if (!this._shown)
+            return;
+        this._shown = false;
+        this._popup.close();
+        this._name.opacity = 0;
+        this._bar.ease({
+            translation_y: HEIGHT + FROM_EDGE, duration: 200, mode: Clutter.AnimationMode.EASE_IN_CUBIC,
+            onComplete: () => {
+                this._ground.hide();
+                this._glass.showWindows(false);
+                this._frames.stop();
+                this._pointer = null;
+                this._icons.forEach(icon => icon.swell(1));
+            },
+        });
+    }
+
+    /** Leaves in a moment, unless the pointer is on it by then or something of it is open. */
+    _settle() {
+        this._stay();
+        if (!this._shown)
+            return;
+        this._leaving = GLib.timeout_add(GLib.PRIORITY_DEFAULT, LINGER, () => {
+            this._leaving = 0;
+            this._ground.sync_hover();
+            if (!this._ground.hover && !this._popup.isOpen && !this._icons.some(icon => icon.menuOpen))
+                this.hide();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _stay() {
+        if (this._leaving)
+            GLib.source_remove(this._leaving);
+        this._leaving = 0;
+    }
+
+    _build() {
+        // The strip between the dock and the edge, as wide as the screen. The pointer arrives there.
+        this._ground = new St.Widget({
+            name: 'sheenGround', reactive: true, track_hover: true, visible: false,
+            layout_manager: new Clutter.FixedLayout(), width: this._monitor.width, height: FROM_EDGE,
+        });
+        this._ground.connect('notify::hover', () => this._ground.hover ? this.show() : this._settle());
+        this._bar = new St.Widget({
+            name: 'sheenDock', style_class: 'sheen-dock', reactive: true, height: HEIGHT,
+            layout_manager: new Clutter.BinLayout(),
+        });
+        this._ground.add_child(this._bar);
+        this._shade = new St.Widget({style_class: 'sheen-shade', x_expand: true, y_expand: true});
+        this._glass = new Glass({radius: RADIUS, monitor: this._monitor});
+        this._row = new St.BoxLayout({style_class: 'sheen-row', y_align: Clutter.ActorAlign.END});
+        [this._shade, this._glass, this._row].forEach(part => this._bar.add_child(part));
+
+        this._apps = new St.BoxLayout({style_class: 'sheen-apps', reactive: true, track_hover: true});
+        this._row.add_child(this._apps);
+        this._row.add_child(new St.Widget({style_class: 'sheen-line', y_align: Clutter.ActorAlign.CENTER}));
+        this._music = new MusicTile(this._song, () => this._openSpotify());
+        this._music.connect('clicked', () => this._popup.toggle(this._music, () => new MusicPanel(this._song)));
+        this._row.add_child(this._music);
+
+        this._name = new St.Label({style_class: 'sheen-name', opacity: 0});
+        Main.layoutManager.uiGroup.add_child(this._name);
+        Main.layoutManager.addChrome(this._ground);
+        this._ground.set_position(this._monitor.x, this._monitor.y + this._monitor.height - FROM_EDGE);
+
+        this._apps.connect('captured-event', (_actor, event) => {
+            if (event.type() === Clutter.EventType.MOTION) {
+                this._pointer = this._lastPointer = event.get_coords()[0];
+                this._animate();
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
+        this._apps.connect('notify::hover', () => {
+            if (this._apps.hover)
+                return;
+            this._pointer = null;
+            this._animate();
+        });
+        this._frames = new Clutter.Timeline({actor: this._bar, duration: 1000, repeat_count: -1});
+        this._frames.connect('new-frame', () => this._step());
+        this.dress();
+    }
+
+    /** Takes the colours of GNOME's dark or light setting. */
+    dress() {
+        const {name, tint, rim} = paletteNow();
+        for (const part of [this._bar, this._name]) {
+            part.remove_style_class_name('sheen-dark');
+            part.remove_style_class_name('sheen-light');
+            part.add_style_class_name(name);
+        }
+        this._glass.colour(tint, rim);
+    }
+
+    /** Shows the favourites, then what else runs. Icons that stay are kept, so nothing flickers. */
+    fill() {
+        const favourites = AppFavorites.getAppFavorites().getFavorites();
+        const running = Shell.AppSystem.get_default().get_running().filter(app => !favourites.includes(app));
+        const wanted = [...favourites, ...running];
+        const kept = new Map(this._icons.filter(icon => icon.app).map(icon => [icon.app.get_id(), icon]));
+        const grid = this._icons.find(icon => !icon.app) ?? this._gridButton();
+        const next = wanted.map(app => {
+            const icon = kept.get(app.get_id()) ?? this._watch(new AppIcon(app, this._folder, () => this._settle()));
+            kept.delete(app.get_id());
+            return icon;
+        });
+        kept.forEach(icon => icon.destroy());
+        this._icons = [...next, grid];
+        this._icons.forEach((icon, index) => {
+            if (!icon.get_parent())
+                this._apps.add_child(icon);
+            this._apps.set_child_at_index(icon, index);
+        });
+        this._place();
+    }
+
+    _gridButton() {
+        const button = this._watch(new Slot('All apps', drawing(this._folder, 'apps')));
+        button.connect('clicked', () => Main.overview.showApps());
+        return button;
+    }
+
+    _watch(icon) {
+        icon.track_hover = true;
+        icon.connect('notify::hover', () => this._tell(icon));
+        icon.connect('destroy', () => this._name.opacity = 0);
+        return icon;
+    }
+
+    _tell(icon) {
+        this._told = icon.hover ? icon : this._told === icon ? null : this._told;
+        if (this._told)
+            this._name.text = this._told.title;
+        this._name.ease({opacity: this._told ? 255 : 0, duration: 110, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        this._placeName();
+    }
+
+    _placeName() {
+        if (!this._told)
+            return;
+        const [x, y] = this._told.get_transformed_position();
+        const [, width] = this._name.get_preferred_width(-1);
+        const [, height] = this._name.get_preferred_height(-1);
+        this._name.set_position(Math.round(x + this._told.width / 2 - width / 2),
+            Math.round(y - SIZE * (this._told.scale - 1) - height - 12));
+    }
+
+    _animate() {
+        if (!this._frames.is_playing())
+            this._frames.start();
+    }
+
+    /** One frame of swelling: each icon moves a part of the way to the size it should have. */
+    _step() {
+        let moving = false;
+        const start = this._restingLeft() + PADDING;
+        this._icons.forEach((icon, index) => {
+            const middle = start + index * (SIZE + SPACING) + SIZE / 2;
+            const near = this._pointer === null ? 1 : Math.min(1, Math.abs(this._pointer - middle) / REACH);
+            const wanted = 1 + SWELL * (Math.cos(near * Math.PI) + 1) / 2;
+            const rest = wanted - icon.scale;
+            if (Math.abs(rest) > 0.002)
+                moving = true;
+            icon.swell(Math.abs(rest) > 0.002 ? icon.scale + rest * 0.28 : wanted);
+        });
+        this._place();
+        this._placeName();
+        if (!moving)
+            this._frames.stop();
+    }
+
+    _growth() {
+        return this._icons.reduce((sum, icon) => sum + (icon.scale - 1) * SIZE, 0);
+    }
+
+    _restingLeft() {
+        const monitor = this._monitor;
+        const [, width] = this._row.get_preferred_width(-1);
+        return monitor.x + (monitor.width - (width - this._growth())) / 2;
+    }
+
+    /** Puts the dock so that the spot under the pointer stays under it while the icons swell. */
+    _place() {
+        const left = this._restingLeft();
+        const at = (this._lastPointer - left - PADDING) / (SIZE + SPACING);
+        const before = this._icons.reduce((sum, icon, index) =>
+            sum + (icon.scale - 1) * SIZE * Math.max(0, Math.min(1, at - index)), 0);
+        this._bar.set_position(Math.round(left - before) - this._monitor.x, -HEIGHT);
+        this._glass.follow();
+    }
+
+    _openSpotify() {
+        Shell.AppSystem.get_default().lookup_app(SPOTIFY)?.activate();
+    }
+}

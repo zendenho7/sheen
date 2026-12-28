@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs Sheen in a GNOME desktop of its own, without a screen, and then the script given.
 # It has its own bus, settings and files, so the real desktop stays as it is.
-#   tools/desktop <script.sh> [dark|light]
+#   [SHEEN_SCREENS=2] tools/desktop <script.sh> [dark|light]
 # The script gets `js '<code>'` (runs in the desktop) and `shot <file.png>`.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -49,7 +49,7 @@ unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS
 # The way the owner does it, from the state GNOME leaves behind after a crash.
 dbus-run-session -- bash -c '"$root/tools/switch" install && "$root/tools/switch" on' >&2
 timeout 150 dbus-run-session -- bash -c '
-gnome-shell --mode=ubuntu --headless --wayland --no-x11 --wayland-display sheen-test --virtual-monitor 1920x1080 > "$home/shell.log" 2>&1 &
+gnome-shell --mode=ubuntu --headless --wayland --no-x11 --wayland-display sheen-test $(printf -- "--virtual-monitor 1920x1080 %.0s" $(seq "${SHEEN_SCREENS:-1}")) > "$home/shell.log" 2>&1 &
 shell=$!
 js() { gdbus call --session --timeout 10 --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval "$1"; }
 shot() { gdbus call --session --timeout 20 --dest org.gnome.Shell.Screenshot --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot false false "$1"; }

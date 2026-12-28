@@ -26,7 +26,10 @@ If the desktop misbehaves, press Ctrl+Alt+F3, log in, run `linux/tools/switch of
   middle button, or Ctrl and a click, opens another window. A right click has the rest.
 - **Music:** play and next are on the tile. A click elsewhere on it opens the panel, with the cover,
   the place in the song, shuffle, repeat and volume. Without Spotify it follows another player.
-- The dock keeps its room free, so windows end above it. It hides for full screen and in the overview.
+- **Showing it:** push the pointer against the bottom of any screen, and the dock slides in over your
+  windows. It leaves a moment after the pointer does, and takes no room, so windows use the full
+  height. It stays away in full screen, in the overview, and while you drag something.
+- A screen with another one right below it has no dock, because the pointer passes through there.
 
 The wallpapers in `design/wallpapers/` are drawn for it, one for dark and one for light:
 

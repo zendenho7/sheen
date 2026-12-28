@@ -93,9 +93,11 @@ function pictureOf(app, folder) {
 
 export const AppIcon = GObject.registerClass(
 class SheenAppIcon extends Slot {
-    constructor(app, folder) {
+    /** Calls `menuClosed` each time its menu has closed. */
+    constructor(app, folder, menuClosed) {
         super(app.get_name(), pictureOf(app, folder));
         this.app = app;
+        this._menuClosed = menuClosed;
         app.connectObject('notify::state', () => this._mark(), 'windows-changed', () => this._mark(), this);
         this._mark();
         this.connect('clicked', (_button, which) => this._click(which));
@@ -107,6 +109,10 @@ class SheenAppIcon extends Slot {
         });
         this.connect('popup-menu', () => this._openMenu());
         this.connect('destroy', () => this._menu?.destroy());
+    }
+
+    get menuOpen() {
+        return !!this._menu?.isOpen;
     }
 
     _mark() {
@@ -134,6 +140,11 @@ class SheenAppIcon extends Slot {
         if (!this._menu) {
             this._menu = new AppMenu(this, St.Side.BOTTOM, {favoritesSection: true, showSingleWindows: true});
             this._menu.setApp(this.app);
+            this._menu.connect('open-state-changed', (_menu, open) => {
+                // Returning true would keep the menu's manager from hearing of it.
+                if (!open)
+                    this._menuClosed();
+            });
             Main.uiGroup.add_child(this._menu.actor);
             this._menus = new PopupMenu.PopupMenuManager(this);
             this._menus.addMenu(this._menu);

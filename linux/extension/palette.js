@@ -5,7 +5,7 @@
  */
 import St from 'gi://St';
 
-const DARK = {name: 'sheen-dark', tint: [0.12, 0.135, 0.19, 0.42], rim: 0.24};
+const DARK = {name: 'sheen-dark', tint: [0.1, 0.115, 0.165, 0.68], rim: 0.24};
 const LIGHT = {name: 'sheen-light', tint: [1, 1, 1, 0.55], rim: 0.4};
 
 /** The palette that fits GNOME's light or dark setting now. */

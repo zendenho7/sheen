@@ -21,7 +21,7 @@
 .sheen-tile-row { spacing: 9px; padding: 0 6px 0 8px; }
 .sheen-music-tile { width: 296px; }
 .sheen-tile-title { font-size: 13.5px; font-weight: 600; }
-.sheen-tile-note { font-size: 12px; color: rgba(255, 255, 255, 0.72); }
+.sheen-tile-note { font-size: 12px; color: rgba(255, 255, 255, 0.82); }
 .sheen-light .sheen-tile-note { color: rgba(17, 20, 28, 0.74); }
 .sheen-cover-small { width: 40px; height: 40px; border-radius: 10px; background-size: cover; background-color: #1fae5a; }
 .sheen-mini { width: 32px; height: 40px; border-radius: 10px; padding: 0; border: none; background-color: transparent; color: inherit; transition-duration: 140ms; }

@@ -15,8 +15,15 @@ const GAP = 14;
 const RADIUS = 28;
 
 export class Popup {
-    constructor() {
+    /** `closed` is called each time the panel starts to close. */
+    constructor(monitor, closed) {
+        this._monitor = monitor;
+        this._closed = closed;
         this._overlay = null;
+    }
+
+    get isOpen() {
+        return !!this._overlay;
     }
 
     /** Opens `makeContent()` above `anchor`, or closes the panel when it is open already. */
@@ -40,6 +47,7 @@ export class Popup {
             overlay.destroy();
             return;
         }
+        this._closed();
         this._panel.ease({
             scale_x: 0.86, scale_y: 0.8, opacity: 0, duration: 150,
             mode: Clutter.AnimationMode.EASE_IN_QUAD,
@@ -48,7 +56,7 @@ export class Popup {
     }
 
     _open(anchor, content) {
-        const monitor = Main.layoutManager.primaryMonitor;
+        const monitor = this._monitor;
         const overlay = new St.Widget({
             reactive: true, can_focus: true, x: monitor.x, y: monitor.y, width: monitor.width, height: monitor.height,
         });
@@ -57,7 +65,8 @@ export class Popup {
         });
         const {tint, rim, name} = paletteNow();
         panel.add_style_class_name(name);
-        const glass = new Glass({radius: RADIUS, windows: true});
+        const glass = new Glass({radius: RADIUS, monitor});
+        glass.showWindows(true);
         glass.colour(tint, rim);
         panel.add_child(glass);
         panel.add_child(content);
