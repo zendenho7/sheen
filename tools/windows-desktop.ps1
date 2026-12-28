@@ -208,9 +208,9 @@ Rename-Item $part 'tide tables.zip'; Start-Sleep 2; Shot 'download-here'
 $stash = Join-Path $env:LOCALAPPDATA 'Sheen\stash.json'
 Expect 'what has arrived is kept to be dragged on' ([bool](Select-String 'tide tables.zip' $stash -SimpleMatch -Quiet)) $true
 # Moods: windows are kept for one, and come back to their places, also when their program was closed.
-function Mood($n) {
+function Mood($n, $wait = 3) {
     foreach ($k in @(0x5B, 0), @(0x12, 0), @((0x30 + $n), 0), @((0x30 + $n), 2), @(0x12, 2), @(0x5B, 2)) { [Hand]::keybd_event($k[0], 0, $k[1], [UIntPtr]::Zero); Start-Sleep -Milliseconds 60 }
-    Start-Sleep 3
+    Start-Sleep $wait
 }
 function Pad { Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 }
 function Place { $r = New-Object Hand+Box; [void][Hand]::GetWindowRect((Pad).MainWindowHandle, [ref]$r); "$($r.L) $($r.T) $($r.R) $($r.B)" }
@@ -222,14 +222,16 @@ function Press($name) {
     To ([int]($r.X + $r.Width / 2)) ([int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; Click; Start-Sleep 2
 }
 $theme = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+function Ground { [math]::Round((Bright ($screen.Width - 200) 300), 1) }
 $light = [int](Get-ItemPropertyValue $theme SystemUsesLightTheme)
 $moods = Join-Path $env:LOCALAPPDATA 'Sheen\moods.json'
 Start-Process notepad; Start-Sleep 4
 [void][Hand]::MoveWindow((Pad).MainWindowHandle, 120, 140, 520, 380, $true); Start-Sleep 1
-$first = Place
+$first = Place; $own = Ground
 Mood 2; Shot 'mood-focus'
 Expect 'Win+Alt+2 is Focus' (Get-Content $moods -Raw | ConvertFrom-Json).chosen 'Focus'
 Expect 'and Windows is dark with it' ([int](Get-ItemPropertyValue $theme SystemUsesLightTheme)) 0
+Expect 'with another wallpaper' ((Ground) -lt $own - 0.3) $true
 Expect 'a mood without windows moves none' (Place) $first
 Win 0x53; Start-Sleep -Milliseconds 1200
 [System.Windows.Forms.SendKeys]::SendWait('moods'); Start-Sleep -Milliseconds 800
@@ -237,15 +239,20 @@ Win 0x53; Start-Sleep -Milliseconds 1200
 Press 'Keep these windows for Focus'
 Mood 1; Shot 'mood-everyday'
 Expect 'Everyday brings the own theme back' ([int](Get-ItemPropertyValue $theme SystemUsesLightTheme)) $light
+Expect 'and the own wallpaper' (Ground) $own
 [void][Hand]::MoveWindow((Pad).MainWindowHandle, 300, 60, 400, 300, $true); Start-Sleep 1
 Mood 2; Shot 'mood-back'
+Expect 'Focus has its wallpaper again' ((Ground) -lt $own - 0.3) $true
 Expect 'the window is back in its place' (Place) $first
 Mood 1
 (Pad).Kill(); Start-Sleep 2
 Mood 2; Start-Sleep 5; Shot 'mood-opened'
 Expect 'a program that was closed is opened again' ([bool](Pad)) $true
 Expect 'and in its place' (Place) $first
-Mood 1
+# Quickly after each other: what counts is the last one, and nothing is lost.
+foreach ($n in 3, 4, 1) { Mood $n 0 }
+Start-Sleep 5; Shot 'mood-own'
+Expect 'after three at once the own wallpaper is there' (Ground) $own
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process
 $before = (& $running)[0]
 Start-Process $home_; Start-Sleep 3; Shot 'settings'

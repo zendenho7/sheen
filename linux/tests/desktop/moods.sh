@@ -12,6 +12,8 @@ global.at = id => { const {x, y, width, height} = global.win(id).get_frame_rect(
 global.ground = () => new Gio.Settings({schema_id: "org.gnome.desktop.background"}).get_string("picture-uri-dark").split("/").pop()
 global.scheme = () => new Gio.Settings({schema_id: "org.gnome.desktop.interface"}).get_string("color-scheme") === "prefer-dark"'
 quietly 'global.sheen()._popup?.close(true)'
+# Another picture for a light desktop, which has to come back too.
+quietly 'new Gio.Settings({schema_id: "org.gnome.desktop.background"}).set_string("picture-uri", "file:///usr/share/backgrounds/for-light.png"); new Gio.Settings({schema_id: "org.gnome.desktop.background"}).set_string("picture-options", "scaled")'
 own=$(js 'global.ground()' | cut -d"'" -f2 | tr -d '"'); was=$(js 'global.scheme()' | cut -d"'" -f2 | tr -d '"')
 quietly 'global.moods().choose("Everyday")'; sleep 0.6
 expect 'the first mood leaves the desktop as it was' '[global.ground(), global.scheme()].join()' "\"$own,$was\""
@@ -28,6 +30,7 @@ expect 'it keeps the windows that can be seen' 'global.moods().windows("Focus").
 quietly 'global.win("org.gnome.Nautilus").unminimize(); global.win("org.gnome.TextEditor").move_resize_frame(false, 200, 300, 700, 500)'; sleep 0.6
 quietly 'global.moods().choose("Everyday")'; sleep 0.8; quietly 'global.moods().keep()'; sleep 0.3
 expect 'Everyday brings the own look back' '[global.ground(), global.scheme(), global.sheen()._settings.get("accent")].join()' "\"$own,$was,Teal\""
+expect 'also how it fills the screen, and the one for a light desktop' '["picture-uri", "picture-options"].map(key => new Gio.Settings({schema_id: "org.gnome.desktop.background"}).get_string(key).split("/").pop()).join()' '"for-light.png,scaled"'
 quietly 'global.sheen().openMoods(Main.layoutManager.primaryMonitor, () => {})'; sleep 1.6; picture moods
 quietly 'global.key(0xff1b)'; sleep 0.5
 quietly 'global.moods().choose("Focus")'; sleep 1.2; picture moods-focus

@@ -99,13 +99,13 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             for (n, places) in
                 [(1, vec![place(&id(0), 0.05, 0.1, 0.54, 0.74), place(&id(1), 0.62, 0.1, 0.33, 0.74)]), (0, vec![place(&id(2), 0.06, 0.1, 0.32, 0.46), place(&id(3), 0.29, 0.2, 0.57, 0.72)])]
             {
-                let look = st.mood_look(&MOODS[n]);
-                st.moods.choose(&MOODS[n], look);
+                let own = sheen_core::moods::Look { picture: String::new(), own: None, dark: st.look.dark, theme: st.cfg.look.theme, accent: st.cfg.look.accent.clone(), quiet: false };
+                st.moods.choose(&MOODS[n], st.moods.look(&MOODS[1]).filter(|_| n == 0).unwrap_or(own));
                 st.moods.keep(places);
             }
             st.moods.before = Some(Session { at: st.now - 86400, places: vec![place(&id(0), 0.0, 0.0, 0.5, 0.9), place(&id(3), 0.5, 0.0, 0.5, 0.9)] });
             for m in &MOODS {
-                if let Some(p) = crate::moods::small(&st.mood_look(m)) {
+                if let Some(p) = st.moods.look(m).and_then(|l| crate::moods::small(&l)) {
                     st.mood_pictures.insert(m.name.into(), Bitmap::new(p.w, p.h, p.bgra));
                 }
             }

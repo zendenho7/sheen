@@ -221,6 +221,8 @@ pub struct App {
     /// Whether the list of what each app plays is kept fresh.
     hears: bool,
     pub coming: crate::moods::Coming,
+    /// The look a mood has put on, and when.
+    pub worn: Option<(sheen_core::moods::Look, Instant)>,
     used: (String, i64),
     /// The last notification shown, and when.
     said: (String, Instant),
@@ -334,6 +336,7 @@ impl App {
             listening: None,
             hears: false,
             coming: Default::default(),
+            worn: None,
             used: (String::new(), util::now()),
             said: (String::new(), Instant::now()),
             failed: 0,
@@ -1173,8 +1176,7 @@ impl App {
                 self.st.update.stage = Stage::Failed(e);
                 self.dirty |= topic::UPDATE;
             }
-            Msg::Wallpaper(path, small, accent, blurred) => {
-                st.ground = path;
+            Msg::Wallpaper(small, accent, blurred) => {
                 st.wallpaper = Some(Bitmap::new(small.w, small.h, small.bgra));
                 self.walls = blurred.into_iter().map(|(id, p)| (id, Bitmap::new(p.w, p.h, p.bgra))).collect();
                 let accent = accent.unwrap_or(sheen_core::color::rgb(0x7aa2f7));

@@ -2,7 +2,7 @@
  * Rules for moods, without a desktop: which there are, how each looks at first, and which open window goes where.
  *
  * A mood is one of Roost's modes with a look and the windows that were kept for it. A look is {picture, own, dark,
- * accent}: `picture` names one of Sheen's, `own` is the address of the person's. A place is {app, screen, space, x, y,
+ * accent}: `picture` names one of Sheen's, `own` is GNOME's settings for the person's. A place is {app, screen, space, x, y,
  * width, height, full}, in parts of the screen.
  */
 

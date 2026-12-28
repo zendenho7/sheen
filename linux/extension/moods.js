@@ -15,7 +15,8 @@ import {Places} from './places.js';
 
 /** How long after the last change the windows are written down, in seconds. At logout they close one by one. */
 const RESTS = 20;
-const PICTURES = ['picture-uri', 'picture-uri-dark'];
+/** What makes the wallpaper: one picture for a light and one for a dark desktop, and how it fills the screen. */
+const GROUND = ['picture-uri', 'picture-uri-dark', 'picture-options'];
 
 export class Moods extends EventEmitter {
     /** `kept` outlives this version and the lock screen. `say` tells something on the island. */
@@ -69,7 +70,8 @@ export class Moods extends EventEmitter {
     /** {picture: an address, dark} of a mood, for a small picture of it. */
     look(name) {
         const look = name === this.now ? this._lookNow() : lookOf(name, this._state.looks) ?? this._lookNow();
-        return {uri: look.picture ? this._ours(look.picture) : look.own, dark: look.dark, accent: look.accent};
+        const uri = look.picture ? this._ours(look.picture) : look.own['picture-options'] === 'none' ? '' : look.own[GROUND[look.dark ? 1 : 0]];
+        return {uri, dark: look.dark, accent: look.accent};
     }
 
     windows(name) {
@@ -150,9 +152,9 @@ export class Moods extends EventEmitter {
     }
 
     _lookNow() {
-        const own = this._ground.get_string(this._dark ? PICTURES[1] : PICTURES[0]);
-        const [, picture = ''] = own.match(/\/sheen\/looks\/(\w+)\.jpg$/) ?? [];
-        return {picture, own: picture ? '' : own, dark: this._dark, accent: this._settings.get('accent')};
+        const own = Object.fromEntries(GROUND.map(key => [key, this._ground.get_string(key)]));
+        const [, picture = ''] = own[GROUND[this._dark ? 1 : 0]].match(/\/sheen\/looks\/(\w+)\.jpg$/) ?? [];
+        return {picture, own: picture ? null : own, dark: this._dark, accent: this._settings.get('accent')};
     }
 
     get _dark() {
@@ -163,14 +165,14 @@ export class Moods extends EventEmitter {
         const look = lookOf(name, this._state.looks);
         if (!look || !this._settings.get('moodLook'))
             return;
-        const uri = look.picture ? this._put(look.picture) : look.own;
-        const same = look.dark === this._dark && PICTURES.every(key => this._ground.get_string(key) === uri);
+        const uri = look.picture && this._put(look.picture);
+        const ground = uri ? {'picture-uri': uri, 'picture-uri-dark': uri, 'picture-options': 'zoom'} : look.own;
+        const same = look.dark === this._dark && GROUND.every(key => this._ground.get_string(key) === ground[key]);
         this._settings.set('accent', look.accent);
         if (same)
             return;
         Main.layoutManager.screenTransition.run();
-        if (uri)
-            PICTURES.forEach(key => this._ground.set_string(key, uri));
+        GROUND.forEach(key => this._ground.set_string(key, ground[key]));
         if (look.dark !== this._dark)
             this._face.set_string('color-scheme', look.dark ? 'prefer-dark' : 'default');
     }

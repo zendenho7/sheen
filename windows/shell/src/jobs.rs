@@ -66,8 +66,7 @@ pub enum Msg {
     /// It is in place, or what went wrong.
     Updated(Result<(), String>),
     /// A small picture of the desktop, its colour, and blurred ones for glass, by screen.
-    /// Its path, a small copy, the colour that stands out, and blurred ones for the screens.
-    Wallpaper(String, Pixels, Option<Color>, Vec<(isize, Pixels)>),
+    Wallpaper(Pixels, Option<Color>, Vec<(isize, Pixels)>),
     Wallpapers(Vec<String>),
     ChosenIcon(String, String),
     /// Colour under the pointer while picking; `true` when it was clicked.
@@ -409,9 +408,7 @@ fn fetched(url: &str) -> String {
 pub fn wallpaper(link: &Link, main: (i32, i32), screens: Vec<(isize, i32, i32, i32, i32)>) {
     let link = link.clone();
     thread("wallpaper", move || {
-        let now = os::wallpaper::current(main.0, main.1);
-        let small = os::wallpaper::pixels(&now, 320, 180);
-        let path = if let os::wallpaper::Picture::File(f) = now { f } else { String::new() };
+        let small = os::wallpaper::pixels(&os::wallpaper::current(main.0, main.1), 320, 180);
         let accent = sheen_core::color::accent(&small.rgba());
         let blurred = screens
             .into_iter()
@@ -421,7 +418,7 @@ pub fn wallpaper(link: &Link, main: (i32, i32), screens: Vec<(isize, i32, i32, i
                 (id, p)
             })
             .collect();
-        link.send(Msg::Wallpaper(path, small, accent, blurred));
+        link.send(Msg::Wallpaper(small, accent, blurred));
     });
 }
 

@@ -2,7 +2,7 @@
 use crate::state::*;
 use crate::ui::*;
 use sheen_core::color::{rgb, Color};
-use sheen_core::config::{Island, Theme};
+use sheen_core::config::Island;
 use sheen_core::i18n::{capital, long_date, tr, weekday};
 use sheen_core::moods::{day_of, days_ago, Mood, MOODS};
 use sheen_core::{rect, Rect};
@@ -64,14 +64,14 @@ fn card(ui: &mut Ui, r: Rect, n: usize, m: &Mood) {
     let (st, c) = (ui.st, ui.c);
     let on = m.name == st.moods.now().name;
     ui.card(r);
-    let look = st.mood_look(m);
-    let accent = Color::parse(&look.accent).unwrap_or(st.accent);
+    let (dark, accent) = st.mood_face(m);
+    let accent = Color::parse(&accent).unwrap_or(st.accent);
     if on {
         ui.p.stroke(r, 20.0, 2.5, c.accent);
     }
     let mut a = r.inset(8.0, 8.0);
     let mut lines = a.cut_bottom(LINES - 8.0);
-    desktop(ui, a, m, look.theme == Theme::Dark || look.theme == Theme::Auto && look.dark);
+    desktop(ui, a, m, dark);
     lines = lines.inset(7.0, 0.0);
     lines.cut_top(9.0);
     let mut top = lines.cut_top(22.0);

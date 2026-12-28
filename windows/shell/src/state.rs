@@ -446,8 +446,6 @@ pub struct State {
     pub update: Update,
     pub wallpaper: Option<Rc<Bitmap>>,
     pub wallpapers: Vec<String>,
-    /// The path of the one that is on, or nothing for a plain colour.
-    pub ground: String,
     pub moods: sheen_core::moods::Moods,
     pub mood_pictures: HashMap<String, Rc<Bitmap>>,
     pub recent: Vec<(String, String)>,
@@ -542,7 +540,6 @@ impl State {
             update: Update::default(),
             wallpaper: None,
             wallpapers: vec![],
-            ground: String::new(),
             moods: Default::default(),
             mood_pictures: HashMap::new(),
             recent: vec![],

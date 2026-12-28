@@ -137,8 +137,9 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
         }
     }
     for (n, m) in sheen_core::moods::MOODS.iter().enumerate() {
-        let words = [tr(m.name), m.name, tr("Moods")];
-        if let Some(s) = words.iter().filter_map(|w| search::score(q, w)).max() {
+        // By the word for all of them they come after the panel.
+        let named = search::score(q, tr(m.name)).max(search::score(q, m.name));
+        if let Some(s) = named.max(search::score(q, tr("Moods")).map(|s| s / 2)) {
             v.push(hit(tr(m.name), tr(m.note), IconRef::Glyph(crate::views::moods::glyph(m)), tr("Moods"), Act::Mood(n), s - 28));
         }
     }
@@ -280,6 +281,12 @@ mod tests {
         assert!(all.len() > 300);
         let missing: Vec<_> = all.iter().filter(|t| !sheen_core::i18n::known(t)).collect();
         assert!(missing.is_empty(), "{missing:?}");
+    }
+    #[test]
+    fn moods_are_found_by_name_and_all_of_them_by_their_word() {
+        let first = |q: &str| results(&state(), q).remove(0).act;
+        assert!(matches!(first("moods"), Act::Open(What::Moods)));
+        assert!(matches!(first("full power"), Act::Mood(2)));
     }
     #[test]
     fn the_web_is_always_an_option() {

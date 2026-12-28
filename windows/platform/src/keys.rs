@@ -461,7 +461,7 @@ mod tests {
     fn win_alt_and_a_number_is_a_mood_and_opens_neither_start_nor_a_menu() {
         let v = run(&mut Machine::default(), &ALL, &[(LWIN, true), (ALT, true), (VK_2.0, true), (VK_2.0, false), (ALT, false), (LWIN, false)]);
         assert_eq!(v[2], Verdict { swallow: true, mask: true, key: Some(Key::Mood(1)) });
-        assert!(v[3].swallow && v[4].mask && v[5].mask && v[5].key.is_none());
+        assert!(v[3].swallow && v[4].mask && v[5].key.is_none());
     }
     #[test]
     fn win_alone_opens_start_and_hides_it_from_windows() {

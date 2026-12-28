@@ -1,6 +1,7 @@
 //! The desktop picture: which it is, what it looks like, and changing it.
 use crate::image::{self, Pixels};
 use crate::util::take;
+use sheen_core::moods::Ground;
 use windows::core::*;
 use windows::Win32::Foundation::RECT;
 use windows::Win32::System::Com::*;
@@ -76,6 +77,50 @@ fn crop(i: &Pixels, w: u32, h: u32) -> Pixels {
         }
     }
     Pixels { w, h, bgra: out }
+}
+
+/// The desktop as it is set now, or none when Windows does not say.
+pub fn ground() -> Option<Ground> {
+    unsafe {
+        let d = desktop().ok()?;
+        let mut all = vec![];
+        for i in 0..d.GetMonitorDevicePathCount().ok()? {
+            let m = d.GetMonitorDevicePathAt(i).ok()?;
+            // One that was connected once has no picture now.
+            if d.GetMonitorRECT(PCWSTR(m.0)).is_ok() {
+                let path = d.GetWallpaper(PCWSTR(m.0)).map(take).unwrap_or_default();
+                all.push((m.to_string().unwrap_or_default(), path));
+            }
+            CoTaskMemFree(Some(m.0 as _));
+        }
+        let first = all.first()?.1.clone();
+        Some(match all.iter().all(|(_, p)| *p == first) {
+            true if first.is_empty() => Ground::Colour,
+            true => Ground::Picture(first),
+            false => Ground::Pictures(all),
+        })
+    }
+}
+/// The copy that Windows keeps of the picture, for when its file is gone.
+pub fn copy_of_windows() -> Option<std::path::PathBuf> {
+    let p = std::path::Path::new(&std::env::var_os("APPDATA")?).join(r"Microsoft\Windows\Themes\TranscodedWallpaper");
+    p.is_file().then_some(p)
+}
+pub fn put(g: &Ground) -> Result<()> {
+    unsafe {
+        let d = desktop()?;
+        match g {
+            Ground::Colour => d.Enable(false),
+            Ground::Picture(p) => {
+                let _ = d.Enable(true);
+                d.SetWallpaper(PCWSTR::null(), &HSTRING::from(p.as_str()))
+            }
+            Ground::Pictures(all) => {
+                let _ = d.Enable(true);
+                all.iter().try_for_each(|(m, p)| d.SetWallpaper(&HSTRING::from(m.as_str()), &HSTRING::from(p.as_str())))
+            }
+        }
+    }
 }
 
 pub fn set(path: &str) -> bool {

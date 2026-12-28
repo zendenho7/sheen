@@ -45,11 +45,18 @@ pub const MOODS: [Mood; 6] = [
     mood("Night", "No messages, saves power", ("night", true, "#ffc07a"), Pace::Calm, true, Awake::Nothing),
 ];
 
+/// What is behind the windows: one picture for all screens, one for each by its name, or a plain colour.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Ground {
+    Colour,
+    Picture(String),
+    Pictures(Vec<(String, String)>),
+}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Look {
-    /// One of Sheen's pictures, or else the path of the person's own.
+    /// One of Sheen's pictures, or else the person's own ground.
     pub picture: String,
-    pub own: String,
+    pub own: Option<Ground>,
     /// Whether programs are dark, and what Sheen itself is set to.
     pub dark: bool,
     pub theme: Theme,
@@ -105,7 +112,7 @@ impl Moods {
     }
     /// How it looks, or none while it has nothing of its own.
     pub fn look(&self, m: &Mood) -> Option<Look> {
-        let first = || Look { picture: m.picture.into(), own: String::new(), dark: m.dark, theme: if m.dark { Theme::Dark } else { Theme::Light }, accent: m.accent.into(), quiet: m.quiet };
+        let first = || Look { picture: m.picture.into(), own: None, dark: m.dark, theme: if m.dark { Theme::Dark } else { Theme::Light }, accent: m.accent.into(), quiet: m.quiet };
         self.looks.get(m.name).cloned().or_else(|| (!m.picture.is_empty()).then(first))
     }
     /// Takes another. `look` is how the desktop is now, and stays with the mood that ends.
@@ -171,7 +178,7 @@ mod tests {
         Place { app: app.into(), screen: 0, x, y: 0.0, w: 0.5, h: 0.5, full: false }
     }
     fn own() -> Look {
-        Look { picture: String::new(), own: "C:\\mine.jpg".into(), dark: false, theme: Theme::Auto, accent: "windows".into(), quiet: true }
+        Look { picture: String::new(), own: Some(Ground::Picture("C:\\mine.jpg".into())), dark: false, theme: Theme::Auto, accent: "windows".into(), quiet: true }
     }
     #[test]
     fn what_was_there_before_comes_back_with_everyday() {

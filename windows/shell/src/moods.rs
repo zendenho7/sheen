@@ -4,13 +4,16 @@ use crate::app::{App, Tick};
 use crate::jobs::{Link, Msg};
 use crate::state::*;
 use crate::views::topic;
+use sheen_core::config::Theme;
 use sheen_core::i18n::tr;
-use sheen_core::moods::{pair, Awake, Look, Mood, Pace, Place, Session, MOODS};
+use sheen_core::moods::{pair, Awake, Ground, Look, Mood, Pace, Place, Session, MOODS};
 use sheen_core::{rect, Rect};
 use sheen_platform::image::Pixels;
 use sheen_platform::util::{self, Monitor};
 use sheen_platform::{power, wallpaper, wins};
 use std::collections::HashSet;
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// How long the windows rest before they are written down, in milliseconds. At the end of a session they close one by one.
@@ -18,6 +21,10 @@ const RESTS: u64 = 20_000;
 /// How long a program may take to show its window, and when its place is given to it again, in case it has a mind of its own.
 const COMES: Duration = Duration::from_secs(30);
 const AGAIN: u64 = 700;
+/// How long Windows may take to put a look on.
+const WEARS: Duration = Duration::from_secs(5);
+static TURN: AtomicU32 = AtomicU32::new(0);
+static WEARING: Mutex<()> = Mutex::new(());
 /// The small pictures of the panel.
 const SMALL: (u32, u32) = (660, 356);
 
@@ -37,10 +44,11 @@ fn kept(name: &str) -> std::path::PathBuf {
 }
 /// The small picture of a look. Slow.
 pub fn small(l: &Look) -> Option<Pixels> {
-    let picture = match drawn(&l.picture) {
-        Some(b) => wallpaper::Picture::Drawn(b),
-        None if l.own.is_empty() => return None,
-        None => wallpaper::Picture::File(l.own.clone()),
+    let picture = match (drawn(&l.picture), &l.own) {
+        (Some(b), _) => wallpaper::Picture::Drawn(b),
+        (_, Some(Ground::Picture(p))) => wallpaper::Picture::File(p.clone()),
+        (_, Some(Ground::Pictures(all))) => wallpaper::Picture::File(all.first()?.1.clone()),
+        _ => return None,
     };
     Some(wallpaper::pixels(&picture, SMALL.0, SMALL.1))
 }
@@ -72,22 +80,61 @@ fn put(h: isize, p: &Place, screens: &[Monitor]) {
     }
 }
 
-impl State {
-    /// How the desktop looks now.
-    fn look_now(&self) -> Look {
-        let picture = drawn_name(&self.ground).unwrap_or_default();
-        let own = if picture.is_empty() { self.ground.clone() } else { String::new() };
-        Look { picture, own, dark: self.look.dark, theme: self.cfg.look.theme, accent: self.cfg.look.accent.clone(), quiet: self.cfg.alerts.do_not_disturb }
+/// What a mood keeps of the desktop as it is: the name of one of Sheen's pictures, or the person's own.
+fn ground_now() -> (String, Option<Ground>) {
+    match wallpaper::ground() {
+        Some(Ground::Picture(p)) => match drawn_name(&p) {
+            Some(name) => (name, None),
+            None => (String::new(), Some(Ground::Picture(safe(p)))),
+        },
+        g => (String::new(), g),
     }
-    /// How a mood looks, the one that is on as the desktop does.
-    pub fn mood_look(&self, m: &Mood) -> Look {
-        if m.name == self.moods.now().name { None } else { self.moods.look(m) }.unwrap_or_else(|| self.look_now())
+}
+/// Windows shows a picture on after its file is gone, from a copy that the next one replaces. So that is copied.
+fn safe(path: String) -> String {
+    if std::path::Path::new(&path).is_file() {
+        return path;
+    }
+    let to = util::data_dir().join("looks").join("own.jpg");
+    let copied = wallpaper::copy_of_windows().is_some_and(|from| {
+        let _ = std::fs::create_dir_all(util::data_dir().join("looks"));
+        std::fs::copy(from, &to).is_ok()
+    });
+    if copied {
+        to.to_string_lossy().into_owned()
+    } else {
+        path
     }
 }
 /// The name of one of Sheen's pictures by the path it was put at.
 fn drawn_name(path: &str) -> Option<String> {
     let name = std::path::Path::new(path).file_stem()?.to_str()?;
     (drawn(name).is_some() && kept(name).as_os_str().eq_ignore_ascii_case(path)).then(|| name.to_string())
+}
+/// Puts it behind the windows. Slow.
+fn hang(look: &Look) {
+    let ground = match drawn(&look.picture) {
+        Some(b) => {
+            let path = kept(&look.picture);
+            if !path.is_file() && sheen_core::store::write_atomic(&path, b).is_err() {
+                return;
+            }
+            Some(Ground::Picture(path.to_string_lossy().into_owned()))
+        }
+        None => look.own.clone(),
+    };
+    if let Some(g) = ground {
+        let _ = wallpaper::put(&g);
+    }
+}
+
+impl State {
+    /// Whether a mood is dark, and its accent.
+    pub fn mood_face(&self, m: &Mood) -> (bool, String) {
+        let look = if m.name == self.moods.now().name { None } else { self.moods.look(m) };
+        let (theme, dark, accent) = look.map_or((self.cfg.look.theme, self.look.dark, self.cfg.look.accent.clone()), |l| (l.theme, l.dark, l.accent));
+        (theme == Theme::Dark || theme == Theme::Auto && dark, accent)
+    }
 }
 
 impl App {
@@ -98,15 +145,23 @@ impl App {
             self.keep_awake();
         }
     }
+    /// How the desktop looks now. A look that was put on just now may not be there yet, so it is taken as given.
+    fn look_now(&self) -> Look {
+        let (st, worn) = (&self.st, self.worn.as_ref().filter(|(_, at)| at.elapsed() < WEARS).map(|(l, _)| l));
+        let (picture, own) = worn.map_or_else(ground_now, |l| (l.picture.clone(), l.own.clone()));
+        Look { picture, own, dark: worn.map_or(st.look.dark, |l| l.dark), theme: st.cfg.look.theme, accent: st.cfg.look.accent.clone(), quiet: st.cfg.alerts.do_not_disturb }
+    }
     pub fn open_moods(&mut self) {
-        let looks = MOODS.iter().map(|m| (m.name.to_string(), self.st.mood_look(m))).collect();
+        let now = self.st.moods.now().name;
+        let look = |m: &Mood| if m.name == now { None } else { self.st.moods.look(m) }.unwrap_or_else(|| self.look_now());
+        let looks = MOODS.iter().map(|m| (m.name.to_string(), look(m))).collect();
         self.st.now = util::local_now();
         pictures(&self.link, looks);
     }
     pub fn choose_mood(&mut self, n: usize) {
         let Some(m) = MOODS.get(n) else { return };
         self.close(true);
-        let now = self.st.look_now();
+        let now = self.look_now();
         self.st.moods.choose(m, now.clone());
         let look = self.st.moods.look(m).unwrap_or(now);
         let bring = self.st.cfg.look.moods;
@@ -117,7 +172,7 @@ impl App {
             }
         });
         if bring {
-            self.wear(&look);
+            self.wear(look);
         }
         if self.st.mode.is_some() {
             let mode = match m.pace {
@@ -204,28 +259,20 @@ impl App {
         let a = self.st.moods.now().awake;
         power::awake(a != Awake::Nothing, a == Awake::Screens);
     }
-    fn wear(&mut self, look: &Look) {
-        let path = match drawn(&look.picture) {
-            Some(_) => kept(&look.picture).to_string_lossy().into_owned(),
-            None => look.own.clone(),
-        };
-        let (dark, was, picture) = (look.dark, self.st.look.dark, look.picture.clone());
-        let new = !path.is_empty() && path != self.st.ground;
-        if new {
-            self.st.ground.clone_from(&path);
-        }
+    fn wear(&mut self, look: Look) {
+        self.worn = Some((look.clone(), Instant::now()));
+        let turn = TURN.fetch_add(1, Relaxed) + 1;
         util::thread("mood", move || {
-            if new {
-                let there = match drawn(&picture) {
-                    Some(b) if !std::path::Path::new(&path).is_file() => sheen_core::store::write_atomic(std::path::Path::new(&path), b).is_ok(),
-                    _ => true,
-                };
-                if there {
-                    wallpaper::set(&path);
-                }
+            // One after the other, and of several that wait only the newest.
+            let _one = WEARING.lock();
+            if TURN.load(Relaxed) != turn {
+                return;
             }
-            if dark != was {
-                util::set_dark(dark);
+            if ground_now() != (look.picture.clone(), look.own.clone()) {
+                hang(&look);
+            }
+            if util::system_look().dark != look.dark {
+                util::set_dark(look.dark);
             }
         });
     }
