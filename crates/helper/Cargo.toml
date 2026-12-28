@@ -1,0 +1,16 @@
+[package]
+name = "sheen-helper"
+description = "What the dock knows of Starling, Perch and Roost, and what it can ask of them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+ed25519-dalek.workspace = true
+getrandom.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tungstenite.workspace = true
+ureq.workspace = true

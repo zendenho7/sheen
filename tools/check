@@ -4,5 +4,5 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 linux/tools/check
 cargo fmt --all --check
-cargo test --quiet --locked -p sheen-core -p sheen-motion -p sheen-shapes
+cargo test --quiet --locked -p sheen-core -p sheen-motion -p sheen-shapes -p sheen-helper
 cargo clippy --quiet --workspace --all-targets --locked --target x86_64-pc-windows-gnu -- -D warnings

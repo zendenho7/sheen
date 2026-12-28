@@ -1,0 +1,189 @@
+//! Starling: the agents, what is left of the accounts and what went through its proxy.
+//!
+//! One thread holds a lasting connection and only reads on it. An answer to an agent goes over a connection of its
+//! own, so it leaves at once and nothing has to be woken up. Of all that Starling lets a device do, the dock does
+//! two things: look, and answer a question with yes or no. Start at [`follow`].
+mod pass;
+mod view;
+
+use crate::feed::{Link, News, Starling};
+use crate::{now, socket, Tell};
+use pass::{No, Pass, Safe};
+use serde_json::{json, Value};
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tungstenite::Message;
+use view::View;
+
+/// Starling says something at least every 15 seconds, so this long without a word means it is gone.
+const SILENT: Duration = Duration::from_secs(40);
+/// How often the tokens of today are asked for at most, while requests go through.
+const COUNT_EVERY: Duration = Duration::from_secs(20);
+const RETRY: [u64; 5] = [1, 2, 5, 15, 30];
+
+/// The line on which today's hours are asked for. The subscriptions have the numbers before it.
+const HOURS: u64 = 10;
+
+pub(crate) struct Home {
+    safe: Safe,
+}
+
+impl Home {
+    /// `folder` is where the key lies.
+    pub fn new(folder: PathBuf) -> Self {
+        Self { safe: Safe(folder.join("starling.json")) }
+    }
+
+    /// Pairs with the link or code a person gave, or with the Starling on this computer when it is empty.
+    pub fn pair(&self, link: &str) -> Result<(), String> {
+        let link = if link.trim().is_empty() { code_here()? } else { link.into() };
+        let (address, code) = pass::read_link(&link).ok_or("That is not a link or code from `starlingd pair`.")?;
+        match pass::pair(&self.safe, &address, &code) {
+            Ok(_) => Ok(()),
+            Err(No::Later(why)) => Err(why),
+            Err(No::Unpaired) => Err("Starling refused this dock. Look for it under Devices there.".into()),
+        }
+    }
+
+    /// Tells an agent yes or no. Starling refuses it when the question was answered or withdrawn meanwhile.
+    pub fn answer(&self, agent: &str, request: &str, generation: u64, yes: bool) -> Result<(), String> {
+        let pass = self.safe.load().ok_or("This dock isn't paired with Starling.")?;
+        let said = |no| match no {
+            No::Later(why) => why,
+            No::Unpaired => "This dock isn't paired with Starling any more.".into(),
+        };
+        let mut line = open(&pass, Duration::from_secs(10)).map_err(said)?;
+        let mut id = [0; 16];
+        getrandom::fill(&mut id).map_err(|_| "This computer gave no random numbers.")?;
+        let id: String = id.iter().map(|b| format!("{b:02x}")).collect();
+        let answer = if yes { json!({"kind": "yes"}) } else { json!({"kind": "no"}) };
+        let action = json!({"kind": "answer", "request": request, "answer": answer});
+        let call = json!({"method": "thread", "op": "act", "thread": agent, "command": {"id": id, "generation": generation, "action": action}});
+        let lost = "The connection to Starling broke off. Look there whether your answer arrived.";
+        line.send(rpc(1, call)).map_err(|_| lost)?;
+        let until = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < until {
+            let frame = read(&mut line).map_err(|_| lost)?;
+            match frame["type"].as_str() {
+                Some("reply") if frame["id"] == 1 => {
+                    let _ = line.close(None);
+                    return Ok(());
+                }
+                Some("error") => {
+                    let code = frame["error"]["code"].as_str().unwrap_or("no reason given");
+                    return Err(format!("Starling didn't take the answer: {code}."));
+                }
+                _ => {}
+            }
+        }
+        Err(lost.into())
+    }
+}
+
+/// Asks the Starling on this computer for a one-time code. The person who pressed Pair is at this computer, which is
+/// what Starling asks of whoever makes a code.
+fn code_here() -> Result<String, String> {
+    let program = crate::program("starlingd").ok_or("Starling isn't on this computer. Paste a link from `starlingd pair`.")?;
+    let said = crate::run(program, &["pair"], Duration::from_secs(15))?;
+    let link = said.split_whitespace().find(|word| word.contains("/#/pair?code=") && word.starts_with("http://"));
+    link.map(String::from).ok_or_else(|| "Starling gave no code. Is it running?".into())
+}
+
+fn rpc(id: u64, call: Value) -> Message {
+    Message::text(json!({"type": "rpc", "id": id, "call": call}).to_string())
+}
+
+fn open(pass: &Pass, silent: Duration) -> Result<socket::Line, No> {
+    let ticket = pass.ticket()?;
+    let address = format!("{}/ws?ticket={ticket}", pass.address.replacen("http", "ws", 1));
+    // The error could name the address, which holds the ticket.
+    let mut line = socket::open(&address, &[("origin", pass::ORIGIN)], silent).map_err(|_| No::Later("Starling closed the connection.".into()))?;
+    let hello = json!({"type": "hello", "protocol": 1});
+    line.send(Message::text(hello.to_string())).map_err(|e| No::Later(e.to_string()))?;
+    Ok(line)
+}
+
+/// The next frame, or `Null` for a sign of life.
+fn read(line: &mut socket::Line) -> Result<Value, tungstenite::Error> {
+    match line.read()? {
+        Message::Text(text) => Ok(serde_json::from_str(&text).unwrap_or_default()),
+        Message::Close(_) => Err(tungstenite::Error::ConnectionClosed),
+        _ => Ok(Value::Null),
+    }
+}
+
+/// Stays connected and tells what changes, until `paired` ends. A word on `paired` means that there is a new pass.
+pub(crate) fn follow(home: Arc<Home>, tell: Tell, paired: Receiver<()>) {
+    let mut failed = 0;
+    loop {
+        let (link, machine) = match home.safe.load() {
+            None => (Link::Unpaired, String::new()),
+            Some(pass) => {
+                let start = Instant::now();
+                let no = stay(&pass, &tell);
+                failed = if start.elapsed() > SILENT { 0 } else { failed + 1 };
+                if no == No::Unpaired {
+                    home.safe.forget();
+                }
+                (if no == No::Unpaired { Link::Unpaired } else { Link::Away }, pass.machine)
+            }
+        };
+        tell(News::Starling(Starling { link, machine, ..Default::default() }));
+        let wait = if link == Link::Unpaired { None } else { Some(RETRY[failed.clamp(1, RETRY.len()) - 1]) };
+        let word = match wait {
+            None => paired.recv().map_err(|_| RecvTimeoutError::Disconnected),
+            Some(seconds) => paired.recv_timeout(Duration::from_secs(seconds)),
+        };
+        if word == Err(RecvTimeoutError::Disconnected) {
+            return;
+        }
+    }
+}
+
+/// One connection, from its start to its end. Says why it ended.
+fn stay(pass: &Pass, tell: &Tell) -> No {
+    let mut line = match open(pass, SILENT) {
+        Ok(line) => line,
+        Err(no) => return no,
+    };
+    let topics = [json!({"name": "thread", "op": "list"}), json!({"name": "account", "op": "accounts"}), json!({"name": "quota", "op": "state"}), json!({"name": "usage", "op": "today"})];
+    let end = |e: tungstenite::Error| No::Later(e.to_string());
+    for (id, topic) in topics.into_iter().enumerate() {
+        if let Err(e) = line.send(rpc(id as u64 + 1, json!({"method": "subscribe", "topic": topic}))) {
+            return end(e);
+        }
+    }
+    let (mut view, mut last, mut events) = (View::default(), None, 0);
+    let (mut moved, mut counted) = (false, None::<Instant>);
+    loop {
+        let frame = match read(&mut line) {
+            Ok(frame) => frame,
+            Err(e) => return end(e),
+        };
+        match frame["type"].as_str() {
+            Some("event") => {
+                events += 1;
+                // Some were lost, so what is shown may be wrong: start again.
+                if frame["seq"].as_u64() != Some(events) {
+                    return No::Later("Starling was faster than this dock.".into());
+                }
+                moved |= view.take(&frame["event"]);
+            }
+            Some("reply") if frame["id"] == HOURS => view.count(&frame["reply"]),
+            _ => {}
+        }
+        if moved && counted.is_none_or(|at| at.elapsed() >= COUNT_EVERY) {
+            (moved, counted) = (false, Some(Instant::now()));
+            if let Err(e) = line.send(rpc(HOURS, json!({"method": "usage", "op": "hours", "day": view.day}))) {
+                return end(e);
+            }
+        }
+        let shown = Starling { link: Link::Up, machine: pass.machine.clone(), ..view.show(now()) };
+        if last.as_ref() != Some(&shown) {
+            tell(News::Starling(shown.clone()));
+            last = Some(shown);
+        }
+    }
+}

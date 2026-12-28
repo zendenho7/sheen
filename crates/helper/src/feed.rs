@@ -1,0 +1,215 @@
+//! What the helper tells a dock, and what a dock asks of it: the one interface between them.
+//!
+//! Each [`News`] replaces the last one of its kind, so a dock keeps the newest of each and draws it.
+//! On Linux both travel as lines of JSON. Times are Unix milliseconds.
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "from", rename_all = "snake_case")]
+pub enum News {
+    Starling(Starling),
+    Perch(Perch),
+    Roost(Roost),
+    /// What came of something the dock asked, when it went wrong: a sentence to show.
+    Failed {
+        /// The [`Ask`] it is about, by its name there.
+        ask: &'static str,
+        text: String,
+    },
+}
+
+/// Whether a program can be asked.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Link {
+    /// Nobody let the dock in yet, or it was removed there. Only for Starling.
+    Unpaired,
+    #[default]
+    Connecting,
+    Up,
+    /// It does not answer. The helper goes on trying.
+    Away,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Starling {
+    pub link: Link,
+    /// The name of its machine.
+    pub machine: String,
+    /// Those a person may want to see: who asks first, then who works, then who is done.
+    pub agents: Vec<Agent>,
+    pub asking: usize,
+    pub working: usize,
+    /// Sessions with a result that nobody has read.
+    pub done: usize,
+    pub limits: Vec<Account>,
+    pub today: Option<Today>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Doing {
+    Asking,
+    Working,
+    Done,
+    /// It went away in the middle, or its last turn failed.
+    Broken,
+}
+
+/// A session with an agent.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Agent {
+    pub id: String,
+    pub title: String,
+    /// The last part of its folder.
+    pub project: String,
+    pub doing: Doing,
+    /// Since when it does that.
+    pub since: Option<i64>,
+    /// What it works on right now, or how its result begins. Can be empty.
+    pub note: String,
+    pub question: Option<Question>,
+}
+
+/// What an agent waits for.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Question {
+    pub request: String,
+    /// Which opening of the agent asked. It goes back with the answer.
+    pub generation: u64,
+    pub text: String,
+    /// It can be answered with yes or no. Any other question is answered in Starling.
+    pub yes_or_no: bool,
+    /// The end of `text` is missing, so a person can't see all of what they would allow.
+    pub cut: bool,
+}
+
+/// What is left of one account.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Account {
+    pub name: String,
+    pub service: String,
+    /// Why it can't be used now, in a word or two. Empty when it can.
+    pub trouble: String,
+    pub windows: Vec<Window>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Window {
+    pub name: String,
+    /// Per cent, or nothing when the service did not say.
+    pub used: Option<f64>,
+    pub resets: Option<i64>,
+}
+
+/// What went through Starling's proxy today.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Today {
+    pub requests: u64,
+    /// At list prices, in US dollars. Nothing when no price is known.
+    pub dollars: Option<f64>,
+    /// Nothing until they were counted.
+    pub tokens: Option<u64>,
+    /// Tokens of each hour so far, the first for midnight.
+    pub hours: Vec<u64>,
+    /// The models with the most tokens, at most [`TOP_MODELS`].
+    pub models: Vec<Model>,
+}
+pub const TOP_MODELS: usize = 3;
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Model {
+    pub name: String,
+    pub tokens: u64,
+}
+
+/// Perch Studios, which runs models on this computer.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Perch {
+    pub link: Link,
+    pub models: Vec<Served>,
+    /// Tokens written each second, over all models.
+    pub speed: f64,
+    pub cards: Vec<Card>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Serving {
+    Off,
+    /// It waits for memory, or loads.
+    Starting,
+    Ready,
+    Stopping,
+    Failed,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Served {
+    pub id: String,
+    pub name: String,
+    pub state: Serving,
+    pub answering: bool,
+}
+
+/// A graphics card.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Card {
+    pub name: String,
+    pub used: u64,
+    pub total: u64,
+    pub celsius: Option<f64>,
+    pub watts: Option<f64>,
+}
+
+/// Roost, which looks after this computer.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Roost {
+    pub link: Link,
+    pub modes: Vec<Mode>,
+    /// Per cent of the processor.
+    pub load: f64,
+    pub celsius: f64,
+    /// Megabytes.
+    pub memory: f64,
+    pub memory_total: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Mode {
+    pub name: String,
+    pub about: String,
+    pub on: bool,
+}
+
+/// What a dock asks for.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(tag = "ask", rename_all = "snake_case")]
+pub enum Ask {
+    /// The dock can be seen now, or no longer. Perch and Roost are only asked while it can.
+    Look { on: bool },
+    /// Let this dock in at a Starling: with the link or code from `starlingd pair`, or with nothing at the one on
+    /// this computer.
+    Pair {
+        #[serde(default)]
+        link: String,
+    },
+    /// Say yes or no to what an agent asked.
+    Answer { agent: String, request: String, generation: u64, yes: bool },
+    /// Start or stop a model in Perch.
+    Serve { model: String, on: bool },
+    /// Switch this computer to one of Roost's modes.
+    Mode { name: String },
+}
+
+impl Ask {
+    pub(crate) fn name(&self) -> &'static str {
+        match self {
+            Self::Look { .. } => "look",
+            Self::Pair { .. } => "pair",
+            Self::Answer { .. } => "answer",
+            Self::Serve { .. } => "serve",
+            Self::Mode { .. } => "mode",
+        }
+    }
+}
