@@ -242,7 +242,24 @@ letting go changes nothing: over the bar, over the place the preview came from, 
 corrected for the scale of the other screen, and its invisible edges do not count. A maximised one has to be restored first:
 Windows keeps it on its screen otherwise. Everything is posted, never sent, so a program that hangs cannot take the bar with it.
 
+`wins::put` gives a window a place and a size, for the moods (`moods.rs`). A window that was just opened gets it twice, since some
+programs move their first window themselves.
+
 The live picture is moved, not registered again, or it would blink with every step of the mouse.
+
+## Moods
+
+`sheen_core::moods` has the rules, which are Ubuntu's: a mood keeps how it was left, what was there before the first is
+Everyday's, and no window is closed. On Windows a mood also sets do not disturb, the power mode, and what stays awake
+(`power::awake`). Windows has no way for programs to switch its night light, so Night leaves that alone.
+
+The windows are written down once they have rested for 20 seconds. After the next logon (`util::logged_on`) they are what
+"Bring back" offers; when only Sheen starts again they are not.
+
+## Downloads
+
+`downloads.rs` waits for changes in the downloads folder and sleeps while there are none. A file with the ending of a browser
+that grows is a download; it is done when the file has its real name. How much it will be is not told on Windows.
 
 ## Notification-area icons
 
@@ -320,6 +337,8 @@ In `%LOCALAPPDATA%\Sheen` (or the folder in `SHEEN_HOME`):
 | `config.toml` | settings; a wrong value falls back alone, an unreadable file is kept as `config.broken.toml` |
 | `todos.json`, `events.json`, `stash.json`, `screen.json` | your data |
 | `stash` | the pictures that were copied |
+| `moods.json` | the mood that is on, how each looks, and where the windows were: programs and places, no titles |
+| `looks` | the wallpapers of the moods that were used |
 | `taskbar.txt` | there only while the taskbar is hidden |
 | `starling.json` | the key this dock has for Starling; pairing again makes a new one |
 | `runs` | long commands that go on, or have just ended |

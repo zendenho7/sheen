@@ -5,6 +5,18 @@ those who use Sheen: what they will notice, in plain words.
 
 ## 0.1.2
 
+On Ubuntu and on Windows 11:
+
+- Moods: press the computer's tile, or Super (the Windows key), Alt and a number. One press sets the wallpaper, the theme, the
+  accent, how the computer works, and your windows. Put your windows where you want them and keep them for a mood; next time they
+  go back there, and a program that is closed is opened. Your own wallpaper stays with Everyday. No window is ever closed.
+- After you log in, "Bring back" in the same place opens the windows of your last session where they were.
+- Write back to an agent from the island or its tile: pick one of its answers, or type your own words. To a yes or no you can also
+  say what to do instead.
+- The timer is a dial. Drag it, scroll on it or use the arrow keys; let go and it begins.
+- Scroll on an app in the dock to make only that app louder or softer.
+- Downloads show in the bubble beside the island. What has arrived is kept at hand, to be dragged on.
+
 On Windows 11:
 
 - The dock and its panels are liquid glass, as on Ubuntu: what lies behind is seen through a thick lens, which bends it at the edge,

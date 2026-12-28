@@ -26,12 +26,15 @@ Each module uses only those below it.
 | `search.js`, `recents.js` | Search through what GNOME's overview asks: apps, files, settings and sums. Timers, agents, the web and the newest files are its own |
 | `finder.js` | The field and the list under it that both of those use |
 | `keys.js` | All keys of Sheen, and giving GNOME's back |
+| `moods.js`, `moodsPanel.js`, `moodList.js` | Moods: look, mode and windows in one choice; the panel; and the rules |
+| `places.js` | Where the windows are, and bringing them back there |
 | `overviewDock.js` | GNOME's dock in the overview, out of the way of ours |
 | `linger.js` | How long something that was called waits for the pointer before it leaves |
 | `runs.js` | Long commands, from the files that `sheen run` writes |
 | `meetings.js` | The meeting that begins soon, and its link, from the calendars GNOME knows |
 | `headphones.js` | Headphones over Bluetooth: connected, and a low battery |
 | `updates.js` | Whether there is a newer Sheen, and the button that gets it |
+| `downloads.js`, `arriving.js` | What a browser or Perch Studios is getting, and the rules for its name and progress |
 | `shelf.js` | When the shelf opens and where it stands |
 | `shelfWindow.js`, `shelfList.js` | The shelf itself, a program of its own, and its list of files |
 | `todos.js`, `todoList.js` | The to-dos, in `~/.local/share/sheen`, and the rules for a day and time typed in words |
@@ -41,6 +44,8 @@ Each module uses only those below it.
 | `using.js` | Whether the microphone, the camera or the screen is in use |
 | `covered.js` | Whether a window lies where the island floats |
 | `moments.js` | Rules without a desktop: what the island tells first, and login codes in messages |
+| `dial.js` | The dial of the timer |
+| `appSound.js`, `wheel.js` | How loud one app is, and steps of the wheel |
 | `edge.js` | When the pointer is pushed against the bottom or the top of a screen, and whether it carries something |
 | `musicTile.js`, `musicPanel.js` | What is shown of the music, small and large |
 | `agents.js`, `usage.js`, `model.js`, `modes.js` | The live tiles, each with its panel |
@@ -111,6 +116,11 @@ kept in `~/.local/state/sheen/runs.json` under a fingerprint of the command, bec
   keeps an object for what has to go on.
 - **Nothing is installed by itself.** Sheen looks for a newer version when the island is opened and four times a day, unless that is
   switched off, and gets it when the button is pressed.
+- **A mood closes nothing.** Windows that don't belong are minimised, and only on the workspaces the mood uses. Windows are kept
+  as the program's name and a place in parts of the screen, in `~/.local/state/sheen/moods.json`; never their titles.
+- **A mood keeps how you leave it,** and what was there before the first one is Everyday's. So the person's own wallpaper is never lost.
+- **Roost owns the mode.** When it changes there, or at a time of day, the look follows but no window moves. The look is put on
+  again once Roost has switched, as leaving Night puts the theme back that was there before it.
 - **Only known places get a Join button,** over https: the text of an invitation comes from other people.
 - **What was copied stays in memory.** It is never written to a file, logging out forgets it, and what a password manager
   marks as secret is not read.
@@ -137,6 +147,8 @@ kept in `~/.local/state/sheen/runs.json` under a fingerprint of the command, bec
 | Today and the quick settings are panels of our own | They look as the rest does and as on Windows. GNOME's stay in its bar, which a push against the top brings |
 | The search asks GNOME's own finders | Files, settings and sums are found already, and each can be switched off in Ubuntu's settings |
 | GNOME's dock is made flat, not hidden | Hidden, it trips over icons that it never made; and it keeps the room for ours |
+| Downloads are read from the folder | Browsers tell how far they are only on some desktops. A file with their ending that grows is one in any of them; where the size is not known the island says how much and how fast |
+| The windows of the last session wait for a press | Programs that open by themselves after a login are a surprise, and some open their own windows again |
 | The shelf is a program of its own | GNOME's shell can't hand a file to a window; an ordinary program can |
 | A file is pushed against the top to open the shelf | GNOME tells the shell nothing of a drag between windows. The edge still feels the pointer, and the picture that is dragged shows that something is carried |
 | Updates come from the repository, not as a download | The helper is built in seconds, on the computer it is for |

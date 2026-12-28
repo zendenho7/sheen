@@ -33,12 +33,15 @@ If the desktop misbehaves, press Ctrl+Alt+F3, log in, run `sheen off` there, and
 - **Music:** play and next are on the tile. A click elsewhere on it opens the panel, with the cover,
   the place in the song, shuffle, repeat and volume. Without Spotify it follows another player.
 - **Agents:** who needs you, who works and who is done, from [Starling](docs/ARCHITECTURE.md#the-helper). Allow or deny
-  what an agent asks right there; a click on an agent opens it in Starling. A question that is too long to
-  read here, or not a yes or no, is answered in Starling.
+  what an agent asks right there, pick one of its answers, or write back in your own words. A click on an agent opens
+  it in Starling. A question that is too long to read here is answered there.
 - **Limits:** what is left of the account that runs out first. The panel has all accounts, and the tokens,
   requests and worth of what went through Starling's proxy today.
 - **Local model:** how fast it writes and how full the graphics card is, from Perch Studios. Start or stop it there.
-- **This computer:** Roost's modes, and how busy and hot it is.
+- **Moods:** Roost's modes, each with a wallpaper, a theme and an accent, and the windows you keep for it. Super, Alt and a number
+  switches. Your windows are moved or minimised, never closed, and your own wallpaper comes back with Everyday. After you log in,
+  *Bring back* opens the windows of the last session. A right click on the tile shows how busy and hot the computer is.
+- **Sound:** scroll on an app to make only that one louder or softer.
 - A tile is there only while its program is. With many apps open, the tiles fold to their pictures.
 - **Showing it:** push the pointer against the bottom of any screen, and the dock slides in over your
   windows. It leaves a moment after the pointer does, and takes no room, so windows use the full
@@ -46,7 +49,7 @@ If the desktop misbehaves, press Ctrl+Alt+F3, log in, run `sheen off` there, and
 - **The island** floats at the top in place of GNOME's bar and tells one thing at a time: what just happened, then what
   waits for you, then what goes on, and else the time. Press it and it grows, with buttons: allow or deny an agent, play or
   skip, add five minutes to the timer, turn the microphone off. A login code in a message is one press away from the
-  clipboard. At rest it leads to the search, the calendar, the quick settings and a timer of 25 minutes.
+  clipboard. At rest it leads to the search, the calendar, the quick settings and the timer, a dial that you turn.
 - **Search** with Super and Space: apps, files, settings, sums like `12*8`, and `timer 10`.
 - **What you copied** with Super and V: texts, links, colours, pictures and files. Enter pastes one where you were typing.
   It is forgotten when you log out, and passwords from a password manager are left out.
@@ -54,7 +57,8 @@ If the desktop misbehaves, press Ctrl+Alt+F3, log in, run `sheen off` there, and
 - **Long commands:** put `sheen run` before one. The island shows how long it takes, how much is left once it has seen the
   command before, and whether it worked.
 - **The shelf** keeps files at hand. Drag a file against the top of the screen and drop it there, and drag it out again
-  anywhere. New screenshots are on it already.
+  anywhere. New screenshots and finished downloads are on it already.
+- **Downloads** fill the bubble beside the island, from your browser and from Perch Studios.
 - **Headphones** show when they connect, with their battery, and when it is low.
 - **Over a window** the island is a thin line that lets every press through. Push the pointer against the top to see it
   whole, together with GNOME's bar and what other programs keep there.
