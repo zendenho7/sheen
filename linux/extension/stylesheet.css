@@ -187,6 +187,11 @@
 .sheen-isle-big .sheen-asked { font-size: 17px; margin: 0; }
 .sheen-isle-big .sheen-question { background-color: rgba(255, 255, 255, 0.09); }
 .sheen-isle-head { spacing: 12px; }
+.sheen-dial { height: 48px; font-size: 12px; font-weight: 500; color: #ffffff; -sheen-mark: #6fdcc8; }
+.sheen-dial-face { spacing: 12px; }
+.sheen-dial-top { spacing: 7px; }
+.sheen-dial-count { font-size: 54px; font-weight: 600; font-feature-settings: "tnum"; }
+.sheen-dial-unit { font-size: 17px; font-weight: 500; color: rgba(255, 255, 255, 0.76); margin-bottom: 10px; }
 .sheen-isle-clock { font-size: 28px; font-weight: 600; font-feature-settings: "tnum"; }
 .sheen-isle-art { width: 56px; height: 56px; border-radius: 13px; background-size: cover; background-color: #1fae5a; }
 .sheen-isle-big .sheen-key { width: 38px; height: 38px; border-radius: 19px; }

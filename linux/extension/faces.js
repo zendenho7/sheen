@@ -9,13 +9,14 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {SETTLES, answers, questionText} from './agents.js';
+import {Dial} from './dial.js';
 import {lengthText} from './figures.js';
 import {clockGone, clockLeft, codeIn, progress, untilText} from './moments.js';
 import {iconButton, showCover} from './musicTile.js';
 import {Meter, Ring, column, pill, row, trouble, words} from './parts.js';
 
 const CENTER = Clutter.ActorAlign.CENTER;
-/** Minutes of the timer that is one press away, and how many a press adds. */
+/** Where the dial of the timer stands at first, and how many minutes a press adds when the time is up. */
 const FOCUS = 25;
 const MORE = 5;
 
@@ -235,7 +236,7 @@ function showRun(run, ring) {
 }
 
 const BIG = {
-    rest({now, weather, today, quick, settings, search, clips, shelf}) {
+    rest({now, weather, today, quick, settings, search, clips, shelf, dial}) {
         const time = words('sheen-isle-clock'), date = text('sheen-isle-note');
         date.x_expand = true;
         const door = (icon, name, go) => {
@@ -255,7 +256,7 @@ const BIG = {
             door('system-search-symbolic', 'Search', search), door('edit-paste-symbolic', 'Clipboard', clips),
             door('folder-symbolic', 'Shelf', shelf)), row('sheen-doors', day,
             door('display-brightness-symbolic', 'Quick', quick),
-            door('alarm-symbolic', `${FOCUS} min`, () => now.startTimer(FOCUS, 'Focus')))), () => {
+            door('alarm-symbolic', 'Timer', dial))), () => {
             time.text = now.time;
             update.visible = !!now.updates.news && !now.updates.busy;
             date.text = [GLib.DateTime.new_now_local().format('%A, %-d %B'), weather.now?.degrees].filter(Boolean).join('  ·  ');
@@ -342,10 +343,11 @@ const BIG = {
         });
     },
     timer({now}) {
-        const ring = new Ring(), left = words('sheen-isle-clock'), name = text('sheen-isle-note', now.timer?.name ?? '');
-        name.x_expand = true;
-        return face(column('sheen-isle-big', row('sheen-isle-head', middle(ring), left, name,
-            pill(`+${MORE} min`, () => now.moreTimer(MORE)), pill('Stop', () => now.stopTimer()))), () => showTimer(now, ring, left));
+        return dialFace(now, pill('Stop', () => now.stopTimer()));
+    },
+    dial({now}) {
+        const start = pill('Start', () => made.dial.choose(), 'go'), made = dialFace(now, start);
+        return made;
     },
     music({now}) {
         const {media} = now.song, said = lines(), cover = new St.Widget({style_class: 'sheen-isle-art'});
@@ -378,6 +380,32 @@ const BIG = {
         });
     },
 };
+
+/** The minutes in large, when they end, and the ruler that is turned: for a timer to come, and for the one that runs. */
+function dialFace(now, key) {
+    const count = words('sheen-dial-count'), unit = words('sheen-dial-unit', 'min'), ends = words('sheen-isle-note');
+    [count, unit].forEach(label => (label.y_align = Clutter.ActorAlign.END));
+    const name = minutes => now.timer?.name ?? (minutes === FOCUS ? 'Focus' : 'Timer');
+    const say = (minutes, running) => {
+        count.text = running ? clockLeft(now.timer.ends - Date.now()) : String(minutes);
+        unit.visible = !running;
+        ends.text = `${name(minutes)}, ends at ${now.timeAt(running ? now.timer.ends : Date.now() + minutes * 60000)}`;
+    };
+    const left = () => (now.timer.ends - Date.now()) / 60000;
+    const dial = new Dial(now.timer ? left() : FOCUS, {turned: minutes => say(minutes, false), chosen: minutes => now.startTimer(minutes, name(minutes))});
+    const lines = column('', row('sheen-dial-top', count, unit), ends);
+    lines.x_expand = true;
+    const actor = column('sheen-isle-big sheen-dial-face', row('sheen-isle-head', lines, middle(key)), dial);
+    // One that runs is only looked at, so it keeps the keyboard where it is.
+    Object.assign(actor, {dial, entry: now.timer ? null : dial});
+    return face(actor, () => {
+        if (dial.busy)
+            return;
+        if (now.timer)
+            dial.stand(left());
+        say(dial.minutes, !!now.timer);
+    });
+}
 
 /** Whether it can grow. What can't has its buttons on it already, or none. */
 export const grows = kind => kind in BIG;

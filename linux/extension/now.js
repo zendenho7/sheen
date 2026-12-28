@@ -250,8 +250,13 @@ export class Now extends EventEmitter {
 
     /** The time as GNOME is set to tell it. */
     get time() {
+        return this.timeAt(Date.now());
+    }
+
+    /** The same for another moment, in milliseconds. */
+    timeAt(ms) {
         const twelve = this._settings.get_string('clock-format') === '12h';
-        return GLib.DateTime.new_now_local().format(twelve ? '%-l:%M %p' : '%H:%M').trim();
+        return GLib.DateTime.new_from_unix_local(Math.floor(ms / 1000)).format(twelve ? '%-l:%M %p' : '%H:%M').trim();
     }
 
     /** The pointer came to an island, or left it. While it is there, what passes waits. */

@@ -81,6 +81,10 @@ export class Island {
             clips: () => this.clips(),
             today: () => this.today(),
             quick: () => this.quick(),
+            dial: () => {
+                this._dials = true;
+                this.show();
+            },
             settings: () => this._away(() => openSettings(monitor)),
             shelf: () => this._away(() => shelf.open(monitor, BELOW)),
             link: address => this._away(() => {
@@ -255,7 +259,12 @@ export class Island {
         if (now.newest !== this._newest)
             this._chosen = null;
         this._newest = now.newest;
-        const {first, beside} = pick(order, this._chosen);
+        // The dial is where a timer begins. With one it is on that itself.
+        if (order.includes('timer') && this._dials) {
+            [this._dials, this._grown, this._called, this._chosen] = [false, false, false, 'timer'];
+            this._leaving.stop();
+        }
+        const {first: top, beside} = pick(order, this._chosen), first = this._dials && choices([top]).length ? 'dial' : top;
         if (this._chosen && !order.includes(this._chosen))
             this._chosen = null;
         // Once an answer has been told, the next question comes by itself; when none is left the island is small again.
@@ -263,7 +272,7 @@ export class Island {
             this._grown = this._called = false;
         const grown = this._grown && grows(first);
         const thin = shrinks({first, covered: this._covered.yes && this._settings.get('isleThin'), called: this._called || grown, fresh: now.fresh});
-        const tabs = grown ? choices(order) : [];
+        const tabs = grown && first !== 'dial' ? choices(order) : [];
         const told = ONCE.includes(first) ? now[first] : null;
         const key = thin ? 'line' : `${first} ${grown} ${tabs}`;
         if (key === this._key && told === this._told)
@@ -327,7 +336,7 @@ export class Island {
         this._type();
     }
 
-    /** Gives the keyboard to the field on the face, if there is one, as long as that is there. */
+    /** Gives the keyboard to the field or the dial on the face, if there is one, as long as that is there. */
     _type() {
         const entry = this._face?.entry ?? null;
         if (entry === this._entry)
@@ -341,7 +350,7 @@ export class Island {
             return;
         }
         [this._entry, this._grab] = [entry, grab];
-        global.stage.set_key_focus(entry.clutter_text);
+        global.stage.set_key_focus(entry.clutter_text ?? entry);
         this._typed = [this._body.connect('captured-event', (_actor, event) => {
             const escape = event.type() === Clutter.EventType.KEY_PRESS && event.get_key_symbol() === Clutter.KEY_Escape;
             const outside = event.type() === Clutter.EventType.BUTTON_PRESS && !this._body.contains(global.stage.get_event_actor(event));
@@ -461,7 +470,7 @@ export class Island {
 
     _shrink() {
         this._leaving.stop();
-        this._grown = this._called = false;
+        this._grown = this._called = this._dials = false;
         // The time is where one goes for its buttons; what goes on is told again afterwards.
         if (this._chosen === 'rest')
             this._chosen = null;
