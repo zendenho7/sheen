@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Runs Sheen in a GNOME desktop of its own, without a screen, and then the script given.
 # It has its own bus, settings and files, so the real desktop stays as it is.
-#   [SHEEN_SCREENS=2] tools/desktop <script.sh> [dark|light]
-# The script gets `js '<code>'` (runs in the desktop) and `shot <file.png>`.
+#   [SHEEN_SCREENS=2] [SHEEN_HELPER=real] [SHEEN_UNPAIRED=1] tools/desktop <script.sh> [dark|light]
+# The script gets `js '<code>'` (runs in the desktop), `shot <file.png>`, and the file $SHEEN_ASKS with
+# what the dock asked of the helper's stand-in.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 script=$(realpath "$1"); scheme=${2:-dark}
@@ -48,6 +49,9 @@ export XDG_DATA_DIRS=/usr/local/share:/usr/share:/var/lib/snapd/desktop
 unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS
 # The way the owner does it, from the state GNOME leaves behind after a crash.
 dbus-run-session -- bash -c '"$root/tools/switch" install && "$root/tools/switch" on' >&2
+# A stand-in with made-up agents, models and modes, unless the real helper is asked for.
+[ "${SHEEN_HELPER:-}" = real ] || cp "$root/tests/fakeHelper.js" "$ext/sheen@zen.local/sheen-helper"
+export SHEEN_ASKS=$home/asks
 timeout 150 dbus-run-session -- bash -c '
 gnome-shell --mode=ubuntu --headless --wayland --no-x11 --wayland-display sheen-test $(printf -- "--virtual-monitor 1920x1080 %.0s" $(seq "${SHEEN_SCREENS:-1}")) > "$home/shell.log" 2>&1 &
 shell=$!

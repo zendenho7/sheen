@@ -1,5 +1,5 @@
 /**
- * The dock on every screen: one `Bar` each, which share the song and follow the same apps.
+ * The dock on every screen: one `Bar` each, which share the song and the live feed and follow the same apps.
  *
  * Owns which screens have a bar, and tells the bars when what they show has changed.
  */
@@ -8,6 +8,7 @@ import St from 'gi://St';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Bar} from './bar.js';
+import {Feed} from './feed.js';
 import {Song} from './song.js';
 
 /** The pointer has to pass the edge between two screens, so a bar can't be called from there. */
@@ -21,6 +22,7 @@ export class Dock {
     constructor(folder) {
         this._folder = folder;
         this._song = new Song();
+        this._feed = new Feed(`${folder}/sheen-helper`);
         this._bars = [];
         this._build();
 
@@ -32,20 +34,23 @@ export class Dock {
         St.Settings.get().connectObject('notify::color-scheme', () => this._bars.forEach(bar => bar.dress()), this);
         Main.overview.connectObject('showing', hide, this);
         global.display.connectObject('in-fullscreen-changed', hide, this);
+        // At logout GNOME takes the actors away without switching extensions off; news must not reach them then.
+        global.connectObject('shutdown', () => this._feed.stop(), this);
     }
 
     destroy() {
         for (const source of [Shell.AppSystem.get_default(), AppFavorites.getAppFavorites(),
-            Main.layoutManager, St.Settings.get(), Main.overview, global.display])
+            Main.layoutManager, St.Settings.get(), Main.overview, global.display, global])
             source.disconnectObject(this);
         this._bars.forEach(bar => bar.destroy());
         this._bars = [];
         this._song.destroy();
+        this._feed.destroy();
     }
 
     _build() {
         this._bars.forEach(bar => bar.destroy());
         this._bars = Main.layoutManager.monitors.filter(monitor => !hasScreenBelow(monitor))
-            .map(monitor => new Bar(monitor, this._song, this._folder));
+            .map(monitor => new Bar(monitor, this._song, this._feed, this._folder));
     }
 }

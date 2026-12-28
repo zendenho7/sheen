@@ -27,9 +27,14 @@ known() { gnome-extensions info "$id" >/dev/null 2>&1; }
 
 case ${1:-} in
 install)
+    # Built first: when that fails, what is installed stays.
+    cargo build --quiet --release --locked -p sheen-helper --manifest-path "$root/../Cargo.toml"
+    helper=$(cargo metadata --format-version 1 --no-deps --manifest-path "$root/../Cargo.toml" |
+        python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')/release/sheen-helper
     rm -rf "$place"
     mkdir -p "$(dirname "$place")"
     cp -r "$root/extension" "$place"
+    cp "$helper" "$place/sheen-helper"
     echo "Installed in $place. A new version shows after you log out and in." ;;
 on)
     [ -d "$place" ] || { echo "Run tools/switch install first."; exit 1; }

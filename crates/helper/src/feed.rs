@@ -196,6 +196,11 @@ pub enum Ask {
     },
     /// Say yes or no to what an agent asked.
     Answer { agent: String, request: String, generation: u64, yes: bool },
+    /// Open Starling: at this session, or where it opens by itself when there is none.
+    Open {
+        #[serde(default)]
+        agent: String,
+    },
     /// Start or stop a model in Perch.
     Serve { model: String, on: bool },
     /// Switch this computer to one of Roost's modes.
@@ -208,6 +213,7 @@ impl Ask {
             Self::Look { .. } => "look",
             Self::Pair { .. } => "pair",
             Self::Answer { .. } => "answer",
+            Self::Open { .. } => "open",
             Self::Serve { .. } => "serve",
             Self::Mode { .. } => "mode",
         }

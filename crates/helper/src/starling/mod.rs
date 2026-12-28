@@ -39,12 +39,26 @@ impl Home {
     /// Pairs with the link or code a person gave, or with the Starling on this computer when it is empty.
     pub fn pair(&self, link: &str) -> Result<(), String> {
         let link = if link.trim().is_empty() { code_here()? } else { link.into() };
-        let (address, code) = pass::read_link(&link).ok_or("That is not a link or code from `starlingd pair`.")?;
+        let (address, code) = pass::read_link(&link).ok_or("That is not a link or code from “starlingd pair”.")?;
         match pass::pair(&self.safe, &address, &code) {
             Ok(_) => Ok(()),
             Err(No::Later(why)) => Err(why),
             Err(No::Unpaired) => Err("Starling refused this dock. Look for it under Devices there.".into()),
         }
+    }
+
+    /// Opens Starling in a window, at this session if one is named.
+    pub fn show(&self, agent: &str) -> Result<(), String> {
+        let pass = self.safe.load().ok_or("This dock isn't paired with Starling.")?;
+        let place = pass.place(agent).ok_or("That is no session of Starling.")?;
+        if pass.is_here() {
+            if let Some(program) = crate::program("starlingd") {
+                return crate::launch(program, &["open", &place]);
+            }
+        }
+        // Both take an address as it is, without a shell in between.
+        let opener = if cfg!(windows) { "explorer" } else { "xdg-open" };
+        crate::launch(opener.into(), &[&format!("{}/{place}", pass.address)])
     }
 
     /// Tells an agent yes or no. Starling refuses it when the question was answered or withdrawn meanwhile.
@@ -85,7 +99,7 @@ impl Home {
 /// Asks the Starling on this computer for a one-time code. The person who pressed Pair is at this computer, which is
 /// what Starling asks of whoever makes a code.
 fn code_here() -> Result<String, String> {
-    let program = crate::program("starlingd").ok_or("Starling isn't on this computer. Paste a link from `starlingd pair`.")?;
+    let program = crate::program("starlingd").ok_or("Starling isn't on this computer. Paste a link from “starlingd pair”.")?;
     let said = crate::run(program, &["pair"], Duration::from_secs(15))?;
     let link = said.split_whitespace().find(|word| word.contains("/#/pair?code=") && word.starts_with("http://"));
     link.map(String::from).ok_or_else(|| "Starling gave no code. Is it running?".into())

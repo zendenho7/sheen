@@ -26,12 +26,15 @@ export class Popup {
         return !!this._overlay;
     }
 
-    /** Opens `makeContent()` above `anchor`, or closes the panel when it is open already. */
+    /**
+     * Opens what `makeContent` makes above `anchor`, or closes the panel when it is open already. The
+     * content is given a function that closes it, and may grow: the panel stands on its lower edge.
+     */
     toggle(anchor, makeContent) {
         if (this._overlay)
             this.close();
         else
-            this._open(anchor, makeContent());
+            this._open(anchor, makeContent(() => this.close()));
     }
 
     /** Closes the panel, if one is open. With `now`, without the animation. */
@@ -62,6 +65,7 @@ export class Popup {
         });
         const panel = new St.Widget({
             style_class: 'sheen-panel', reactive: true, layout_manager: new Clutter.BinLayout(),
+            x_expand: true, y_expand: true, x_align: Clutter.ActorAlign.START, y_align: Clutter.ActorAlign.END,
         });
         const {tint, rim, name} = paletteNow();
         panel.add_style_class_name(name);
@@ -70,14 +74,18 @@ export class Popup {
         glass.colour(tint, rim);
         panel.add_child(glass);
         panel.add_child(content);
-        overlay.add_child(panel);
+        // It reaches down to where the panel stands, so that the panel grows upwards.
+        const stand = new Clutter.Actor({layout_manager: new Clutter.BinLayout()});
+        stand.add_child(panel);
+        overlay.add_child(stand);
         Main.layoutManager.addTopChrome(overlay);
 
-        const [, , width, height] = panel.get_preferred_size();
+        const [, , width] = panel.get_preferred_size();
         const [left, top] = anchor.get_transformed_position();
         const middle = left - monitor.x + anchor.width / 2;
         const x = Math.max(GAP, Math.min(monitor.width - width - GAP, middle - width / 2));
-        panel.set_position(Math.round(x), Math.round(top - monitor.y - GAP - 11 - height));
+        stand.set_position(Math.round(x), 0);
+        stand.set_size(width, Math.round(top - monitor.y - GAP - 11));
 
         const grab = Main.pushModal(overlay, {actionMode: Shell.ActionMode.POPUP});
         if (grab.is_revoked()) {

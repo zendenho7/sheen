@@ -2,14 +2,13 @@
 
 A floating glass desktop for Ubuntu and Windows 11, for one who works with agents and local models.
 
-> **Status:** early. On Linux, the dock and its Spotify tile are built, and tried in a test desktop
-> with a stand-in for Spotify. The Windows shell is [Smooth](https://github.com/fursonek/smooth) 0.6.0
-> under a new name, without its readers for T3 Code, Claude and Codex; it still has Smooth's look and
-> icon. Tiles for Starling, Perch Studios and Roost are not built yet.
+> **Status:** early. On Linux, the dock and its tiles for music, agents, limits, local models and modes are
+> built. The Windows shell is [Smooth](https://github.com/fursonek/smooth) 0.6.0 under a new name, without
+> its readers for T3 Code, Claude and Codex; it still has Smooth's look and icon, and none of these tiles.
 
 ## On Ubuntu
 
-It needs GNOME 50, as in Ubuntu 26.04.
+It needs GNOME 50, as in Ubuntu 26.04, and [Rust](https://rustup.rs) to build its helper.
 
 ```console
 $ linux/tools/switch install
@@ -26,10 +25,22 @@ If the desktop misbehaves, press Ctrl+Alt+F3, log in, run `linux/tools/switch of
   middle button, or Ctrl and a click, opens another window. A right click has the rest.
 - **Music:** play and next are on the tile. A click elsewhere on it opens the panel, with the cover,
   the place in the song, shuffle, repeat and volume. Without Spotify it follows another player.
+- **Agents:** who needs you, who works and who is done, from [Starling](docs/ARCHITECTURE.md#the-helper). Allow or deny
+  what an agent asks right there; a click on an agent opens it in Starling. A question that is too long to
+  read here, or not a yes or no, is answered in Starling.
+- **Limits:** what is left of the account that runs out first. The panel has all accounts, and the tokens,
+  requests and worth of what went through Starling's proxy today.
+- **Local model:** how fast it writes and how full the graphics card is, from Perch Studios. Start or stop it there.
+- **This computer:** Roost's modes, and how busy and hot it is.
+- A tile is there only while its program is. With many apps open, the tiles fold to their pictures.
 - **Showing it:** push the pointer against the bottom of any screen, and the dock slides in over your
   windows. It leaves a moment after the pointer does, and takes no room, so windows use the full
   height. It stays away in full screen, in the overview, and while you drag something.
 - A screen with another one right below it has no dock, because the pointer passes through there.
+
+**Pairing with Starling:** press the agents tile, then *Pair with Starling*. For a Starling on another computer, run
+`starlingd pair` there and paste its https link. The dock is then listed under Devices in Starling, where you can
+remove it.
 
 The wallpapers in `design/wallpapers/` are drawn for it, one for dark and one for light:
 

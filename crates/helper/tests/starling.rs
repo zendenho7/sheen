@@ -175,7 +175,7 @@ fn a_wrong_code_says_so_and_keeps_nothing() {
     let ((fake, _acts), dock) = (Fake::start(), Dock::open("code"));
     dock.pair(&fake, "AAAA-BBBB-CC");
     let (ask, text) = dock.hears(|n| if let News::Failed { ask, text } = n { Some((ask, text)) } else { None });
-    assert_eq!((ask, text.as_str()), ("pair", "That code is used up or over. Make a new one with `starlingd pair`."));
+    assert_eq!((ask, text.as_str()), ("pair", "That code is used up or over. Make a new one with “starlingd pair”."));
     assert!(!dock.folder.exists());
 }
 
@@ -204,4 +204,14 @@ fn a_dock_that_was_removed_there_forgets_its_key() {
     });
     assert!(gone);
     drop(again);
+}
+
+#[test]
+fn only_a_session_can_be_opened() {
+    let ((fake, _acts), dock) = (Fake::start(), Dock::open("open"));
+    dock.pair(&fake, CODE);
+    dock.hears_link(Link::Up);
+    dock.helper.ask(Ask::Open { agent: "../../evil".into() });
+    let text = dock.hears(|n| if let News::Failed { text, .. } = n { Some(text) } else { None });
+    assert_eq!(text, "That is no session of Starling.");
 }

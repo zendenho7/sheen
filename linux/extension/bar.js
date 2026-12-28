@@ -10,13 +10,17 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {AgentsPanel, AgentsTile} from './agents.js';
 import {AppIcon, SIZE, Slot, drawing} from './appIcon.js';
 import {Edge} from './edge.js';
 import {Glass} from './glass.js';
+import {ModelPanel, ModelTile} from './model.js';
+import {ModesPanel, ModesTile} from './modes.js';
 import {MusicPanel} from './musicPanel.js';
 import {MusicTile} from './musicTile.js';
 import {paletteNow} from './palette.js';
 import {Popup} from './popup.js';
+import {UsagePanel, UsageTile} from './usage.js';
 
 const SPOTIFY = 'spotify_spotify.desktop';
 const HEIGHT = 78;
@@ -31,10 +35,11 @@ const REACH = 150;
 const LINGER = 500;
 
 export class Bar {
-    /** `song` is shared by all bars. `folder` is where the extension is installed. */
-    constructor(monitor, song, folder) {
+    /** `song` and `feed` are shared by all bars. `folder` is where the extension is installed. */
+    constructor(monitor, song, feed, folder) {
         this._monitor = monitor;
         this._song = song;
+        this._feed = feed;
         this._folder = folder;
         this._icons = [];
         this._pointer = null;
@@ -55,6 +60,8 @@ export class Bar {
         this._popup.close(true);
         this._frames.stop();
         this._icons = [];
+        this._feed.disconnectObject(this);
+        this._feed.watch(this, false);
         Main.layoutManager.removeChrome(this._ground);
         this._ground.destroy();
         this._name.destroy();
@@ -70,6 +77,7 @@ export class Bar {
                 this._ground.show();
                 this._bar.translation_y = HEIGHT + FROM_EDGE;
                 this._glass.showWindows(true);
+                this._feed.watch(this, true);
                 this._place();
             }
             this._bar.ease({translation_y: 0, duration: 280, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
@@ -90,6 +98,7 @@ export class Bar {
             onComplete: () => {
                 this._ground.hide();
                 this._glass.showWindows(false);
+                this._feed.watch(this, false);
                 this._frames.stop();
                 this._pointer = null;
                 this._icons.forEach(icon => icon.swell(1));
@@ -139,7 +148,19 @@ export class Bar {
         this._row.add_child(new St.Widget({style_class: 'sheen-line', y_align: Clutter.ActorAlign.CENTER}));
         this._music = new MusicTile(this._song, () => this._openSpotify());
         this._music.connect('clicked', () => this._popup.toggle(this._music, () => new MusicPanel(this._song)));
-        this._row.add_child(this._music);
+        this._tiles = new St.BoxLayout({style_class: 'sheen-tiles'});
+        this._tiles.add_child(this._music);
+        this._row.add_child(this._tiles);
+        const feed = this._feed;
+        this._live = [];
+        for (const [Tile, Panel] of [[AgentsTile, AgentsPanel], [UsageTile, UsagePanel], [ModelTile, ModelPanel], [ModesTile, ModesPanel]]) {
+            const tile = new Tile(feed);
+            tile.connect('clicked', () => this._popup.toggle(tile, close => new Panel(feed, close)));
+            this._tiles.add_child(tile);
+            this._live.push(tile);
+        }
+        // A tile that came or went makes the dock wider or narrower.
+        feed.connectObject('changed', () => this._fit(), this);
 
         this._name = new St.Label({style_class: 'sheen-name', opacity: 0});
         Main.layoutManager.uiGroup.add_child(this._name);
@@ -194,6 +215,15 @@ export class Bar {
                 this._apps.add_child(icon);
             this._apps.set_child_at_index(icon, index);
         });
+        this._fit();
+    }
+
+    /** Folds the live tiles to their pictures when the screen has no room for their words. */
+    _fit() {
+        this._live.forEach(tile => tile.fold(false));
+        const [, width] = this._row.get_preferred_width(-1);
+        if (width - this._growth() > this._monitor.width - 2 * FROM_EDGE)
+            this._live.forEach(tile => tile.fold(true));
         this._place();
     }
 

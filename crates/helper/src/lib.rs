@@ -71,6 +71,7 @@ impl Helper {
                     let _ = paired.try_send(());
                 }),
                 Ask::Answer { agent, request, generation, yes } => starling.answer(&agent, &request, generation, yes),
+                Ask::Open { agent } => starling.show(&agent),
                 Ask::Serve { model, on } => perch::serve(&model, on),
                 #[cfg(unix)]
                 Ask::Mode { name } => roost::switch(&name),
@@ -108,6 +109,15 @@ pub(crate) fn program(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     let own = std::env::home_dir().map(|home| home.join(".local/bin"));
     std::env::split_paths(&path).chain(own).map(|folder| folder.join(&name)).find(|p| p.is_file())
+}
+
+/// Starts a program that shows something to the person, and leaves it alone.
+pub(crate) fn launch(program: PathBuf, args: &[&str]) -> Result<(), String> {
+    let mut command = Command::new(&program);
+    command.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    let mut child = command.spawn().map_err(|e| format!("{} could not be started: {e}.", program.display()))?;
+    spawn("launched", move || drop(child.wait()));
+    Ok(())
 }
 
 /// Runs a program that ends by itself and says little. Gives what it printed, or why it failed.

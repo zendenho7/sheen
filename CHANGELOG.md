@@ -7,6 +7,8 @@ those who use Sheen: what they will notice, in plain words.
 
 The first version of Sheen, made from Smooth 0.6.0.
 
+- On Ubuntu, a dock with live tiles: music, agents with Allow and Deny, what is left of your accounts, the local model, and the
+  modes of the computer.
 - Limits no longer come from T3 Code, Claude or Codex. A file or an address of your own still works, under Settings → AI limits.
 - The pill no longer tells about the agents of T3 Code.
 - Settings are kept in a folder of their own, so Smooth's are left alone.

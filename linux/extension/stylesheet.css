@@ -50,3 +50,101 @@
 .sheen-key.main StIcon { icon-size: 32px; }
 .sheen-volume { spacing: 12px; }
 .sheen-volume StIcon { icon-size: 16px; }
+
+/* The live tiles beside the music, and their panels. Teal is what goes well, amber is what waits for you. */
+.sheen-tiles { spacing: 8px; }
+.sheen-tile-row.live { padding: 0 12px 0 10px; spacing: 10px; }
+.sheen-agents-tile { width: 164px; }
+.sheen-usage-tile { width: 156px; }
+.sheen-model-tile { width: 166px; }
+.sheen-modes-tile { width: 158px; }
+.sheen-live-tile.folded { width: 60px; }
+.sheen-ring { width: 40px; height: 40px; color: #6fdcc8; }
+.sheen-light .sheen-ring { color: #0b7f74; }
+.sheen-ring:nearly { color: #ffb454; }
+.sheen-light .sheen-ring:nearly { color: #b45f00; }
+.sheen-mode-icon { icon-size: 22px; padding: 0 5px; }
+.sheen-mark { width: 11px; height: 11px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.28); }
+.sheen-light .sheen-mark { background-color: rgba(20, 30, 60, 0.24); }
+.sheen-mark.working { background-color: #6fdcc8; }
+.sheen-light .sheen-mark.working { background-color: #0b7f74; }
+.sheen-mark.asking { background-color: #ffb454; }
+.sheen-light .sheen-mark.asking { background-color: #d47500; }
+.sheen-mark.done { background-color: #ffffff; }
+.sheen-light .sheen-mark.done { background-color: #11141c; }
+.sheen-mark.broken { background-color: #ff7a7a; }
+.sheen-light .sheen-mark.broken { background-color: #c62f3b; }
+
+.sheen-agents { width: 430px; padding: 18px 12px 12px 12px; }
+.sheen-usage { width: 380px; padding: 18px 20px 20px 20px; }
+.sheen-head { spacing: 12px; min-height: 34px; margin-bottom: 8px; }
+.sheen-agents .sheen-head { padding: 0 8px; }
+.sheen-heading { font-size: 18px; font-weight: 700; }
+.sheen-pill { height: 34px; padding: 0 15px; border-radius: 17px; border: none; font-size: 13.5px; font-weight: 600; color: inherit; background-color: rgba(255, 255, 255, 0.16); transition-duration: 140ms; }
+.sheen-pill:hover, .sheen-pill:focus { background-color: rgba(255, 255, 255, 0.27); }
+.sheen-light .sheen-pill { background-color: rgba(20, 30, 60, 0.11); }
+.sheen-light .sheen-pill:hover, .sheen-light .sheen-pill:focus { background-color: rgba(20, 30, 60, 0.19); }
+.sheen-pill.go, .sheen-light .sheen-pill.go { background-color: #6fdcc8; color: #06241f; }
+.sheen-pill.go:hover, .sheen-pill.go:focus, .sheen-light .sheen-pill.go:hover, .sheen-light .sheen-pill.go:focus { background-color: #97ebdb; }
+.sheen-pill.ask, .sheen-light .sheen-pill.ask { background-color: #ffb454; color: #2b1800; }
+.sheen-pill.ask:hover, .sheen-pill.ask:focus, .sheen-light .sheen-pill.ask:hover, .sheen-light .sheen-pill.ask:focus { background-color: #ffc981; }
+.sheen-pill:focus { box-shadow: inset 0 0 0 2px #ffffff; }
+.sheen-light .sheen-pill:focus { box-shadow: inset 0 0 0 2px #11141c; }
+.sheen-pill:insensitive { opacity: 120; }
+.sheen-scroll { max-height: 620px; }
+.sheen-list { spacing: 2px; }
+.sheen-agent { border-radius: 16px; }
+.sheen-agent.asking { background-color: rgba(255, 255, 255, 0.1); margin-bottom: 6px; }
+.sheen-light .sheen-agent.asking { background-color: rgba(20, 30, 60, 0.07); }
+.sheen-agent-line { border-radius: 16px; padding: 10px 12px; border: none; background-color: transparent; color: inherit; transition-duration: 140ms; }
+.sheen-agent-line:hover, .sheen-agent-line:focus { background-color: rgba(255, 255, 255, 0.1); }
+.sheen-light .sheen-agent-line:hover, .sheen-light .sheen-agent-line:focus { background-color: rgba(20, 30, 60, 0.07); }
+.sheen-agent-line StBoxLayout { spacing: 13px; }
+.sheen-agent-line StBoxLayout StBoxLayout { spacing: 1px; }
+.sheen-agent-title { font-size: 14px; font-weight: 600; }
+.sheen-agent-note, .sheen-when, .sheen-measure-said, .sheen-unit { font-size: 12.5px; color: rgba(255, 255, 255, 0.78); font-feature-settings: "tnum"; }
+.sheen-light .sheen-agent-note, .sheen-light .sheen-when, .sheen-light .sheen-measure-said, .sheen-light .sheen-unit { color: rgba(17, 20, 28, 0.76); }
+.sheen-question { margin: 2px 12px 0 36px; padding: 9px 12px; border-radius: 10px; font-family: monospace; font-size: 12.5px; color: #ffffff; background-color: rgba(8, 10, 18, 0.6); }
+.sheen-light .sheen-question { background-color: rgba(20, 26, 44, 0.9); }
+.sheen-answers { spacing: 8px; margin: 10px 12px 13px 36px; }
+.sheen-quiet { font-size: 13.5px; color: rgba(255, 255, 255, 0.84); padding: 0 8px 8px 8px; }
+.sheen-light .sheen-quiet { color: rgba(17, 20, 28, 0.8); }
+.sheen-pairing { spacing: 10px; }
+.sheen-pairing .sheen-pill { margin: 0 8px; }
+.sheen-entry { margin: 0 8px 8px 8px; height: 36px; border-radius: 12px; border: none; padding: 0 12px; font-size: 13px; color: inherit; background-color: rgba(255, 255, 255, 0.12); }
+.sheen-entry:focus { box-shadow: inset 0 0 0 2px #6fdcc8; }
+.sheen-light .sheen-entry { background-color: rgba(20, 30, 60, 0.09); }
+.sheen-light .sheen-entry:focus { box-shadow: inset 0 0 0 2px #0b7f74; }
+.sheen-trouble { font-size: 13px; font-weight: 500; color: #ffc981; padding: 8px 8px 4px 8px; }
+.sheen-light .sheen-trouble { color: #8f4800; }
+
+.sheen-rate { spacing: 8px; }
+.sheen-figure { font-size: 40px; font-weight: 600; font-feature-settings: "tnum"; }
+.sheen-rate .sheen-unit { padding-bottom: 9px; font-size: 13px; }
+.sheen-columns { height: 58px; margin: 6px 0 14px 0; color: #6fdcc8; }
+.sheen-light .sheen-columns { color: #0b7f74; }
+.sheen-models { spacing: 5px; margin-bottom: 16px; }
+.sheen-limits { spacing: 14px; }
+.sheen-account { spacing: 9px; }
+.sheen-measure { spacing: 6px; }
+.sheen-measure-name { font-size: 13px; font-weight: 500; }
+.sheen-usage > .sheen-measure { margin-top: 14px; }
+.sheen-meter { height: 8px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.18); }
+.sheen-light .sheen-meter { background-color: rgba(20, 30, 60, 0.14); }
+.sheen-meter-fill { border-radius: 4px; background-color: #6fdcc8; }
+.sheen-light .sheen-meter-fill { background-color: #0b7f74; }
+.sheen-meter-fill:nearly { background-color: #ffb454; }
+.sheen-light .sheen-meter-fill:nearly { background-color: #c96a00; }
+.sheen-served { spacing: 10px; margin-bottom: 8px; }
+.sheen-model { spacing: 12px; }
+.sheen-cards { spacing: 12px; }
+.sheen-modes, .sheen-modes-row { spacing: 6px; }
+.sheen-mode { border-radius: 14px; padding: 11px 0 10px 0; border: none; width: 100px; background-color: rgba(255, 255, 255, 0.08); color: inherit; transition-duration: 140ms; }
+.sheen-mode StBoxLayout { spacing: 7px; }
+.sheen-mode StIcon { icon-size: 20px; }
+.sheen-mode-name { font-size: 12.5px; font-weight: 500; }
+.sheen-mode:hover, .sheen-mode:focus { background-color: rgba(255, 255, 255, 0.18); }
+.sheen-light .sheen-mode { background-color: rgba(20, 30, 60, 0.06); }
+.sheen-light .sheen-mode:hover, .sheen-light .sheen-mode:focus { background-color: rgba(20, 30, 60, 0.13); }
+.sheen-mode:checked, .sheen-light .sheen-mode:checked { background-color: #6fdcc8; color: #06241f; }
+.sheen-mode:waiting { opacity: 140; }

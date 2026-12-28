@@ -103,7 +103,7 @@ fn post(address: &str, path: &str, body: &Value) -> Result<Value, No> {
     }
     Err(match said["code"].as_str().unwrap_or_default() {
         "auth.device_unknown" | "auth.removed" | "auth.origin_denied" => No::Unpaired,
-        "auth.code_invalid" => No::Later("That code is used up or over. Make a new one with `starlingd pair`.".into()),
+        "auth.code_invalid" => No::Later("That code is used up or over. Make a new one with “starlingd pair”.".into()),
         "" => No::Later(format!("Starling refused it, with status {}.", answer.status().as_u16())),
         code => No::Later(format!("Starling refused it: {code}.")),
     })
@@ -122,6 +122,18 @@ pub fn pair(safe: &Safe, address: &str, code: &str) -> Result<Pass, No> {
 }
 
 impl Pass {
+    /// Whether that Starling runs on this computer.
+    pub fn is_here(&self) -> bool {
+        self.address.split_once("://").is_some_and(|(_, host)| is_here(host))
+    }
+    /// Where the app shows a session, or its first page for no session. Nothing for what can't be a session's id.
+    pub fn place(&self, agent: &str) -> Option<String> {
+        if agent.is_empty() {
+            return Some("#/now".into());
+        }
+        unhex::<16>(agent).map(|_| format!("#/session/{}/{agent}", self.node))
+    }
+
     /// A ticket that opens one connection, within half a minute. Starling proves first that it is the one this dock
     /// was paired with, so another program at its address gets nothing.
     pub fn ticket(&self) -> Result<String, No> {

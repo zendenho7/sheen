@@ -2,4 +2,4 @@
 # Everything that must pass before a commit.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-gjs -m tests/track.test.js
+for test in tests/*.test.js; do gjs -m "$test"; done
