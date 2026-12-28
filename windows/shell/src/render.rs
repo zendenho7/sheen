@@ -90,15 +90,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     Some(vec![match name {
         "bar" => return Some(vec![]),
         "home" => What::Home,
-        "month" => {
-            st.month = true;
-            st.tab = Tab::Todo;
-            What::Home
-        }
-        "notes" => {
-            st.tab = Tab::Notes;
-            What::Home
-        }
+        "shelf" => What::Shelf,
         "start" => What::Start,
         "search" => {
             st.drafts.insert(Field::Search, TextBox::new("no"));
@@ -406,7 +398,7 @@ fn agent(title: &str, phase: Phase) -> Agent {
 
 fn glass(p: &mut Painter, st: &State, w: &What, r: Rect, radius: f32) {
     let pal = st.pal_of(w);
-    let flat = st.cfg.bar.apart() && matches!(w, What::Island(i) if *i != Island::Pill);
+    let flat = st.cfg.bar.apart() && matches!(w, What::Island(i) if !i.top());
     for i in (1..=if flat { 0 } else { 14 }).rev() {
         let g = i as f32 * 1.6;
         p.fill(rect(r.x - g, r.y - g + 5.0, r.w + 2.0 * g, r.h + 2.0 * g), radius + g, Color::BLACK.alpha(if pal.dark { 0.018 } else { 0.007 }));
@@ -486,7 +478,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
                 for (i, r) in all {
                     let what = What::Island(i);
                     // The island at the top has a picture of its own.
-                    if i == Island::Pill && st.cfg.bar.apart() {
+                    if i.top() && st.cfg.bar.apart() {
                         continue;
                     }
                     let r = r.offset(0.0, h - ctx.h);
@@ -508,7 +500,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
 fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     let mut cfg = Config::default();
     cfg.general.name = "Ada".into();
-    cfg.bar.order = vec![Island::Wallpaper, Island::Github, Island::Cpu, Island::Memory, Island::Status, Island::Pill, Island::Apps, Island::Agents, Island::Ai, Island::Disk, Island::ShowDesktop];
+    cfg.bar.order.push(Island::Wallpaper);
     cfg.weather.town = Some(Town { name: "Kraków".into(), region: "Małopolskie, Polska".into(), lat: 50.0, lon: 20.0 });
     cfg.feeds.github = "ada".into();
     cfg.bar.hidden_apps = vec!["Hidden".into()];
@@ -715,6 +707,10 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         asking: 2,
         working: 1,
         done: 1,
+        folders: vec![
+            feed::Folder { path: r"C:\work\notes".into(), name: "notes".into(), ..Default::default() },
+            feed::Folder { path: r"C:\work\harbour".into(), name: "harbour".into(), ..Default::default() },
+        ],
         limits: vec![],
         today: Some(Today { requests: 1284, dollars: Some(51.34), tokens: Some(48_200_000), hours: vec![], models: vec![] }),
     };

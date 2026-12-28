@@ -32,6 +32,15 @@ pub fn words(st: &State) -> (String, Color) {
         Link::Up => (tr("No agent at work").into(), c.dim),
     }
 }
+/// The colour of what an agent does.
+pub fn color(c: &sheen_core::color::Palette, d: Doing) -> Color {
+    match d {
+        Doing::Asking => c.warn,
+        Doing::Working => c.accent,
+        Doing::Done => c.good,
+        Doing::Broken => c.bad,
+    }
+}
 fn counted(n: usize, one: &'static str, many: &'static str) -> String {
     plural(n as u64, one, many)
 }
@@ -104,15 +113,15 @@ fn card(ui: &mut Ui, r: Rect, a: &Agent) {
     ui.spot(r, &a.title, 16.0, open());
     let mut q = r.inset(14.0, 0.0);
     let mut head = q.cut_top(HEAD).inset(0.0, 11.0);
-    let (phase, col) = match a.doing {
-        Doing::Asking if a.question.as_ref().is_some_and(|q| q.yes_or_no) => (Phase::Approval, c.warn),
-        Doing::Asking => (Phase::Question, c.warn),
-        Doing::Working => (Phase::Working, c.accent),
-        Doing::Done => (Phase::Done, c.good),
-        Doing::Broken => (Phase::Failed, c.bad),
+    let phase = match a.doing {
+        Doing::Asking if a.question.as_ref().is_some_and(|q| q.yes_or_no) => Phase::Approval,
+        Doing::Asking => Phase::Question,
+        Doing::Working => Phase::Working,
+        Doing::Done => Phase::Done,
+        Doing::Broken => Phase::Failed,
     };
     let mut top = head.cut_top(21.0);
-    ui.p.circle(top.x + 4.0, top.cy(), 4.0, col);
+    ui.p.circle(top.x + 4.0, top.cy(), 4.0, color(&c, a.doing));
     top.cut_left(17.0);
     if let Some(at) = a.since {
         let ago = span((utc(st) - at / 1000).max(0));

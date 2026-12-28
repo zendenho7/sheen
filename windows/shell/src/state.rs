@@ -30,6 +30,8 @@ pub enum What {
     Code,
     /// What was copied, to choose from.
     Clips,
+    /// The same as a short list, while something is dragged onto the island.
+    Shelf,
     /// The screenshot that was just taken.
     Shot,
     /// A new version, and what is new in it.
@@ -47,6 +49,9 @@ pub enum What {
     Settings(Page),
     Welcome(u8),
 }
+
+/// How long the pill keeps a song that was paused.
+const PAUSED: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Quick {
@@ -79,33 +84,21 @@ pub enum Page {
     General,
     Look,
     Bar,
-    Home,
+    Island,
     Search,
-    Alerts,
     Keys,
-    Ai,
-    Feeds,
+    Starling,
     Privacy,
     About,
 }
 impl Page {
-    pub const ALL: [Page; 11] = [Page::General, Page::Look, Page::Bar, Page::Home, Page::Search, Page::Alerts, Page::Keys, Page::Ai, Page::Feeds, Page::Privacy, Page::About];
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Tab {
-    #[default]
-    Stash,
-    Todo,
-    Notes,
+    pub const ALL: [Page; 9] = [Page::General, Page::Look, Page::Bar, Page::Island, Page::Search, Page::Keys, Page::Starling, Page::Privacy, Page::About];
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Field {
     Search,
     Todo,
-    Agenda,
-    Timer,
     WifiPassword,
     Town,
     Github,
@@ -173,7 +166,6 @@ pub enum Act {
     Focus,
     TimerPause,
     TimerStop,
-    Tab(Tab),
     /// Copy it and put it where the user was writing.
     Paste(u64),
     StashCopy(u64),
@@ -190,7 +182,6 @@ pub enum Act {
     NotesClear,
     CopyCode,
     Day(Date),
-    Month,
     EventDelete(usize),
     Field(Field),
     Submit(Field),
@@ -323,11 +314,22 @@ pub struct Shot {
     pub away: bool,
 }
 
+/// A command that `sheen run` started in a terminal and that has not ended.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Running {
+    pub name: String,
+    /// Local time in seconds.
+    pub began: i64,
+}
+
 /// What the pill is showing while closed; the first that applies.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pill {
-    /// Agents that wait or work, when there is nothing else to tell.
+    /// Agents that wait or work.
     Agents,
+    /// Somebody listens or watches.
+    InUse,
+    Runs,
     Volume,
     Toast,
     Shot,
@@ -378,6 +380,8 @@ pub struct State {
     pub mode: Option<os::power::Mode>,
     pub plans: Vec<os::power::Plan>,
     pub in_use: os::privacy::InUse,
+    /// The oldest first.
+    pub runs: Vec<Running>,
 
     pub stats: os::stats::Stats,
     pub cpu: VecDeque<f32>,
@@ -417,9 +421,7 @@ pub struct State {
     pub timer: Option<Timer>,
 
     // The interface itself.
-    pub tab: Tab,
     pub day: Date,
-    pub month: bool,
     pub drafts: BTreeMap<Field, TextBox>,
     pub field: Option<Field>,
     pub results: Vec<Hit>,
@@ -478,6 +480,7 @@ impl State {
             mode: None,
             plans: vec![],
             in_use: Default::default(),
+            runs: vec![],
             stats: Default::default(),
             cpu: Default::default(),
             traffic: Default::default(),
@@ -505,9 +508,7 @@ impl State {
             wallpapers: vec![],
             recent: vec![],
             timer: None,
-            tab: Tab::Stash,
             day: Date::of(now),
-            month: false,
             drafts: Default::default(),
             field: None,
             results: vec![],
@@ -605,7 +606,7 @@ impl State {
         }
         let clear = Color::BLACK.alpha(0.0);
         match w {
-            What::Island(Island::Pill) => self.isle,
+            What::Island(i) if i.top() => self.isle,
             // Tiles of the dock, on its glass. The apps stand on that themselves.
             What::Island(i) => {
                 let tint = if *i == Island::Apps { clear } else { self.pal.track.alpha(self.pal.track.a * 0.85) };
@@ -628,19 +629,33 @@ impl State {
             Pill::Toast
         } else if self.code.as_ref().is_some_and(|c| c.until > now) {
             Pill::Code
-        } else if self.timer.is_some() {
-            Pill::Timer
-        } else if self.track.as_ref().is_some_and(|t| t.playing) {
-            Pill::Media
-        } else if let Some((start, title)) = self.next_event() {
-            Pill::Next(start, title.into())
-        } else if !self.busy_agents().is_empty() {
-            Pill::Agents
-        } else if self.track.is_some() {
-            Pill::Media
         } else {
-            Pill::Idle
+            self.lasting().into_iter().next().unwrap_or(Pill::Idle)
         }
+    }
+    /// What the bubble beside the pill shows: the first of what goes on that the pill has no room for.
+    pub fn bubble(&self) -> Option<Pill> {
+        let pill = self.pill();
+        self.lasting().into_iter().find(|p| *p != pill && !matches!(p, Pill::Next(..))).filter(|_| self.cfg.bar.apart())
+    }
+    /// What goes on for a while, in the order in which it matters. The same as on Ubuntu, see `moments.js`.
+    fn lasting(&self) -> Vec<Pill> {
+        let tell = &self.cfg.alerts;
+        let busy = self.busy_agents();
+        let waits = busy.first().is_some_and(|a| a.phase.waits());
+        let song = self.track.as_ref().filter(|_| tell.music);
+        let next = self.next_event().map(|(start, title)| Pill::Next(start, title.into()));
+        let mut v = vec![];
+        v.extend(waits.then_some(Pill::Agents));
+        v.extend((tell.in_use && self.cfg.bar.apart() && !(self.in_use.microphone.is_empty() && self.in_use.camera.is_empty())).then_some(Pill::InUse));
+        v.extend(self.timer.as_ref().map(|_| Pill::Timer));
+        v.extend((tell.runs && !self.runs.is_empty()).then_some(Pill::Runs));
+        v.extend(song.filter(|t| t.playing).map(|_| Pill::Media));
+        v.extend(next);
+        v.extend((!waits && !busy.is_empty()).then_some(Pill::Agents));
+        // Paused for a moment only, it is still within reach.
+        v.extend(song.filter(|t| !t.playing && t.at.elapsed() < PAUSED).map(|_| Pill::Media));
+        v
     }
     /// The agents that wait for the user, or else those at work, if that is of interest.
     pub fn busy_agents(&self) -> Vec<&Agent> {
@@ -676,9 +691,6 @@ impl State {
         v.extend(self.own.iter().enumerate().filter(|(_, e)| e.start >= a && e.start < b).map(|(i, e)| (e.start, e.start, e.title.clone(), String::new(), Some(i))));
         v.sort_by(|a, b| a.0.cmp(&b.0).then(a.2.cmp(&b.2)));
         v
-    }
-    pub fn unread(&self) -> usize {
-        self.notes.len()
     }
 }
 

@@ -7,34 +7,37 @@ those who use Sheen: what they will notice, in plain words.
 
 The first version of Sheen, made from Smooth 0.6.0.
 
-- On Ubuntu, a dock with live tiles: music, agents with Allow and Deny, what is left of your accounts, the local model, and the
-  modes of the computer.
-- On Ubuntu, an island at the top that floats over your windows in place of the bar: the time, agents that need you, music, a
-  timer, messages with their login codes, the volume, and whether the microphone, camera or screen is in use. Over a window it
-  is a thin line. Push the pointer against the top for the island and GNOME's bar.
-- On Ubuntu, a button on the island gets the newest version and shows it without logging out. Opening the island is enough to
-  look for one. `sheen update` does the same in a terminal.
-- On Ubuntu, search copies the link to Sheen for another computer.
-- On Ubuntu, the island also tells of meetings with a button to join, of long commands started with `sheen run`, and of
-  headphones. A shelf keeps files and screenshots at hand: drag a file against the top of the screen.
-- On Ubuntu, press Super for the search: your apps, the newest files, sums, settings, timers and the web. Press it twice for all
-  windows. Type "agent" and a task, and an agent in Starling starts on it. It asks before it changes something.
-- On Ubuntu, Super and V has what you copied, Super and N the calendar, notifications and to-dos, Super and A the quick settings,
-  and Alt and Tab the windows as live pictures. Each is a panel of Sheen's own, in the same look.
-- On Ubuntu, Super and Y shows what an agent asks. Pressed again, it allows it; with Shift it says no.
-- On Ubuntu, settings: dark or light, four accents, how lively it moves, which tiles the dock has, whether it hides, what the
-  island tells, the keys, and what goes online. The first start shows the basics and pairs with Starling.
-- On Ubuntu, rest the pointer on an app in the dock and its windows show above it.
-- On Ubuntu, the island also tells of a screenshot, with buttons to open, move or delete it, and of a to-do that is due.
-- On Ubuntu, the island stays while the pointer is anywhere along the top edge, and can be pressed from the edge itself.
-- On Ubuntu, the overview shows Sheen's dock too, with room for the names of windows.
+On Ubuntu and on Windows 11, with the same look and the same keys:
+
+- An island at the top that floats over your windows: the time, agents that need you, music, a timer, messages with their login
+  codes, the volume, and whether the microphone or camera is in use. A second thing has a small bubble beside it. Over a window
+  the island is a thin line that lets clicks through. Push the pointer against the top to bring it back.
+- A glass dock with live tiles: music, agents with Allow and Deny, what is left of your accounts, and the computer. On Ubuntu also
+  the local model, on Windows also GitHub.
+- Press Super or the Windows key for the search: apps, files, sums, settings, timers and the web. Type "agent" and a task, and an
+  agent in Starling starts on it. It asks before it changes something.
+- With that key and N: the calendar, a timer, notifications and to-dos. With A: the quick settings. With V: what you copied. Alt
+  and Tab shows the windows as live pictures.
+- With that key and Y you see what an agent asks. Pressed again, it is allowed; with Shift it is denied.
+- `sheen run` before a long command in a terminal: the island shows that it runs, and tells when it ends.
+- The first start shows the basics and pairs with Starling. The settings have the theme, four accents, the tiles, what the island
+  tells, the keys, and what goes online.
+
+On Ubuntu:
+
+- A button on the island gets the newest version and shows it without logging out. `sheen update` does the same in a terminal.
+- The computer's tile has Roost's modes. The island also tells of meetings with a button to join, of headphones, of a screenshot
+  with what you can do with it, and of a to-do that is due.
+- Drag a file against the top of the screen, and a shelf keeps it at hand.
+- Rest the pointer on an app in the dock and its windows show above it.
+- Press Super twice for all windows. That view shows Sheen's dock too.
 - `tools/share-windows` brings the Windows version to another computer of yours without a GitHub account.
-- On Windows, the island at the top as on Ubuntu, dark on every wallpaper. Over a window it is a thin line that lets clicks
-  through, until something happens or the pointer is pushed against the top.
-- On Windows, one glass dock with large icons and live tiles. It comes when the pointer touches the bottom edge. The bar with the
-  pill in the middle is still there: switch off "Island at the top" in the settings.
-- On Windows, open the downloaded file and it installs itself, or only lets you try it.
-- On Windows, an island for your agents with Allow and Deny, and the limits of Starling's accounts next to your own numbers.
-- Limits no longer come from T3 Code, Claude or Codex. A file or an address of your own still works, under Settings → AI limits.
-- The pill no longer tells about the agents of T3 Code.
+
+On Windows:
+
+- Open the downloaded file and it installs itself, or only lets you try it.
+- Drag something onto the island and it stays there, with what you copied.
+- Smooth's bar with the pill in the middle is still there: switch off "Island at the top" under Settings → Island.
+- Limits no longer come from T3 Code, Claude or Codex, and the pill no longer tells about the agents of T3 Code. A file or an
+  address of your own still works, under Settings → Starling.
 - Settings are kept in a folder of their own, so Smooth's are left alone.

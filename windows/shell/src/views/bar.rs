@@ -77,6 +77,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
     let h = match i {
         Island::Pill if ctx.line => crate::layout::LINE.1,
         Island::Pill => pill_height(st),
+        Island::Bubble => crate::layout::ISLE_H,
         _ => height(st),
     };
     let mut f = Flow { ui: None, sh, c: st.pal, x: 0.0, h };
@@ -153,9 +154,12 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
             },
             Pill::Shot => (tr("Screenshot").into(), Act::Open(What::Shot)),
             Pill::Code => (format!("{}: {}", tr("Copy"), st.code.as_ref()?.digits), Act::CopyCode),
-            Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(What::Home)),
+            p @ (Pill::Media | Pill::InUse) => told(st, &p)?,
             _ => (tr("Home").to_string(), Act::Toggle(What::Home)),
         }),
+        Island::Bubble => Some(told(st, &st.bubble()?)?),
+        Island::Music => w("Music"),
+        Island::Computer => w("Computer"),
         Island::Memory => w("Memory"),
         Island::Cpu => w("Processor"),
         Island::Disk => w("Disks"),
@@ -168,6 +172,27 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::ShowDesktop => Some((super::settings::island_name(i).into(), Act::ShowDesktop)),
         Island::Status | Island::Apps | Island::Tray => None,
     }
+}
+
+/// What something that goes on is called, and what it opens.
+fn told(st: &State, p: &Pill) -> Option<(String, Act)> {
+    Some(match p {
+        Pill::Agents => (super::agents::words(st).0, Act::Toggle(What::Widget(Island::Agents))),
+        Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(What::Widget(Island::Music))),
+        Pill::InUse => (in_use(st)?.1, Act::Toggle(What::Quick(Quick::Main))),
+        Pill::Timer => (tr("Timer").into(), Act::Toggle(What::Home)),
+        Pill::Runs => (st.runs.first()?.name.clone(), Act::Toggle(What::Home)),
+        _ => return None,
+    })
+}
+/// Who listens or watches: a picture for it, and words.
+fn in_use(st: &State) -> Option<(char, String)> {
+    let (listens, watches) = (st.in_use.microphone.first(), st.in_use.camera.first());
+    Some(match (listens, watches) {
+        (_, Some(id)) => (g::CAMERA, tr("{} is watching").replace("{}", &st.app_name(id))),
+        (Some(id), None) => (g::MIC, tr("{} is listening").replace("{}", &st.app_name(id))),
+        (None, None) => return None,
+    })
 }
 
 /// The AI accounts on the bar, each with the limit that stands for it.
@@ -292,6 +317,8 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
     match i {
         Island::Pill if st.cfg.bar.apart() => return isle(f, st, ctx),
         Island::Pill => return pill(f, st),
+        Island::Bubble => return bubble(f, st),
+        Island::Music => return music(f, st),
         Island::Apps => return apps(f, st, ctx),
         Island::Tray => return tray(f, st, ctx),
         Island::ShowDesktop => return f.add(f.h, |ui, r| ui.p.icon(g::SCREEN, r, 18.0, c.text)),
@@ -350,7 +377,8 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             f.gap(6.0);
             return;
         }
-        _ if st.cfg.bar.apart() && tile(f, st, i) => return,
+        Island::Github if st.cfg.feeds.github.is_empty() => return,
+        _ if tile(f, st, i) => return,
         _ => {}
     }
     f.gap(10.0);
@@ -493,8 +521,60 @@ fn two_lines(f: &mut Flow, title: &str, like: &str, note: &str, col: Color) {
         ui.text(note, rect(r.x, r.cy() + 1.0, r.w, 16.0), 12.0, 400, dim);
     });
 }
+/// What plays, with the keys that matter. Nothing while nothing does.
+fn music(f: &mut Flow, st: &State) {
+    let Some(t) = &st.track else { return };
+    let side = f.h - if f.h > H { 14.0 } else { 10.0 };
+    f.gap((f.h - side) / 2.0);
+    f.add(side, |ui, r| cover(ui, t, r.center(side, side), side * 0.24));
+    f.gap(10.0);
+    let artist = if t.artist.is_empty() { tr("Unknown artist") } else { &t.artist };
+    if f.h > H {
+        two_lines(f, &t.title, "", artist, f.c.text);
+    } else {
+        let w = f.sh.measure(&t.title, 13.0, 600, None).0.ceil() + 1.0;
+        let col = f.c.text;
+        f.add(w.min(150.0), |ui, r| ui.text(&t.title, r, 13.0, 600, col));
+    }
+    f.gap(6.0);
+    use sheen_platform::media::Cmd;
+    let (glyph, label) = if t.playing { (g::PAUSE, tr("Pause")) } else { (g::PLAY, tr("Play")) };
+    for (glyph, label, cmd) in [(glyph, label, Cmd::Toggle), (g::NEXT, tr("Next"), Cmd::Next)] {
+        if cmd == Cmd::Toggle || t.can_next {
+            f.add(32.0, |ui, r| {
+                let r = r.center(30.0, 30.0);
+                ui.p.icon(glyph, r, 14.0, ui.c.text);
+                ui.spot(r, label, 15.0, Act::Media(cmd));
+            });
+        }
+    }
+    f.gap(7.0);
+}
+/// The picture of an album, or of the program that plays.
+pub fn cover(ui: &Ui, t: &sheen_platform::media::Track, r: Rect, radius: f32) {
+    match &ui.st.cover {
+        Some(k) => ui.p.image(&k.1, r, radius, 1.0),
+        None => {
+            ui.p.fill(r, radius, ui.c.track);
+            ui.picture(&IconRef::App(t.app.clone()), r.center(r.w * 0.5, r.h * 0.5));
+        }
+    }
+}
+/// How hard the processor worked, the newest last.
+pub fn load(st: &State, n: usize) -> Vec<f32> {
+    let mut v: Vec<f32> = st.cpu.iter().copied().collect();
+    while v.len() < n {
+        v.insert(0, 0.0);
+    }
+    v.split_off(v.len() - n)
+}
+
 /// An island as a tile of the dock: a picture and two lines, as on Ubuntu. `false` for those without such a form.
 fn tile(f: &mut Flow, st: &State, i: Island) -> bool {
+    // The computer has no other.
+    if !st.cfg.bar.apart() && i != Island::Computer {
+        return false;
+    }
     let c = f.c;
     let day = Date::of(st.now);
     let ring = |f: &mut Flow, v: f32, shown: f32, glyph: char| {
@@ -505,6 +585,12 @@ fn tile(f: &mut Flow, st: &State, i: Island) -> bool {
     };
     f.gap(11.0);
     let (title, like, note, col): (String, String, String, Color) = match i {
+        Island::Computer => {
+            let v = st.stats.cpu;
+            f.add(44.0, |ui, r| ui.p.chart(r.center(44.0, 24.0), &load(st, 24), 1.8, load_color(&c, v), true));
+            let mode = st.mode.map(super::quick::mode_name).unwrap_or(tr("Computer"));
+            (mode.into(), tr("{} busy").replace("{}", &percent(0.88)), tr("{} busy").replace("{}", &percent(v)), c.text)
+        }
         Island::Memory => {
             let v = if st.stats.mem_total > 0 { st.stats.mem_used as f32 / st.stats.mem_total as f32 } else { 0.0 };
             ring(f, v, v, g::MEMORY);
@@ -528,7 +614,14 @@ fn tile(f: &mut Flow, st: &State, i: Island) -> bool {
         }
         Island::Agents => {
             let (words, col) = super::agents::words(st);
-            f.add(30.0, |ui, r| ui.p.icon(g::CODE, r, 20.0, col));
+            // One point for each, in the colour of what it does.
+            f.add(26.0, |ui, r| {
+                let q = r.center(26.0, 26.0);
+                for n in 0..4 {
+                    let col = st.starling.agents.get(n).filter(|_| st.starling.link == Link::Up).map_or(c.track, |a| super::agents::color(&c, a.doing));
+                    ui.p.circle(q.x + 6.0 + (n % 2) as f32 * 14.0, q.y + 6.0 + (n / 2) as f32 * 14.0, 5.0, col);
+                }
+            });
             (tr("Agents").into(), String::new(), words, if col == c.dim { c.text } else { col })
         }
         Island::Ai => {
@@ -549,8 +642,15 @@ fn tile(f: &mut Flow, st: &State, i: Island) -> bool {
         }
         Island::Github => {
             let today = st.github.iter().find(|d| d.0 == day).map_or(0, |d| d.2);
-            f.add(30.0, |ui, r| ui.p.icon(g::CODE, r, 20.0, c.dim));
-            (today.to_string(), String::new(), tr("today").into(), c.text)
+            // The last three weeks, as on the page there.
+            f.add(29.0, |ui, r| {
+                let q = r.center(29.0, 29.0);
+                for n in 0..9i64 {
+                    let level = st.github.iter().find(|d| d.0 == day.add(n - 8)).map_or(0, |d| d.1);
+                    ui.p.fill(rect(q.x + (n % 3) as f32 * 10.0, q.y + (n / 3) as f32 * 10.0, 8.6, 8.6), 2.6, level_color(&c, level));
+                }
+            });
+            (format!("{today} {}", tr("today")), String::new(), "GitHub".into(), c.text)
         }
         _ => {
             f.x -= 11.0;
@@ -583,7 +683,8 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     f.gap(if apart { 0.0 } else { 5.0 });
     f.add(slot, |ui, r| {
         let a = r.center(36.0 + more, 32.0 + more);
-        ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw: Drawn::Mark, magnify: true });
+        let draw = ui.st.icon(crate::icons::MARK).map_or(Drawn::Letter(sheen_core::APP.into()), |b| Drawn::Icon(b, 1.0));
+        ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw, magnify: true });
         let s = ui.spot(a, tr("Start"), 11.0, Act::Toggle(What::Start));
         s.alt = Act::Open(What::Menu(Menu::Power));
         s.pic = Some(START.into());
@@ -732,8 +833,50 @@ fn isle(f: &mut Flow, st: &State, ctx: Ctx) {
             f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 16.0), music_color(st))));
             f.gap(14.0);
         }
+        Pill::InUse => {
+            let Some((glyph, words)) = in_use(st) else { return };
+            f.gap(15.0);
+            f.icon(glyph, 14.0, c.bad);
+            f.gap(8.0);
+            short(f, &words, 260.0, 13.0, 600, c.text);
+            f.gap(16.0);
+        }
         // The others need no other form here.
         _ => pill(f, st),
+    }
+}
+/// Beside the pill at the top: the second thing that goes on, without words.
+fn bubble(f: &mut Flow, st: &State) {
+    let c = f.c;
+    let h = f.h;
+    match st.bubble() {
+        Some(Pill::Agents) => {
+            let list = st.busy_agents();
+            let (n, col) = (list.len(), if list.first().is_some_and(|a| a.phase.waits()) { c.warn } else { c.accent });
+            if n < 2 {
+                return f.add(h, |ui, r| ui.p.circle(r.cx(), r.cy(), 5.0, col));
+            }
+            f.gap(13.0);
+            f.add(9.0, |ui, r| ui.p.circle(r.cx(), r.cy(), 4.5, col));
+            f.gap(7.0);
+            f.text(&n.to_string(), 13.0, 600, c.text);
+            f.gap(13.0);
+        }
+        Some(Pill::InUse) => {
+            let glyph = in_use(st).map_or(g::MIC, |u| u.0);
+            f.add(h, |ui, r| ui.p.icon(glyph, r, 14.0, c.bad))
+        }
+        Some(Pill::Timer) => {
+            let Some(t) = &st.timer else { return };
+            let left = t.left().as_secs_f32() / t.total.max(1) as f32;
+            f.add(h, |ui, r| ui.p.ring(r.cx(), r.cy(), 9.0, 3.0, left, c.accent, c.track))
+        }
+        Some(Pill::Runs) => f.add(h, |ui, r| ui.p.icon(g::PROMPT, r, 14.0, c.accent)),
+        Some(Pill::Media) => {
+            let Some(t) = &st.track else { return };
+            f.add(h, |ui, r| cover(ui, t, r.center(24.0, 24.0), 12.0))
+        }
+        _ => {}
     }
 }
 /// What the line over a window tells by its colour: somebody waits, somebody listens or watches, something goes on.
@@ -743,7 +886,7 @@ fn line_color(st: &State, c: &Palette) -> Color {
         c.warn
     } else if !st.in_use.microphone.is_empty() || !st.in_use.camera.is_empty() {
         c.bad
-    } else if st.timer.is_some() || works(|a| a.phase == Phase::Working) {
+    } else if st.timer.is_some() || !st.runs.is_empty() || works(|a| a.phase == Phase::Working) {
         c.accent
     } else {
         sheen_core::color::rgb(0x788092)
@@ -813,6 +956,24 @@ fn pill(f: &mut Flow, st: &State) {
             f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
             f.gap(16.0);
         }
+        Pill::Runs => {
+            let Some(r) = st.runs.first() else { return };
+            f.gap(15.0);
+            f.icon(g::PROMPT, 14.0, c.accent);
+            f.gap(8.0);
+            let w = f.sh.measure(&r.name, 13.0, 600, None).0.ceil() + 1.0;
+            let name = r.name.clone();
+            f.add(w.min(220.0), |ui, r| ui.text(&name, r, 13.0, 600, c.text));
+            // The first minute is not worth a number.
+            let took = Some(st.now - r.began).filter(|t| *t >= 60).map(span);
+            let more = Some(st.runs.len() - 1).filter(|n| *n > 0).map(|n| format!("+{n}"));
+            for text in [took, more].into_iter().flatten() {
+                f.gap(8.0);
+                f.text(&text, 12.5, 400, c.dim);
+            }
+            f.gap(16.0);
+        }
+        Pill::InUse => {}
         Pill::Timer => {
             let Some(t) = &st.timer else { return };
             let left = t.left().as_secs_f32();

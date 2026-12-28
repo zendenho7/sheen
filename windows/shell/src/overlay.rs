@@ -47,13 +47,13 @@ pub struct Cargo {
 /// Which island a panel grows out of, if it does.
 pub fn grows_from(st: &State, w: &What) -> Option<Island> {
     // The island at the top has no neighbours that would have to make room, and the tiles of the dock stay as they are.
-    panel_owner(w).filter(|i| if st.cfg.bar.apart() { *i == Island::Pill } else { !st.cfg.bar.floating_panels })
+    panel_owner(w).filter(|i| if st.cfg.bar.apart() { i.top() } else { !st.cfg.bar.floating_panels })
 }
 
 /// The island that normally expands, even when the panel is set to float.
 pub fn panel_owner(w: &What) -> Option<Island> {
     match w {
-        What::Home | What::Start | What::Code | What::Clips | What::Shot | What::Update => Some(Island::Pill),
+        What::Home | What::Start | What::Code | What::Clips | What::Shelf | What::Shot | What::Update => Some(Island::Pill),
         What::Quick(_) => Some(Island::Status),
         _ => None,
     }
@@ -313,7 +313,7 @@ impl Overlay {
     fn style_of<'a>(apart: bool, i: Island, style: &'a GlassStyle, dark: &'a GlassStyle, tile: &'a GlassStyle) -> &'a GlassStyle {
         match i {
             _ if !apart => style,
-            Island::Pill => dark,
+            i if i.top() => dark,
             _ => tile,
         }
     }
@@ -372,14 +372,14 @@ impl Overlay {
     }
     /// Whether an island can be seen now, and whether it takes clicks.
     pub fn shows(&self, i: Island) -> bool {
-        if self.apart && i == Island::Pill {
+        if self.apart && i.top() {
             self.isle != Isle::Gone
         } else {
             self.side.shows(i)
         }
     }
     fn takes(&self, i: Island) -> bool {
-        self.shows(i) && !(self.apart && i == Island::Pill && self.isle == Isle::Line)
+        self.shows(i) && !(self.apart && i.top() && self.isle == Isle::Line)
     }
     /// Nothing of ours is on this screen.
     fn empty(&self) -> bool {
@@ -450,13 +450,10 @@ impl Overlay {
                             self.bars.Children()?.InsertAtTop(&c.visual)?;
                         }
                     }
-                    if *i == Island::Apps {
-                        s.page.turn(&cx, panel.as_ref().is_some_and(|p| p.what == What::Start))?;
-                    }
                     self.bar.push((*i, s));
                 }
                 None => {
-                    let top = self.apart && *i == Island::Pill;
+                    let top = self.apart && i.top();
                     let s = Surface::new(&cx, Self::style_of(self.apart, *i, &self.style, &self.dark, &self.tile), size, &what, *r, if top { hanging } else { edge })?;
                     let c = Carrier::new(&self.gfx, &s.glass)?;
                     self.bars.Children()?.InsertAtTop(&c.visual)?;
@@ -711,7 +708,7 @@ impl Overlay {
         let corner = i == Island::ShowDesktop && r.right() > self.ctx.w - layout::MARGIN - 1.0;
         let r = if corner { rect(r.x, r.y, self.ctx.w - r.x, r.h) } else { r };
         match st.cfg.bar.edge {
-            _ if self.apart && i == Island::Pill => rect(r.x, 0.0, r.w, r.cy()),
+            _ if self.apart && i.top() => rect(r.x, 0.0, r.w, r.cy()),
             Edge::Bottom => rect(r.x, r.cy(), r.w, self.ctx.h - r.cy()),
             Edge::Top => rect(r.x, 0.0, r.w, r.cy()),
         }
@@ -851,7 +848,7 @@ impl Overlay {
         };
         for (i, c) in &self.carriers {
             let Some(on) = which(*i) else { continue };
-            if *i == Island::Pill {
+            if i.top() {
                 go(c, on, -76.0 * self.scale);
             } else {
                 went = Some(on);
@@ -918,8 +915,8 @@ impl Overlay {
     /// An island rises to meet the pointer.
     pub fn lift(&self, st: &State, i: Island, up: bool, motion: Motion) {
         // The tiles of the dock light up instead.
-        let Some(s) = self.surface(Slot::Bar(i)).filter(|s| i != Island::Apps && (!self.apart || i == Island::Pill) && (!up || matches!(s.what, What::Island(_)))) else { return };
-        let dy = if st.cfg.bar.edge == Edge::Bottom && !(self.apart && i == Island::Pill) { -3.0 } else { 3.0 } * self.scale;
+        let Some(s) = self.surface(Slot::Bar(i)).filter(|s| i != Island::Apps && (!self.apart || i.top()) && (!up || matches!(s.what, What::Island(_)))) else { return };
+        let dy = if st.cfg.bar.edge == Edge::Bottom && !(self.apart && i.top()) { -3.0 } else { 3.0 } * self.scale;
         let _ = s.glass.lift(if up && !motion.reduced { dy.round() } else { 0.0 }, motion.follow());
     }
     /// Would something of this size show here, with the pointer there on the desktop?

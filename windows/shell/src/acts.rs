@@ -57,7 +57,9 @@ impl App {
                 if self.is_open(&w, at.monitor) && !self.soft {
                     self.close(true)
                 } else {
-                    let from = (self.st.cfg.bar.floating_panels && panel_owner(&w).is_some() || matches!(w, What::Widget(sheen_core::config::Island::Apps))).then_some(at.from);
+                    // What the island at the top opens hangs from there, even if there is a tile for it in the dock.
+                    let top = self.st.cfg.bar.apart() && matches!(at.slot, Slot::Bar(i) if i.top()) && panel_owner(&w).is_none_or(|i| !i.top());
+                    let from = (top || self.st.cfg.bar.floating_panels && panel_owner(&w).is_some() || matches!(w, What::Widget(sheen_core::config::Island::Apps))).then_some(at.from);
                     self.open(w, Some(at.monitor), from)
                 }
             }
@@ -168,11 +170,6 @@ impl App {
                 self.dirty |= topic::TIMER;
             }
 
-            Act::Tab(t) => {
-                self.set_field(None);
-                self.st.tab = t;
-                self.dirty |= topic::VIEW;
-            }
             Act::Paste(id) => self.paste(id),
             Act::StashCopy(id) => self.copy_item(id),
             Act::Sort(s) => self.sort_clips(s),
@@ -230,10 +227,6 @@ impl App {
 
             Act::Day(d) => {
                 self.st.day = d;
-                self.dirty |= topic::VIEW;
-            }
-            Act::Month => {
-                self.st.month ^= true;
                 self.dirty |= topic::VIEW;
             }
             Act::EventDelete(i) => {
@@ -516,33 +509,22 @@ impl App {
         };
         match f {
             Field::Search | Field::Filter | Field::Clips => {}
-            Field::Todo | Field::Agenda => {
-                let today = self.st.today();
-                // On another day's page a day has to be named only to mean a different one.
-                let page = if f == Field::Agenda { self.st.day } else { today };
-                let Some(e) = quickadd::parse(&text, today, page) else { return };
+            Field::Todo => {
+                // With another day chosen a day has to be named only to mean a different one.
+                let Some(e) = quickadd::parse(&text, self.st.today(), self.st.day) else { return };
                 let day = e.day;
-                match (f, e.minutes) {
-                    (Field::Todo, None) => {
+                match e.minutes {
+                    Some(m) if self.st.cfg.home.calendar => {
+                        self.st.own.push(OwnEvent { title: e.title, start: day.at(m) });
+                        self.events_changed();
+                        self.st.day = day;
+                    }
+                    _ => {
                         self.st.todos.push(Todo { text: e.title, done: false, day });
                         self.todos_changed();
                     }
-                    (_, m) => {
-                        self.st.own.push(OwnEvent { title: e.title, start: day.at(m.unwrap_or(0)) });
-                        self.events_changed();
-                        if f == Field::Todo {
-                            self.st.day = day;
-                        }
-                    }
                 }
                 clear(self);
-            }
-            Field::Timer => {
-                if let Some(s) = quickadd::duration(&text) {
-                    clear(self);
-                    self.set_field(None);
-                    self.timer(s, false);
-                }
             }
             Field::WifiPassword => {
                 if let Some(ssid) = self.st.wifi_ask.take() {

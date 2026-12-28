@@ -70,6 +70,13 @@ fn shortcut() -> PathBuf {
     folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\Sheen.lnk")
 }
 
+/// The `sheen` command for a terminal, in a folder of the user where Windows looks for commands.
+fn command() -> PathBuf {
+    folder("LOCALAPPDATA", r"Microsoft\WindowsApps\sheen.cmd")
+}
+/// A terminal doesn't wait for a program with windows, but a command file does.
+const COMMAND: &str = "@\"%LOCALAPPDATA%\\Programs\\Sheen\\sheen.exe\" %*\r\n";
+
 /// Ask the running copy to leave, and wait until its file is free.
 fn stop(file: &Path) -> Done {
     call(Call::Quit);
@@ -117,6 +124,10 @@ fn put() -> Done {
         // Written anew, not copied: Windows' mark for downloads would come along, and it would ask at each start.
         std::fs::write(&to, std::fs::read(exe()).map_err(wrong)?).map_err(wrong)?;
     }
+    // Without it only `sheen run` is missing.
+    if command().parent().is_some_and(Path::is_dir) && !command().exists() {
+        let _ = std::fs::write(command(), COMMAND);
+    }
     let path = to.to_string_lossy();
     apps::write_link(&shortcut(), &path, "", tr("A shell for Windows 11"))?;
     let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
@@ -159,6 +170,9 @@ pub fn uninstall() -> Done {
     taskbar::restore();
     set_autostart(false)?;
     let _ = std::fs::remove_file(shortcut());
+    if std::fs::read_to_string(command()).is_ok_and(|t| t == COMMAND) {
+        let _ = std::fs::remove_file(command());
+    }
     crate::update::clean_beside(&to);
     util::reg_delete_tree(HKEY_CURRENT_USER, REMOVE);
     // A folder chosen by a variable may hold more than our files.

@@ -27,10 +27,12 @@ pub const DOCK_ROUND: f32 = 27.0;
 pub const ISLE_H: f32 = 36.0;
 pub const LINE: (f32, f32) = (130.0, 5.0);
 const LINE_Y: f32 = 3.0;
+/// Between it and the bubble beside it.
+const BUBBLE_GAP: f32 = 7.0;
 
 /// The one glass all tiles of the dock lie on. Without an island at the top each island has its own.
 pub fn dock(st: &State, places: &[(Island, Rect)]) -> Option<Rect> {
-    let tiles = || places.iter().filter(|p| p.0 != Island::Pill).map(|p| p.1);
+    let tiles = || places.iter().filter(|p| !p.0.top()).map(|p| p.1);
     let (left, right) = (tiles().map(|r| r.x).reduce(f32::min)?, tiles().map(|r| r.right()).reduce(f32::max)?);
     let h = bar::TILE + 2.0 * DOCK_PAD;
     st.cfg.bar.apart().then(|| rect(left - DOCK_PAD, tiles().next().unwrap().bottom() + DOCK_PAD - h, right - left + 2.0 * DOCK_PAD, h))
@@ -45,12 +47,12 @@ pub fn hangs(st: &State, ctx: Ctx, from: Rect) -> bool {
 /// `grown`: an island that has turned into a panel of that size; the others make room for it.
 pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
     let apart = st.cfg.bar.apart();
-    let order: Vec<Island> = st.cfg.bar.order.iter().copied().filter(|i| !apart || *i != Island::Pill).collect();
+    let order: Vec<Island> = st.cfg.bar.order.iter().copied().filter(|i| *i != Island::Bubble && !(apart && *i == Island::Pill)).collect();
     // The middle of the row: the pill, or the apps when that floats at the top.
     let mid = order.iter().position(|i| *i == if apart { Island::Apps } else { Island::Pill }).unwrap_or(0);
     let mut items: Vec<_> = order.iter().map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
     // Keep the user's position in the order even when all favourite apps are closed.
-    items.retain(|i| i.kind != Island::Tray || i.w > 0.0);
+    items.retain(|i| i.w > 0.0 || i.kind == Island::Apps);
     let (slot, margin) = (bar::slot(st), if apart { DOCK_EDGE + DOCK_PAD } else { MARGIN });
     // The apps take what the others leave.
     let n = st.tasks_on(ctx.monitor).len();
@@ -113,7 +115,11 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let mut all: Vec<_> = placed.into_iter().map(place).collect();
     if apart {
         let (w, h) = grown.filter(|g| g.0 == Island::Pill).map_or_else(|| bar::size(st, sh, *ctx, Island::Pill), |g| g.1);
-        all.push((Island::Pill, rect(((ctx.w - w) / 2.0).round(), if ctx.line { LINE_Y } else { MARGIN }, w, h)));
+        let pill = rect(((ctx.w - w) / 2.0).round(), if ctx.line { LINE_Y } else { MARGIN }, w, h);
+        all.push((Island::Pill, pill));
+        if !ctx.line && !grown.is_some_and(|g| g.0 == Island::Pill) && st.bubble().is_some() {
+            all.push((Island::Bubble, rect(pill.right() + BUBBLE_GAP, MARGIN, bar::size(st, sh, *ctx, Island::Bubble).0, ISLE_H)));
+        }
     }
     all
 }
@@ -214,6 +220,8 @@ mod tests {
         let sh = shared();
         let (mut ctx, mut st) = screen(1920.0, 1080.0);
         st.cfg.bar.island = true;
+        // Without something to play there is no tile for it, and without a user none for GitHub.
+        assert!(!islands(&st, &sh, &mut ctx, None).iter().any(|p| matches!(p.0, Island::Music | Island::Github | Island::Bubble)));
         let of = |v: &[(Island, Rect)], i| v.iter().find(|p| p.0 == i).unwrap().1;
         let small = islands(&st, &sh, &mut ctx, None);
         let r = of(&small, Island::Pill);
@@ -232,7 +240,14 @@ mod tests {
         assert!(above(&st, ctx, r, (400.0, 300.0), 10.0).y >= r.bottom() + 10.0);
         let apps = of(&small, Island::Apps);
         assert!(above(&st, ctx, apps, (400.0, 300.0), 10.0).bottom() < apps.y);
+        // A second thing that goes on has a bubble beside the pill, which stays in the middle.
+        st.timer = Some(crate::state::Timer { total: 60, ends: std::time::Instant::now() + std::time::Duration::from_secs(60), paused: None, focus: false });
+        st.in_use.microphone = vec!["Phone".into()];
+        let two = islands(&st, &sh, &mut ctx, None);
+        assert!((of(&two, Island::Pill).cx() - 960.0).abs() <= 1.0);
+        assert_eq!((of(&two, Island::Bubble).x, of(&two, Island::Bubble).h), (of(&two, Island::Pill).right() + BUBBLE_GAP, ISLE_H));
         ctx.line = true;
+        assert!(!islands(&st, &sh, &mut ctx, None).iter().any(|p| p.0 == Island::Bubble));
         assert_eq!(of(&islands(&st, &sh, &mut ctx, None), Island::Pill), rect(895.0, LINE_Y, LINE.0, LINE.1));
     }
     #[test]

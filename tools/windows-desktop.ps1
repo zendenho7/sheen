@@ -11,6 +11,7 @@ public static class Hand {
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, UIntPtr e);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
     [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(long p);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string c, string n);
@@ -39,6 +40,8 @@ function Shot($name) {
 function To($x, $y) { [void][Hand]::SetCursorPos($x, $y); [Hand]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero) }
 function Push($up) { 1..12 | ForEach-Object { [Hand]::mouse_event(1, 0, -$up, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 15 } }
 function Click { [Hand]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Hand]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
+# A key while the Windows key is held.
+function Win($key) { foreach ($k in @(0x5B, 0), @($key, 0), @($key, 2), @(0x5B, 2)) { [Hand]::keybd_event($k[0], 0, $k[1], [UIntPtr]::Zero); Start-Sleep -Milliseconds 60 } }
 # Who gets a click at this place?
 function Ours($x, $y) { [Hand]::Owner($x, $y) -eq $script:sheen.Id }
 # Between its islands the bar lets clicks through.
@@ -120,7 +123,40 @@ Expect 'it starts with Windows' (& $run) "`"$home_`""
 Expect 'the download has ended' $script:sheen.HasExited $true
 Expect 'the installed one runs' (& $running).Count 1
 Expect 'and the taskbar has made room' (& $taskbar) $false
+# The first run is in the middle now, with three pages.
+$script:sheen = Get-Process -Id (& $running)[0]
+$middle = [int]($screen.Height / 2)
+Expect 'the first run is shown' (Ours $mid $middle) $true
+[System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1; Shot 'first-run-look'
+[System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1; Shot 'first-run-pair'
+[System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 2
+Expect 'and ends' (Ours $mid ($middle + 150)) $false
+Win 0x4E; Start-Sleep -Milliseconds 1500; Shot 'today'
+Expect 'Win+N opens Today at the island' (Ours $mid 200) $true
+Win 0x4E; Start-Sleep 1
+Win 0x41; Start-Sleep -Milliseconds 1500; Shot 'quick-settings'
+Win 0x41; Start-Sleep 1
+# Two things that go on: a timer, begun from the search, and a long command, as somebody types it in a terminal.
+Win 0x53; Start-Sleep -Milliseconds 1200
+[System.Windows.Forms.SendKeys]::SendWait('timer 5'); Start-Sleep -Milliseconds 800; Shot 'search'
+[System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1
+$command = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\sheen.cmd'
+Expect 'there is a command for terminals' (Test-Path $command) $true
+$long = Start-Process cmd.exe "/c `"`"$command`" run ping -n 9 127.0.0.1 & exit /b 7`"" -PassThru -WindowStyle Hidden
+Start-Sleep 5; Shot 'timer-and-command'
+# The bubble has a gap to the island, through which clicks go.
+$ours = $mid..($mid + 300) | Where-Object { Ours $_ 26 }
+Expect 'a second thing has a bubble beside the island' ($ours[-1] - $ours[0] + 1 -gt $ours.Count) $true
+Expect 'the terminal waits for it' $long.HasExited $false
+Expect 'and the island knows' @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Sheen\runs') -ErrorAction SilentlyContinue).Count 1
+Start-Sleep 6; Shot 'long-command-done'
+Expect 'when it ended the island has told' @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Sheen\runs') -ErrorAction SilentlyContinue).Count 0
+& $command run cmd /c "exit 3" | Out-Null
+Expect 'its exit code is passed on' $LASTEXITCODE 3
 $before = (& $running)[0]
+Start-Process $home_; Start-Sleep 3; Shot 'settings'
+Expect 'started a second time it opens the settings' (Ours $mid $middle) $true
+Expect 'and there is still one' (& $running)[0] $before
 # Not `-Wait`: that waits for the installed copy too, which goes on running.
 (Open-Download).WaitForExit(20000) | Out-Null; Start-Sleep 6; Shot 'opened-again'
 Expect 'opened again it takes the place of the installed one' ((& $running).Count -eq 1 -and (& $running)[0] -ne $before) $true
@@ -128,4 +164,5 @@ Start-Process $home_ '--quit' -Wait; Start-Sleep 3; Shot 'quit'
 Expect 'when it ends the taskbar is back' (& $taskbar) $true
 $crash = Join-Path $env:LOCALAPPDATA 'Sheen\crash.txt'
 if (Test-Path $crash) { Get-Content $crash; $script:wrong++ }
-if ($script:wrong) { exit 1 }
+# Not the code of the last command that ran, which was a test of its own.
+exit [int]($script:wrong -gt 0)

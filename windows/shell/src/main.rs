@@ -13,6 +13,7 @@ mod layout;
 mod overlay;
 mod pick;
 mod render;
+mod runs;
 mod search;
 mod state;
 mod surface;
@@ -36,6 +37,7 @@ const HELP: &str = "sheen [option]
   --restore     bring the Windows taskbar back
   --install     copy to your programs, with a shortcut
   --uninstall   remove that copy
+  run <command> run it in this terminal; the island shows it, and tells when it ends
   --version";
 
 /// How long to wait for Explorer where there is nothing else to do.
@@ -66,6 +68,7 @@ fn main() {
             guard::ended(arg(1).parse().unwrap_or(0), Duration::from_secs(20));
             run(false, false)
         }
+        "run" => std::process::exit(runs::run()),
         "--render" => {
             if let Err(e) = render::run(&args[1..]) {
                 eprintln!("{e}");

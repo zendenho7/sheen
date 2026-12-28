@@ -11,7 +11,7 @@ use sheen_core::i18n::tr;
 use sheen_core::usage::{merge, Plan, Window};
 use sheen_helper::feed::{self, Ask, Doing, News, Starling};
 use sheen_helper::Helper;
-use sheen_platform::util;
+use sheen_platform::{keys, util};
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
@@ -104,6 +104,7 @@ impl App {
         }
         let up = now.link == feed::Link::Up;
         let agents: Vec<Agent> = now.agents.iter().map(agent).collect();
+        keys::ASKED.store(up && now.asking > 0, std::sync::atomic::Ordering::Relaxed);
         self.st.starling = now;
         self.dirty |= topic::AGENTS | topic::PILL | topic::LIMITS;
         self.accounts();
@@ -147,6 +148,17 @@ impl App {
         }
     }
 
+    /// The key for yes and the one for no. The first press only shows the question, so nothing is allowed unseen.
+    pub fn answer_key(&mut self, yes: bool) {
+        let asks = |a: &&feed::Agent| a.question.as_ref().is_some_and(|q| q.request != self.st.answered);
+        let Some(a) = self.st.starling.agents.iter().find(asks).cloned() else { return };
+        let Some(q) = a.question else { return };
+        if self.panel() != Some(&What::Widget(Island::Agents)) {
+            return self.open(What::Widget(Island::Agents), Some(self.here()), None);
+        }
+        self.ask(if q.can_allow() { Ask::Answer { agent: a.id, request: q.request, generation: q.generation, yes } } else { Ask::Open { agent: a.id } });
+    }
+
     pub fn ask(&mut self, ask: Ask) {
         match &ask {
             Ask::Answer { request, .. } => {
@@ -155,6 +167,14 @@ impl App {
                 }
                 self.st.answered = request.clone();
                 self.dirty |= topic::AGENTS;
+            }
+            Ask::Begin { folder, task } => {
+                let name = folder.name.clone();
+                self.close(true);
+                self.say(task, &tr("New agent in {}").replace("{}", &name));
+                if let Some(t) = &mut self.st.toast {
+                    (t.note.app, t.to) = ("Starling".into(), To::Agents);
+                }
             }
             Ask::Open { .. } => {
                 self.expect();

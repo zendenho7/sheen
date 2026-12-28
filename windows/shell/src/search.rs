@@ -4,6 +4,7 @@ use crate::ui::g;
 use sheen_core::i18n::tr;
 use sheen_core::removal::Remove;
 use sheen_core::{calc, quickadd, search};
+use sheen_helper::feed::{Ask, Link};
 
 /// Pages of Windows settings people look for, with words they might type.
 const PAGES: &[(&str, &str, char)] = &[
@@ -32,6 +33,16 @@ const PAGES: &[(&str, &str, char)] = &[
     ("Taskbar", "ms-settings:taskbar", g::APPS),
     ("About this PC", "ms-settings:about", g::INFO),
 ];
+
+/// In how many folders a new agent is offered.
+const FOLDERS: usize = 3;
+
+/// What a new agent should do: all that follows the word “agent”.
+fn task(q: &str) -> Option<&str> {
+    let (word, rest) = q.split_once(char::is_whitespace)?;
+    let agent = ["agent", tr("Agent")].iter().any(|w| w.to_lowercase() == word.to_lowercase());
+    Some(rest.trim()).filter(|t| agent && !t.is_empty())
+}
 
 fn hit(title: &str, sub: &str, icon: IconRef, kind: &'static str, act: Act, score: i32) -> Hit {
     Hit { title: title.into(), sub: sub.into(), icon, act, kind, more: vec![], score }
@@ -111,6 +122,12 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
     }
     if let Some((name, url)) = search::shortcut(q) {
         v.push(hit(&format!("{}: {}", name, words[1..].join(" ")), "", IconRef::Glyph(g::GLOBE), tr("Web"), Act::Url(url), 950));
+    }
+    if let Some(task) = task(q).filter(|_| st.starling.link == Link::Up) {
+        for (n, folder) in st.starling.folders.iter().take(FOLDERS).enumerate() {
+            let title = tr("New agent in {}").replace("{}", &folder.name);
+            v.push(hit(task, &title, IconRef::Glyph(g::CODE), tr("Agent"), Act::Ask(Ask::Begin { folder: folder.clone(), task: task.into() }), 980 - n as i32));
+        }
     }
     for a in &st.apps {
         if let Some(s) = search::score(q, &a.name) {
@@ -199,6 +216,16 @@ mod tests {
         assert_eq!(first("shut"), "Shut down");
         assert_eq!(first("how tall is the eiffel tower"), "how tall is the eiffel tower");
         assert!(results(&st, "  ").is_empty());
+    }
+    #[test]
+    fn an_agent_begins_where_the_newest_ones_did() {
+        let mut st = state();
+        let agents = |st: &State, q: &str| results(st, q).into_iter().filter(|h| matches!(h.act, Act::Ask(_))).map(|h| (h.title, h.sub)).collect::<Vec<_>>();
+        st.starling.folders = ["notes", "harbour"].map(|n| sheen_helper::feed::Folder { path: format!("/work/{n}"), name: n.into(), ..Default::default() }).into();
+        assert!(agents(&st, "agent tidy up").is_empty(), "nobody is there to begin it");
+        st.starling.link = Link::Up;
+        assert_eq!(agents(&st, "Agent tidy  up"), [("tidy  up".into(), "New agent in notes".into()), ("tidy  up".into(), "New agent in harbour".to_string())]);
+        assert!(["agent", "agent ", "agents tidy up"].iter().all(|q| agents(&st, q).is_empty()));
     }
     #[test]
     fn pinning_from_the_results_can_be_taken_back() {

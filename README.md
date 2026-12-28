@@ -85,7 +85,7 @@ it to your other computers over Tailscale.
 
 - **The dock** comes when the pointer touches the bottom edge and leaves after it. **The island** is at the top. Over a window
   it is a thin line that lets every click through; push the pointer against the top to get it back.
-- Smooth's bar with the pill in the middle is still there: switch off *Island at the top* under Settings → Bar.
+- Smooth's bar with the pill in the middle is still there: switch off *Island at the top* under Settings → Island.
 - If something goes wrong, `sheen.exe --restore` brings the Windows taskbar back.
 
 ## More

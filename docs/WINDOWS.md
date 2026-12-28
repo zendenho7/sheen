@@ -185,9 +185,20 @@ With `bar.island` on, and the bar at the bottom, the pill is an island of its ow
   edge for some moves has to do.
 - **It has colours of its own** (`State::pal_of`), dark whatever the theme, and copies nothing from behind it. What grows out of it has them too.
 - **What belongs to it hangs under it and does not call the dock** (`at_the_top`). Everything else stands on the dock.
+- **A second thing that goes on has a bubble beside it** (`Island::Bubble`). What goes on, and in which order it matters, is in
+  `State::lasting`: the same order as in `moments.js` on Ubuntu. The first is the island's, the next one the bubble's.
 - **The dock is one glass** (`lay_base`) with the islands as flat tiles on it, and comes and goes as one. Its measures are Ubuntu's.
 
 With `bar.island` off, everything is as in Smooth, and as described below.
+
+## Long commands
+
+`sheen run <command>` runs it with `cmd`, exactly as it was typed, and writes its beginning and end into a small file in `runs`
+(`shell/runs.rs`). The shell looks there with its other look around, every two seconds. Only the name of the program and up to two plain
+words after it are written: the rest of a command can hold a password.
+
+A terminal doesn't wait for a program with windows, but it waits for a command file. So installing puts `sheen.cmd` into the user's
+`WindowsApps` folder, where Windows looks for commands anyway. Uninstalling removes it, unless somebody changed it.
 
 ## Installing
 
@@ -243,6 +254,8 @@ twice is one account, with the newer numbers. Numbers, bars and rings say what i
 its panel are `views/agents.rs`; the pill tells what is new (`core/agents.rs`). What holds on Linux holds here:
 
 - Only a question that can be read in full in the panel can be allowed there (`Question::can_allow`).
+- Win+Y allows and Win+Shift+Y denies. The first press only shows the question. While no agent asks, the keys stay with Windows.
+- “agent” and a task in the search begins a new one, in a folder where one ran lately. It always asks before it changes something.
 - A press within 0.4 seconds of a change among the questions does not count, and a question is answered once.
 - The key for Starling is `starling.json` in the data folder.
 
@@ -301,6 +314,7 @@ In `%LOCALAPPDATA%\Sheen` (or the folder in `SHEEN_HOME`):
 | `stash` | the pictures that were copied |
 | `taskbar.txt` | there only while the taskbar is hidden |
 | `starling.json` | the key this dock has for Starling; pairing again makes a new one |
+| `runs` | long commands that go on, or have just ended |
 | `timer.json` | there only during an update: the timer that was running |
 | `update.json` | which version ran last, and which one you have been told about |
 | `crash.txt` | the last panic, if there was one; it is not sent anywhere |
@@ -313,9 +327,10 @@ Every file is written next to the old one and then swapped in, so a power cut le
   each step. GitHub runs it for `main` and for branches named `try/…`; the pictures are under `pictures` there:
   `gh run download -n pictures`. It installs Sheen for the current user, so do not run it on a computer in use. That computer has no
   graphics card, so glass looks solid there.
+- `tools/windows-views.ps1` paints every panel, dark and light. GitHub keeps them under `pictures/views`.
 - `sheen --try` starts beside the taskbar and takes no keys.
 - `sheen --render <view> out.png [light] [pl|ru] [scale=1.5] [wall=picture.jpg]` paints one view with made-up data and no window: `bar`, `home`,
-  `month`, `notes`, `start`, `search`, `clips`, `clips-pictures`, `shot`, `quick`, `wifi`, `sound`, `weather`, `switcher`, `settings-look`, `widget-ai`, `agents`, `agents-unpaired`, `pill-timer`, `update`, `updating`…
+  `shelf`, `start`, `search`, `clips`, `clips-pictures`, `shot`, `quick`, `wifi`, `sound`, `weather`, `switcher`, `settings-look`, `widget-ai`, `widget-music`, `widget-computer`, `agents`, `agents-unpaired`, `pill-timer`, `update`, `updating`…
 - `sheen --render layers <folder> <view>…` takes views apart: the content without the glass, icons on their own, and `layers.json` with where it all goes.
   Views can have a value there, such as `pill-volume:0.4` or `search:timer 10`.
 - `SHEEN_HOME` is the data folder. Two copies with different folders can run at once.

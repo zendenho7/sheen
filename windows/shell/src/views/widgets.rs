@@ -3,7 +3,7 @@ use super::bar::*;
 use crate::state::*;
 use crate::ui::*;
 use sheen_core::config::{Count, Island, Seat};
-use sheen_core::date::{Date, DAY};
+use sheen_core::date::{countdown, Date, DAY};
 use sheen_core::i18n::{capital, plural, span, tr, weekday, weekday_short};
 use sheen_core::usage::{seats, Plan, Window};
 use sheen_core::{rect, Rect};
@@ -11,6 +11,8 @@ use sheen_platform::media::{Button, Cmd, Player};
 use sheen_platform::wins::Win;
 
 const PAD: f32 = 18.0;
+const MUSIC_W: f32 = 304.0;
+const COVER: f32 = MUSIC_W - 2.0 * PAD;
 const TOP: usize = 6;
 const TRANSPORT: f32 = 44.0;
 /// One window among those of an app.
@@ -27,6 +29,8 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             (cols * 236.0 + 20.0, (n.div_ceil(4) as f32 * 176.0 + 20.0 + keys).min(max))
         }
         What::Widget(i) => match i {
+            Island::Music => (MUSIC_W, PAD * 2.0 + COVER + 14.0 + 48.0 + 34.0 + 52.0 + 10.0 + 32.0),
+            Island::Computer => (348.0, computer_height(st).min(max)),
             Island::Memory | Island::Cpu => (340.0, PAD * 2.0 + 30.0 + 92.0 + 34.0 + TOP as f32 * 38.0),
             Island::Network => (340.0, PAD * 2.0 + 30.0 + 150.0 + 66.0),
             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
@@ -70,6 +74,8 @@ pub fn draw(ui: &mut Ui, w: &What) {
         _ => return,
     };
     match i {
+        Island::Music => music(ui, a),
+        Island::Computer => computer(ui, a),
         Island::Memory => {
             let s = &st.stats;
             let v = if s.mem_total > 0 { s.mem_used as f32 / s.mem_total as f32 } else { 0.0 };
@@ -163,6 +169,95 @@ pub fn draw(ui: &mut Ui, w: &What) {
     }
 }
 
+/// What plays, large: the cover, where in the song it is, the keys, and the volume.
+fn music(ui: &mut Ui, mut a: Rect) {
+    let (st, c) = (ui.st, ui.c);
+    let Some(t) = &st.track else {
+        return ui.empty(a, g::VOLUME[2], tr("Nothing is playing"), "");
+    };
+    let picture = a.cut_top(COVER);
+    cover(ui, t, picture, 18.0);
+    if let Some(act) = super::home::player_target(st, &t.app) {
+        ui.spot(picture, tr("Open"), 18.0, act).detail = t.title.clone();
+    }
+    a.cut_top(14.0);
+    let mut top = a.cut_top(48.0);
+    if t.sources > 1 {
+        ui.icon_button(top.cut_right(32.0).center(30.0, 30.0), g::CAST, tr("Another player"), Act::Media(Cmd::Other));
+    }
+    ui.text(&t.title, rect(top.x, top.y, top.w, 24.0), 17.0, 600, c.text);
+    ui.text(if t.artist.is_empty() { tr("Unknown artist") } else { &t.artist }, rect(top.x, top.y + 24.0, top.w, 20.0), 13.0, 400, c.dim);
+    let line = a.cut_top(34.0);
+    if t.duration > 0.0 {
+        let tint = music_color(st);
+        let (now, bar) = (t.now(), rect(line.x, line.y + 5.0, line.w, 5.0));
+        let v = (now / t.duration) as f32;
+        ui.p.fill(bar, 2.5, c.track);
+        ui.p.fill(rect(bar.x, bar.y, (bar.w * v).max(5.0), bar.h), 2.5, tint);
+        if t.can_seek {
+            ui.p.circle(bar.x + bar.w * v, bar.cy(), 6.0, tint.mix(c.text, 0.3));
+            let s = ui.spot(rect(line.x, line.y, line.w, 15.0), tr("Position"), 0.0, Act::Slide(Slide::Seek));
+            (s.role, s.glow, s.value) = (Role::Slider, None, v);
+        }
+        let times = rect(line.x, line.y + 15.0, line.w, 17.0);
+        ui.text(&countdown(now as i64), times, 11.5, 400, c.dim);
+        ui.right(&format!("-{}", countdown((t.duration - now) as i64)), times, 11.5, 400, c.dim);
+    }
+    super::home::transport_keys(ui, a.cut_top(52.0), t.playing, t.can_prev.then_some(Cmd::Prev), Some(Cmd::Toggle), t.can_next.then_some(Cmd::Next));
+    a.cut_top(10.0);
+    ui.slider(a.cut_top(32.0), if st.sound.muted { 0.0 } else { st.sound.volume }, Some(volume_glyph(st)), tr("Volume"), Slide::Volume);
+}
+
+const MODES: f32 = 66.0;
+const METER: f32 = 48.0;
+const DISKS: usize = 3;
+fn computer_height(st: &State) -> f32 {
+    let modes = if st.mode.is_some() { MODES + 12.0 } else { 0.0 };
+    PAD * 2.0 + 30.0 + modes + 78.0 + 8.0 + (1 + st.stats.disks.len().min(DISKS)) as f32 * METER + 28.0
+}
+/// How the computer should work, and how it does. Each line leads to a page with more.
+fn computer(ui: &mut Ui, mut a: Rect) {
+    let (st, c) = (ui.st, ui.c);
+    let s = &st.stats;
+    title(ui, &mut a, tr("Computer"), &std::env::var("COMPUTERNAME").unwrap_or_default());
+    if let Some(now) = st.mode {
+        use sheen_platform::power::Mode;
+        for (r, (mode, glyph)) in a.cut_top(MODES).columns(3, 8.0).into_iter().zip([(Mode::Efficiency, g::LEAF), (Mode::Balanced, g::BALANCE), (Mode::Performance, g::SPEED)]) {
+            super::quick::small(ui, r, glyph, super::quick::mode_name(mode), Some(mode == now), Act::Mode(mode));
+        }
+        a.cut_top(12.0);
+    }
+    let r = a.cut_top(78.0);
+    a.cut_top(8.0);
+    ui.card(r);
+    ui.spot(r, tr("Processor"), 16.0, Act::Open(What::Widget(Island::Cpu)));
+    let mut q = r.inset(14.0, 12.0);
+    let left = q.cut_left(92.0);
+    ui.text(&percent(s.cpu), rect(left.x, left.y, left.w, 32.0), 25.0, 600, c.text);
+    ui.text(tr("Processor"), rect(left.x, left.y + 33.0, left.w, 18.0), 12.0, 400, c.dim);
+    ui.p.chart(q, &load(st, 60), 2.0, load_color(&c, s.cpu), true);
+
+    let mut meter = |ui: &mut Ui, name: &str, value: String, v: f32, act: Act| {
+        let r = a.cut_top(METER);
+        ui.spot(r.inset(-6.0, 2.0), name, 12.0, act).detail = value.clone();
+        let line = rect(r.x, r.y + 7.0, r.w, 20.0);
+        ui.right(&value, line, 12.5, 400, c.dim);
+        ui.text(name, rect(line.x, line.y, line.w * 0.55, line.h), 13.0, 600, c.text);
+        let b = rect(r.x, r.y + 32.0, r.w, 6.0);
+        ui.p.fill(b, 3.0, c.track);
+        ui.p.fill(rect(b.x, b.y, (b.w * v.clamp(0.0, 1.0)).max(6.0), b.h), 3.0, load_color(&c, v));
+    };
+    meter(ui, tr("Memory"), format!("{} / {}", bytes(s.mem_used), bytes(s.mem_total)), s.mem_used as f32 / s.mem_total.max(1) as f32, Act::Open(What::Widget(Island::Memory)));
+    for d in s.disks.iter().take(DISKS) {
+        let used = 1.0 - d.free as f32 / d.total.max(1) as f32;
+        meter(ui, &format!("{} {}:", tr("Disk"), d.letter), tr("{} free").replace("{}", &bytes(d.free)), used, Act::Open(What::Widget(Island::Disk)));
+    }
+    let r = a.cut_top(28.0);
+    ui.spot(r.inset(-6.0, 0.0), tr("Network"), 12.0, Act::Open(What::Widget(Island::Network)));
+    ui.right(&format!("↓ {}   ↑ {}", speed(s.down), speed(s.up)), r, 12.5, 400, c.dim);
+    ui.text(tr("Network"), rect(r.x, r.y, r.w * 0.4, r.h), 13.0, 600, c.text);
+}
+
 fn big(ui: &mut Ui, a: &mut Rect, v: f32, what: &str) {
     let c = ui.c;
     let r = a.cut_top(80.0);
@@ -238,7 +333,7 @@ fn weather(ui: &mut Ui, mut a: Rect) {
         ui.p.fill_gradient(rect(b.x + b.w * (l - lo) / k, b.y, (b.w * (h - l) / k).max(5.0), 5.0), 2.5, &[(0.0, c.accent), (1.0, c.warn)], true);
     }
 }
-fn sky_name(s: sheen_core::feeds::Sky) -> &'static str {
+pub(super) fn sky_name(s: sheen_core::feeds::Sky) -> &'static str {
     use sheen_core::feeds::Sky::*;
     match s {
         Clear => tr("Clear"),
@@ -292,7 +387,7 @@ fn limits(ui: &mut Ui, mut a: Rect) {
     let w = ui.p.measure(tr("AI limits"), 15.0, 600) + 9.0;
     ui.text(what, rect(a.x + w, a.y + 1.0, a.w - w - 30.0, 24.0), 12.5, 400, ui.c.faint);
     title(ui, &mut a, tr("AI limits"), "");
-    ui.icon_button(gear, g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::Ai)));
+    ui.icon_button(gear, g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::Starling)));
     a.cut_top(4.0);
     if st.starling.today.is_some() {
         today(ui, a.cut_top(TODAY));
@@ -300,7 +395,7 @@ fn limits(ui: &mut Ui, mut a: Rect) {
     if plans(st).next().is_none() {
         let foot = a.cut_bottom(36.0);
         ui.empty(a, g::BOLT, tr("No numbers yet"), tr("Choose where they should come from"));
-        ui.button(foot, None, tr("Choose sources"), Kind::Normal, Act::Open(What::Settings(Page::Ai)));
+        ui.button(foot, None, tr("Choose sources"), Kind::Normal, Act::Open(What::Settings(Page::Starling)));
         return;
     }
     ui.out.body = Some((a, plans_height(st)));
@@ -394,7 +489,7 @@ fn github(ui: &mut Ui, mut a: Rect) {
     title(ui, &mut a, "GitHub", user);
     if user.is_empty() || st.github.is_empty() {
         ui.empty(rect(a.x, a.y, a.w, a.h - 46.0), g::CODE, if user.is_empty() { tr("Whose contributions?") } else { tr("Nothing to show yet") }, tr("Enter a user name in settings"));
-        ui.button(a.cut_bottom(36.0), None, tr("Open settings"), Kind::Normal, Act::Open(What::Settings(Page::Feeds)));
+        ui.button(a.cut_bottom(36.0), None, tr("Open settings"), Kind::Normal, Act::Open(What::Settings(Page::Bar)));
         return;
     }
     let today = st.today();
@@ -485,7 +580,7 @@ fn screen(ui: &mut Ui, mut a: Rect) {
 
 /// A preview represents the whole app. Never guess between two sessions or use the current player as a fallback.
 fn preview_player<'a>(st: &'a State, id: &str) -> Option<&'a Player> {
-    if !st.cfg.home.media || st.players.is_empty() {
+    if st.players.is_empty() {
         return None;
     }
     let windows = st.wins.iter().filter_map(|w| Some((st.owner.get(&w.hwnd)?.as_str(), w.aumid.as_str(), w.exe.as_str())));
@@ -619,9 +714,6 @@ mod tests {
         st.players[0].app = "Player.exe".into();
         assert!(preview_player(&st, "Player").is_none());
         st.players.pop();
-        st.cfg.home.media = false;
-        assert!(preview_player(&st, "Player").is_none());
-        st.cfg.home.media = true;
         st.players[0].can_play_pause = false;
         assert!(preview_player(&st, "Player").is_none());
         st.players[0].can_next = true;
@@ -634,9 +726,9 @@ mod tests {
         let mut ctx = Ctx { w: 1366.0, h: 768.0, monitor: 1, apps: 1, line: false };
         let what = What::Windows("Player".into());
         let height = size(&st, ctx, &what).1;
-        st.cfg.home.media = false;
+        let players = std::mem::take(&mut st.players);
         assert_eq!(height, size(&st, ctx, &what).1 + TRANSPORT);
-        st.cfg.home.media = true;
+        st.players = players;
         ctx.h = 300.0;
         assert_eq!(size(&st, ctx, &what).1, 210.0);
     }

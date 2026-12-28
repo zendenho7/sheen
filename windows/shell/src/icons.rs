@@ -6,6 +6,9 @@ use std::sync::atomic::{AtomicI32, Ordering::Relaxed};
 /// Pixels of an app icon; depends on how fine the screens are.
 pub static SIZE: AtomicI32 = AtomicI32::new(64);
 
+/// The mark of this program.
+pub const MARK: &str = "sheen:";
+
 /// Pictures that came with notifications.
 pub const FACE: &str = "face:";
 
@@ -25,6 +28,9 @@ pub fn load(key: &str, window: Option<isize>) -> Option<Pixels> {
     }
     if let Some(p) = key.strip_prefix(FACE) {
         return image::load(p, 128).ok();
+    }
+    if key == MARK {
+        return image::decode(include_bytes!("../res/mark.png"), 0).ok();
     }
     if key.starts_with("tray:") || key.is_empty() {
         return None;

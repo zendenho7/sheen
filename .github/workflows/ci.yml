@@ -41,8 +41,11 @@ jobs:
           name: sheen-x64
           path: target/release/sheen.exe
       # On the desktop of this computer, with its mouse. The pictures are kept.
-      - timeout-minutes: 5
+      - timeout-minutes: 6
         run: tools\windows-desktop.ps1 target\release\sheen.exe pictures
+      - if: always()
+        timeout-minutes: 5
+        run: tools\windows-views.ps1 target\release\sheen.exe pictures\views
       - uses: actions/upload-artifact@v4
         if: always()
         with:

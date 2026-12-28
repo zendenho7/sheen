@@ -94,7 +94,11 @@ impl Engine {
 pub enum Island {
     Status,
     Pill,
+    /// Beside the pill at the top: a second thing that goes on. It has no place in the bar.
+    Bubble,
     Apps,
+    Music,
+    Computer,
     Memory,
     Cpu,
     Disk,
@@ -112,7 +116,10 @@ impl Island {
     pub const ALL: &'static [Island] = &[
         Island::Status,
         Island::Pill,
+        Island::Bubble,
         Island::Apps,
+        Island::Music,
+        Island::Computer,
         Island::Memory,
         Island::Cpu,
         Island::Disk,
@@ -127,7 +134,11 @@ impl Island {
     ];
     /// The pill and the apps are the bar itself; the rest can be switched off.
     pub fn fixed(self) -> bool {
-        matches!(self, Island::Pill | Island::Apps | Island::Status)
+        matches!(self, Island::Pill | Island::Bubble | Island::Apps | Island::Status)
+    }
+    /// Those that float at the top of the screen, when the pill does.
+    pub fn top(self) -> bool {
+        matches!(self, Island::Pill | Island::Bubble)
     }
 }
 
@@ -238,9 +249,7 @@ impl Bar {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Home {
-    pub media: bool,
     pub timer: bool,
-    pub stash: bool,
     pub todo: bool,
     pub notifications: bool,
     pub calendar: bool,
@@ -274,6 +283,10 @@ pub struct Alerts {
     pub agents: Agents,
     /// Screenshots wait in the pill for a moment, to be dragged somewhere.
     pub shots: bool,
+    /// What the pill tells while it goes on: music, who listens or watches, and commands begun with `sheen run`.
+    pub music: bool,
+    pub in_use: bool,
+    pub runs: bool,
     pub muted: Vec<String>,
 }
 
@@ -323,13 +336,16 @@ impl Default for General {
         }
     }
 }
+/// The accents of Sheen, the first one unless another is chosen: teal, violet, sky and rose. The same as on Ubuntu.
+pub const ACCENTS: [&str; 4] = ["#6fdcc8", "#b3a4ff", "#7fc4ff", "#ff9fc0"];
+
 impl Default for Look {
     fn default() -> Self {
         Self {
             theme: Theme::Auto,
             glass: Glass::Live,
             tint: 0.62,
-            accent: String::new(),
+            accent: ACCENTS[0].into(),
             font: String::new(),
             style: MotionStyle::Springy,
             speed: MotionSpeed::Normal,
@@ -344,7 +360,7 @@ impl Default for Bar {
         Self {
             edge: Edge::Bottom,
             island: true,
-            order: vec![Apps, Island::Agents, Ai, Pill, Memory, Cpu, Status],
+            order: vec![Apps, Music, Island::Agents, Ai, Pill, Github, Computer, Status],
             all_screens: true,
             apps_on: AppsOn::Everywhere,
             floating_panels: false,
@@ -365,7 +381,7 @@ impl Default for Bar {
 }
 impl Default for Home {
     fn default() -> Self {
-        Self { media: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, focus_minutes: 25 }
+        Self { timer: true, todo: true, notifications: true, calendar: true, focus_minutes: 25 }
     }
 }
 impl Default for WeatherCfg {
@@ -380,7 +396,7 @@ impl Default for SearchCfg {
 }
 impl Default for Alerts {
     fn default() -> Self {
-        Self { do_not_disturb: false, in_pill: true, codes: true, seconds: 6, agents: Agents::Needed, shots: true, muted: vec![] }
+        Self { do_not_disturb: false, in_pill: true, codes: true, seconds: 6, agents: Agents::Needed, shots: true, music: true, in_use: true, runs: true, muted: vec![] }
     }
 }
 impl Default for Games {
@@ -453,7 +469,7 @@ impl Config {
             self.general.language = crate::i18n::AUTO.into();
         }
         let mut seen = std::collections::HashSet::new();
-        self.bar.order.retain(|i| seen.insert(*i));
+        self.bar.order.retain(|i| *i != Island::Bubble && seen.insert(*i));
         for (must, at) in [(Island::Pill, self.bar.order.len() / 2), (Island::Status, 0), (Island::Apps, usize::MAX)] {
             if !self.bar.order.contains(&must) {
                 self.bar.order.insert(at.min(self.bar.order.len()), must);

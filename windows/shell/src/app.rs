@@ -502,7 +502,7 @@ impl App {
             Some(What::Widget(i)) => Some(*i),
             _ => None,
         };
-        let measured = |i: &Island| matches!(i, Island::Memory | Island::Cpu | Island::Disk | Island::Network);
+        let measured = |i: &Island| matches!(i, Island::Computer | Island::Memory | Island::Cpu | Island::Disk | Island::Network);
         let stats = widget.is_some_and(|i| measured(&i)) || bar && self.st.cfg.bar.order.iter().any(measured);
         if stats && !self.waiting(Tick::Stats) {
             // Real numbers as soon as possible: the processor's load needs two looks.
@@ -520,7 +520,7 @@ impl App {
             self.cancel(Tick::Stats);
         }
         // The second hand: a running timer, or a song that is being looked at.
-        let home = self.shown.panel.as_ref().is_some_and(|p| p.what == What::Home);
+        let home = self.shown.panel.as_ref().is_some_and(|p| p.what == What::Widget(Island::Music));
         let playing = self.st.track.as_ref().is_some_and(|t| t.playing);
         let running = self.st.timer.as_ref().filter(|t| t.paused.is_none()).map(|t| t.left());
         if let Some(left) = running {
@@ -566,7 +566,7 @@ impl App {
                 if self.st.timer.as_ref().is_some_and(|t| t.paused.is_none() && t.left().is_zero()) {
                     self.timer_done();
                 }
-                self.dirty |= topic::TIMER | if self.shown.panel.as_ref().is_some_and(|p| p.what == What::Home) { topic::MEDIA } else { 0 };
+                self.dirty |= topic::TIMER | if self.shown.panel.as_ref().is_some_and(|p| p.what == What::Widget(Island::Music)) { topic::MEDIA } else { 0 };
             }
             Tick::Stats => {
                 let widget = match self.shown.panel.as_ref().map(|p| &p.what) {
@@ -576,7 +576,7 @@ impl App {
                 let bar = self.visible && !self.game && self.screens.iter().any(|s| s.side == Side::Here);
                 let disk_bar = bar && self.st.cfg.bar.order.contains(&Island::Disk);
                 let ask = StatsAsk {
-                    disks: widget == Some(Island::Disk) || disk_bar,
+                    disks: matches!(widget, Some(Island::Disk | Island::Computer)) || disk_bar,
                     disk_activity: widget == Some(Island::Disk) || disk_bar && self.st.cfg.bar.disk == DiskShows::Activity,
                     top: match widget {
                         Some(Island::Memory) => Some(true),
@@ -618,6 +618,7 @@ impl App {
             Tick::Haul => self.haul(),
             Tick::Look => {
                 self.look_around();
+                self.look_at_runs();
                 self.after(Tick::Look, 2000);
             }
             Tick::Cover => taskbar::cover_again(),
@@ -1526,7 +1527,7 @@ impl App {
             // A screenshot preview can float above the pill while the other islands stay hidden.
             let shot = panel.is_some() && self.panel() == Some(&What::Shot);
             // Nor does the pill, while it is pointed at.
-            let pointed = (s.side == Side::Pill || apart && s.isle == Isle::Whole && !full) && matches!(self.hover, Some((w, Slot::Bar(Island::Pill), _)) if w == s.input);
+            let pointed = (s.side == Side::Pill || apart && s.isle == Isle::Whole && !full) && matches!(self.hover, Some((w, Slot::Bar(i), _)) if w == s.input && i.top());
             let side = Side::of(Scene {
                 away,
                 revealed: self.revealed == Some(id),
@@ -1664,8 +1665,8 @@ impl App {
         };
         let from = from.or_else(|| {
             let s = self.screen(monitor)?;
-            // The agents are told at the top too, and there they open while the bar is away.
-            if self.st.cfg.bar.apart() && s.side != Side::Here && what == What::Widget(Island::Agents) {
+            // While the dock is away, everything opens at the island.
+            if self.st.cfg.bar.apart() && s.side != Side::Here && matches!(what, What::Widget(_) | What::Weather | What::Quick(_)) {
                 return s.island(Island::Pill);
             }
             if crate::overlay::panel_owner(&what).is_none() || crate::overlay::grows_from(&self.st, &what).is_some() {
@@ -1763,7 +1764,8 @@ impl App {
                 self.st.screen_day = 0;
                 self.screen_time();
             }
-            What::Widget(Island::Memory | Island::Cpu | Island::Disk | Island::Network) => {
+            What::Widget(Island::Computer | Island::Memory | Island::Cpu | Island::Disk | Island::Network) => {
+                let _ = self.to.power.send(power::Pick::Refresh);
                 self.st.top.clear();
                 self.later(Tick::Stats, 0);
             }
