@@ -1,0 +1,7 @@
+{
+  "uuid": "murmur@zen.local",
+  "name": "Murmur",
+  "description": "A floating glass dock whose live tiles open into panels. The first tile controls Spotify.",
+  "shell-version": ["50"],
+  "url": ""
+}

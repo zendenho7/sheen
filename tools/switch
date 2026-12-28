@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Puts Murmur in the place of Ubuntu's dock, or Ubuntu's dock back.
+#   tools/switch install   copy it into your account; nothing changes on the screen
+#   tools/switch on        Murmur from the next login on
+#   tools/switch off       Ubuntu's dock again, at once
+set -euo pipefail
+id=murmur@zen.local ubuntu=ubuntu-dock@ubuntu.com
+place=${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/$id
+root=$(cd "$(dirname "$0")/.." && pwd)
+
+# Sets the list of extensions that are on: without the first name, with the second.
+swap() {
+    local list
+    list=$(gsettings get org.gnome.shell enabled-extensions | python3 -c '
+import ast, sys
+gone, new = sys.argv[1:]
+text = sys.stdin.read().replace("@as ", "")
+print([name for name in ast.literal_eval(text) if name not in (gone, new)] + [new])' "$1" "$2")
+    gsettings set org.gnome.shell enabled-extensions "$list"
+}
+
+case ${1:-} in
+install)
+    rm -rf "$place"
+    mkdir -p "$(dirname "$place")"
+    cp -r "$root/extension" "$place"
+    echo "Installed in $place. A new version shows after you log out and in." ;;
+on)
+    [ -d "$place" ] || { echo "Run tools/switch install first."; exit 1; }
+    swap "$ubuntu" "$id"
+    echo "Murmur is on. Log out and in to see it. Until then there is no dock on the screen." ;;
+off)
+    swap "$id" "$ubuntu"
+    echo "Ubuntu's dock is back." ;;
+*)
+    sed -n '2,5s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac

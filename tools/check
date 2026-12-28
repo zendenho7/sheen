@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Everything that must pass before a commit.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+gjs -m tests/track.test.js

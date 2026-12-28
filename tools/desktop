@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Runs Murmur in a GNOME desktop of its own, without a screen, and then the script given.
+# It has its own bus, settings and files, so the real desktop stays as it is.
+#   tools/desktop <script.sh> [dark|light]
+# The script gets `js '<code>'` (runs in the desktop) and `shot <file.png>`.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+script=$(realpath "$1"); scheme=${2:-dark}
+home=$(mktemp -d /tmp/murmur-desktop.XXXXXX)
+# Services that the desktop started outlive it. They are known by the folder in their environment.
+clean() {
+    for entry in /proc/[0-9]*/environ; do
+        pid=${entry//[^0-9]/}
+        [ "$pid" != $$ ] && [ "$pid" != "$BASHPID" ] && grep -qsF "XDG_RUNTIME_DIR=$home/run" "$entry" && kill "$pid" 2>/dev/null
+    done
+    sleep 0.5
+    fusermount3 -uz "$home/run/doc" 2>/dev/null
+    fusermount3 -uz "$home/run/gvfs" 2>/dev/null
+    rm -rf "$home"
+}
+trap 'set +e; clean' EXIT
+export XDG_CONFIG_HOME=$home/config XDG_DATA_HOME=$home/data XDG_CACHE_HOME=$home/cache XDG_RUNTIME_DIR=$home/run
+ext=$XDG_DATA_HOME/gnome-shell/extensions
+mkdir -p "$ext/murmur-test@zen.local" "$XDG_CONFIG_HOME/glib-2.0/settings" "$XDG_RUNTIME_DIR"
+chmod 700 "$XDG_RUNTIME_DIR"
+cp -r "$root/extension" "$ext/murmur@zen.local"
+mkdir -p "$XDG_DATA_HOME/applications"
+cp ~/.local/share/applications/{roost,perch-studios,starling-v2}.desktop "$XDG_DATA_HOME/applications/" 2>/dev/null || true
+# Lets the test look inside the desktop; it is never installed.
+echo '{"uuid":"murmur-test@zen.local","name":"t","description":"t","shell-version":["50"]}' > "$ext/murmur-test@zen.local/metadata.json"
+cat > "$ext/murmur-test@zen.local/extension.js" <<'JS'
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+export default class { enable() { global.context.unsafe_mode = true; global.Main = Main; } disable() {} }
+JS
+cat > "$XDG_CONFIG_HOME/glib-2.0/settings/keyfile" <<INI
+[org/gnome/shell]
+enabled-extensions=['murmur@zen.local', 'murmur-test@zen.local']
+favorite-apps=['org.gnome.Nautilus.desktop', 'google-chrome.desktop', 'org.gnome.Ptyxis.desktop', 'code_code.desktop', 'telegram-desktop_telegram-desktop.desktop', 'spotify_spotify.desktop', 'starling-v2.desktop', 'perch-studios.desktop', 'roost.desktop']
+welcome-dialog-last-shown-version='99'
+[org/gnome/desktop/interface]
+color-scheme='$([ "$scheme" = dark ] && echo prefer-dark || echo prefer-light)'
+[org/gnome/desktop/background]
+picture-uri='file://${MURMUR_WALLPAPER:-/usr/share/backgrounds/ubuntu-wallpaper-d.png}'
+picture-uri-dark='file://${MURMUR_WALLPAPER:-/usr/share/backgrounds/ubuntu-wallpaper-d.png}'
+INI
+export GSETTINGS_BACKEND=keyfile XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_SESSION_TYPE=wayland root script home
+export XDG_DATA_DIRS=/usr/local/share:/usr/share:/var/lib/snapd/desktop
+unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS
+timeout 150 dbus-run-session -- bash -c '
+gnome-shell --headless --wayland --no-x11 --wayland-display murmur-test --virtual-monitor 1920x1080 > "$home/shell.log" 2>&1 &
+shell=$!
+js() { gdbus call --session --timeout 10 --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval "$1"; }
+shot() { gdbus call --session --timeout 20 --dest org.gnome.Shell.Screenshot --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot false false "$1"; }
+for i in $(seq 60); do sleep 0.5; [ "$(js "!Main.layoutManager._startingUp" 2>/dev/null)" = "(true, '"'"'true'"'"')" ] && break; done
+sleep 2
+source "$script"
+kill $shell; wait $shell 2>/dev/null
+echo "--- from the desktop log"; grep -iE "murmur|JS ERROR|CRITICAL|glsl|shader" "$home/shell.log" | head -40; true
+' > "$home/out" 2>/dev/null || echo "The desktop did not finish."
+cat "$home/out"
