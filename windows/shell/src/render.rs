@@ -147,6 +147,14 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         }
         "switcher" => What::Switcher,
         "windows" => What::Windows("Notes".into()),
+        "windows-loud" | "level" => {
+            st.sound.sessions.push(os::audio::Session { exe: "Notes".into(), volume: 0.62, muted: false, playing: true });
+            if name == "level" {
+                What::Level("Notes".into())
+            } else {
+                What::Windows("Notes".into())
+            }
+        }
         "media-preview" | "media-paused" => {
             let id = "MSEdge";
             st.players.push(os::media::Player { key: 1, app: id.into(), playing: name == "media-preview", can_play_pause: true, can_prev: true, can_next: true });

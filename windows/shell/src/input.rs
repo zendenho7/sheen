@@ -53,6 +53,8 @@ const TAKE_DRAG: f32 = 6.0;
 const WINDOW_DRAG: f32 = 14.0;
 /// How far one notch of the wheel scrolls.
 const NOTCH: f32 = 92.0;
+/// And how much louder it makes an app.
+const APP_STEP: f32 = 0.04;
 
 impl App {
     fn index(&self, win: isize) -> Option<usize> {
@@ -339,7 +341,11 @@ impl App {
             if self.soft {
                 self.close(false);
             }
-            self.shown.tip = Some(Panel { what: What::Tip(t), monitor: mon, from: r });
+            let what = match s.act {
+                Act::App(id) if self.st.sound_of(&id).is_some() => What::Level(id),
+                _ => What::Tip(t),
+            };
+            self.shown.tip = Some(Panel { what, monitor: mon, from: r });
             self.dirty |= topic::VIEW;
         }
     }
@@ -545,7 +551,7 @@ impl App {
             }
             Slide::App(exe) => {
                 for x in self.st.sound.sessions.iter_mut().filter(|x| x.exe == *exe) {
-                    x.volume = v;
+                    (x.volume, x.muted) = (v, false);
                 }
                 let _ = self.to.audio.send(audio::Cmd::Session(exe.clone(), v));
                 self.dirty |= topic::SOUND;
@@ -620,7 +626,7 @@ impl App {
     fn wheel(&mut self, h: isize, delta: i32, sx: i32, sy: i32) {
         let Some(n) = self.index(h) else { return };
         let (x, y) = self.screens[n].desktop_point(sx, sy);
-        let Some((slot, _)) = self.screens[n].hit(&self.st, x, y) else { return };
+        let Some((slot, place)) = self.screens[n].hit(&self.st, x, y) else { return };
         let bar = matches!(self.screens[n].surface(slot).map(|s| &s.what), Some(What::Island(Island::Pill | Island::Status)));
         if bar {
             // Fine wheels send many small steps.
@@ -635,6 +641,16 @@ impl App {
         if matches!(self.screens[n].surface(slot).map(|s| &s.what), Some(What::Dial)) {
             return self.dial_wheel(delta);
         }
+        // On an app, or on the pictures of its windows: that app alone.
+        let spot = place.and_then(|p| self.screens[n].spot(slot, p)).map(|(s, r)| (s.act.clone(), r));
+        let app = match (self.screens[n].surface(slot).map(|s| &s.what), spot) {
+            (Some(What::Island(Island::Apps)), Some((Act::App(id), r))) => Some((id, Some(r))),
+            (Some(What::Windows(id)), _) => Some((id.clone(), None)),
+            _ => None,
+        };
+        if let Some((id, icon)) = app {
+            return self.app_volume(n, id, icon, delta);
+        }
         let _ = self.screens[n].with(&self.st, self.motion, slot, |cx, s| {
             let what = s.what.clone();
             s.page.scroll(cx, &what, -delta as f32 / 120.0 * NOTCH)
@@ -642,6 +658,19 @@ impl App {
         self.hover = None;
         self.point(n, Some((x, y)));
         self.point_clip();
+    }
+    /// One app louder or quieter. Over its icon the level takes the place of its name.
+    fn app_volume(&mut self, n: usize, id: String, icon: Option<Rect>, delta: i32) {
+        let Some(s) = self.st.sound_of(&id) else { return };
+        let was = if s.muted { 0.0 } else { s.volume };
+        let slide = Slide::App(s.exe.clone());
+        self.slide_to(&slide, (was + delta as f32 / 120.0 * APP_STEP).clamp(0.0, 1.0));
+        if let Some(from) = icon.filter(|_| self.panel() != Some(&What::Windows(id.clone()))) {
+            self.shown.tip = Some(Panel { what: What::Level(id), monitor: self.screens[n].m.id, from });
+            self.dirty |= topic::VIEW;
+            // The pictures of its windows would be in the way for now.
+            self.cancel(Tick::Tip);
+        }
     }
     /// Louder or quieter, and show how much.
     pub fn volume(&mut self, steps: i32) {

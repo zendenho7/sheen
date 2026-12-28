@@ -48,6 +48,8 @@ pub enum What {
     Carried(isize),
     Menu(Menu),
     Tip(String),
+    /// How loud an app is, in the place of its name.
+    Level(String),
     Settings(Page),
     Welcome(u8),
 }
@@ -606,6 +608,14 @@ impl State {
             return self.tasks.clone();
         }
         sheen_core::tasks::only(&self.tasks, monitor == self.main, |h| self.wins.iter().any(|w| w.hwnd == h && w.monitor == monitor))
+    }
+    /// What an app plays, apart from all others.
+    pub fn sound_of(&self, id: &str) -> Option<&os::audio::Session> {
+        let own = |exe: &str| {
+            let is = |other: &str| exe.eq_ignore_ascii_case(other);
+            is(id) || self.wins.iter().any(|w| is(&w.exe) && self.owner.get(&w.hwnd).is_some_and(|o| o == id)) || self.apps.iter().any(|a| a.id == id && is(&a.target))
+        };
+        self.sound.sessions.iter().find(|s| !s.exe.is_empty() && own(&s.exe))
     }
     /// The windows an app button of that screen stands for, front to back. If they are all elsewhere, those.
     pub fn windows_on(&self, id: &str, monitor: isize) -> Vec<&os::wins::Win> {

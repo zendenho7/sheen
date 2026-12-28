@@ -214,6 +214,8 @@ pub struct App {
     visible: bool,
     /// The player whose sound moves the bars.
     listening: Option<String>,
+    /// Whether the list of what each app plays is kept fresh.
+    hears: bool,
     used: (String, i64),
     /// The last notification shown, and when.
     said: (String, Instant),
@@ -324,6 +326,7 @@ impl App {
             game: false,
             visible: true,
             listening: None,
+            hears: false,
             used: (String::new(), util::now()),
             said: (String::new(), Instant::now()),
             failed: 0,
@@ -521,6 +524,13 @@ impl App {
             );
         } else if !stats {
             self.cancel(Tick::Stats);
+        }
+        // How loud each app is: where that is shown, and for the one under the pointer.
+        let pointed = matches!(self.hover, Some((_, Slot::Bar(Island::Apps), Some(_))));
+        let hears = pointed || self.st.mixer || matches!(self.panel(), Some(What::Quick(Quick::Sound) | What::Windows(_)));
+        if hears != self.hears {
+            self.hears = hears;
+            let _ = self.to.audio.send(audio::Cmd::Watch(hears));
         }
         // The second hand: a running timer, or a song that is being looked at.
         let home = self.shown.panel.as_ref().is_some_and(|p| p.what == What::Widget(Island::Music));
@@ -1731,8 +1741,6 @@ impl App {
     /// Have ready what a panel is going to show.
     fn prepare(&mut self, w: &What) {
         self.st.mixer = false;
-        let watch = matches!(w, What::Quick(Quick::Sound));
-        let _ = self.to.audio.send(audio::Cmd::Watch(watch));
         match w {
             What::Start => {
                 self.st.drafts.insert(Field::Search, TextBox::default());
@@ -1804,7 +1812,6 @@ impl App {
         if matches!(p.what, What::Welcome(_)) && !self.st.cfg.general.welcomed && !self.st.offer {
             self.set(|c| c.general.welcomed = true);
         }
-        let _ = self.to.audio.send(audio::Cmd::Watch(false));
         self.focus = None;
         self.soft = false;
         self.switch_cursor = None;

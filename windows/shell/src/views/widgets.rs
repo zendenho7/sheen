@@ -15,6 +15,8 @@ const MUSIC_W: f32 = 304.0;
 const COVER: f32 = MUSIC_W - 2.0 * PAD;
 const TOP: usize = 6;
 const TRANSPORT: f32 = 44.0;
+/// How loud an app is.
+pub const LEVEL: (f32, f32) = (216.0, 36.0);
 /// One window among those of an app.
 pub const PREVIEW: (f32, f32) = (230.0, 170.0);
 
@@ -26,7 +28,8 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             let n = st.windows_on(id, ctx.monitor).len().max(1);
             let cols = n.min(4) as f32;
             let keys = if preview_player(st, id).is_some() { TRANSPORT } else { 0.0 };
-            (cols * 236.0 + 20.0, (n.div_ceil(4) as f32 * 176.0 + 20.0 + keys).min(max))
+            let sound = if st.sound_of(id).is_some() { LEVEL.1 + 10.0 } else { 0.0 };
+            (cols * 236.0 + 20.0, (n.div_ceil(4) as f32 * 176.0 + 20.0 + keys + sound).min(max))
         }
         What::Widget(i) => match i {
             Island::Music => (MUSIC_W, PAD * 2.0 + COVER + 14.0 + 48.0 + 34.0 + 52.0 + 10.0 + 32.0),
@@ -589,11 +592,40 @@ fn preview_player<'a>(st: &'a State, id: &str) -> Option<&'a Player> {
     (matches.next().is_none() && (p.can_prev || p.can_play_pause || p.can_next)).then_some(p)
 }
 
+/// The level of an app with its name on it. The words change their colour where it is full.
+pub fn level(ui: &mut Ui, r: Rect, id: &str) {
+    let (st, c) = (ui.st, ui.c);
+    let Some(s) = st.sound_of(id) else { return };
+    let v = if s.muted { 0.0 } else { s.volume };
+    let name = st.app_name(id);
+    ui.slider(r, v, None, &name, Slide::App(s.exe.clone()));
+    let full = rect(r.x, r.y, if v > 0.0 { (r.h + (r.w - r.h) * v).max(r.h) } else { 0.0 }, r.h);
+    if v == 0.0 {
+        ui.p.fill(rect(r.x, r.y, r.h, r.h), r.h / 2.0, c.track);
+    }
+    for (part, ink) in [(rect(full.x + full.w, r.y, r.w - full.w, r.h), c.text), (full, c.on_accent)] {
+        if part.w <= 0.0 {
+            continue;
+        }
+        ui.p.clip(part);
+        let mut a = r.inset(14.0, 0.0);
+        ui.p.icon(super::bar::loud_glyph(v, v == 0.0), a.cut_left(18.0), 15.0, ink);
+        a.cut_left(8.0);
+        ui.right(&percent(v), a.cut_right(48.0), 12.5, 500, ink);
+        ui.text(&name, a, 13.0, 600, ink);
+        ui.p.unclip();
+    }
+}
+
 /// All windows of one app, as live pictures.
 fn app_windows(ui: &mut Ui, id: &str) {
     let (st, c) = (ui.st, ui.c);
     let list = st.windows_on(id, ui.ctx.monitor);
     let mut area = ui.p.area();
+    if st.sound_of(id).is_some() {
+        let r = area.cut_bottom(LEVEL.1 + 10.0);
+        level(ui, rect(r.x + 14.0, r.y - 4.0, r.w - 28.0, LEVEL.1), id);
+    }
     let player = preview_player(st, id);
     if let Some(p) = player {
         let keys = area.cut_bottom(TRANSPORT).offset(0.0, -10.0);
