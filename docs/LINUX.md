@@ -114,7 +114,7 @@ kept in `~/.local/state/sheen/runs.json` under a fingerprint of the command, bec
 | GNOME's dock is made flat, not hidden | Hidden, it trips over icons that it never made; and it keeps the room for ours |
 | The shelf is a program of its own | GNOME's shell can't hand a file to a window; an ordinary program can |
 | A file is pushed against the top to open the shelf | GNOME tells the shell nothing of a drag between windows. The edge still feels the pointer, and the picture that is dragged shows that something is carried |
-| Updates come from the repository, not as a download | It is private, and the helper is built in seconds. The rights to fetch are those the owner has already |
+| Updates come from the repository, not as a download | The helper is built in seconds, on the computer it is for |
 | The island measures whether the pointer is on it | GNOME's own mark stays set when a pressed button goes away with its face |
 | A barrier lets the pointer go sideways too | Mutter holds a pointer that leaves the edge aslant when only straight away is allowed |
 | The dock is hidden until the pointer is pushed against the edge | Windows get the whole screen. Pushing instead of touching, so aiming at something low in a window does not call it |

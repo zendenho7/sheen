@@ -10,6 +10,8 @@ import {changeText} from './moments.js';
 /** How long after the start it looks for the first time, and how often then, in seconds. */
 const FIRST = 180;
 const EVERY = 6 * 60 * 60;
+/** Somebody who opens the island may be waiting for one, so it looks then too, but not more often than this. */
+const GLANCE = 5 * 60;
 
 export class Updates {
     /**
@@ -62,15 +64,21 @@ export class Updates {
         });
     }
 
-    look() {
+    /** Looks because somebody opened the island. What it finds is shown there, by `told`, and not announced as well. */
+    glance(told) {
+        if (this._about.tool && !this.busy && Date.now() - this._kept.checked > GLANCE * 1000)
+            this.look(told);
+    }
+
+    look(told = this._found) {
+        this._kept.checked = Date.now();
         this._call(['--check'], (good, said) => {
-            this._kept.checked = Date.now();
             if (!good)
                 return;
             const {commit, changes} = JSON.parse(said), fresh = commit !== this._kept.commit;
             Object.assign(this._kept, {commit, changes});
             if (fresh && this.news)
-                this._found();
+                told();
         });
     }
 

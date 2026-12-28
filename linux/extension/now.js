@@ -7,6 +7,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GnomeDesktop from 'gi://GnomeDesktop';
+import St from 'gi://St';
 import {NotificationDestroyedReason, Urgency} from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 import {Banners} from './banners.js';
@@ -26,6 +27,8 @@ const PAUSED = 60000;
 /** How long what waits for the person is new. */
 const FRESH = 8000;
 const MINUTE = 60000;
+/** Where Sheen is to be had. */
+const GET = 'https://github.com/zendenho7/sheen/releases/latest';
 
 /** Something that is told for a while: longer while the pointer is on it, or while nobody is there to read it. */
 class Passing {
@@ -220,6 +223,17 @@ export class Now extends EventEmitter {
             this._meetings.dismiss();
         else
             this[`_${kind}`].clear();
+    }
+
+    /** The island was opened: a newer version that is out by now shows its button there. */
+    glance() {
+        this.updates.glance(() => this.emit('changed'));
+    }
+
+    /** Puts the address where Sheen is to be had into the clipboard, for another computer. */
+    share() {
+        St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, GET);
+        this._update.put({title: 'Link copied', note: 'Open it on the other computer'});
     }
 
     /** Gets the newer version. */

@@ -124,6 +124,7 @@ export class Island {
             {title: 'Shelf for files', note: 'Drag a file to the top edge', icon: 'folder-symbolic', go: shelf},
             {title: 'All apps', note: 'Super A', icon: 'view-app-grid-symbolic', go: () => Main.overview.showApps()},
             {title: 'Quick settings', note: 'Super S', icon: 'emblem-system-symbolic', go: () => menu('quickSettings')},
+            {title: 'Sheen for another computer', note: 'Copies the link', icon: 'computer-symbolic', go: () => this._now.share()},
             {title: 'Calendar and notifications', note: 'Super M', icon: 'x-office-calendar-symbolic', go: () => menu('dateMenu')},
         ]}));
     }
@@ -288,6 +289,8 @@ export class Island {
         if (!grows(this._first))
             return;
         this._grown = !this._grown;
+        if (this._grown)
+            this._now.glance();
         this.show();
         this._settle();
     }
