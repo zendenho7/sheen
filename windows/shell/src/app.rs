@@ -73,6 +73,9 @@ pub enum Tick {
     Update,
     /// What an update has left behind can go.
     Clean,
+    /// The windows have not moved for a while, and one that came gets its place once more.
+    Rests,
+    Placed,
     /// The dial goes to a whole minute, and the timer begins.
     Glide,
     Dial,
@@ -110,6 +113,7 @@ pub struct Unsaved {
     pub own: bool,
     pub stash: bool,
     pub screen: bool,
+    pub moods: bool,
 }
 
 /// Something is being started. Until its window comes, the keyboard stays where it was, and that may be
@@ -216,6 +220,7 @@ pub struct App {
     listening: Option<String>,
     /// Whether the list of what each app plays is kept fresh.
     hears: bool,
+    pub coming: crate::moods::Coming,
     used: (String, i64),
     /// The last notification shown, and when.
     said: (String, Instant),
@@ -272,6 +277,7 @@ impl App {
         st.own = store::load(&file("events.json"));
         st.stash = store::load(&file("stash.json"));
         st.screen = store::load(&file("screen.json"));
+        st.moods = store::load(&file("moods.json"));
         st.battery = power::battery();
         st.autostart = crate::install::autostart();
         let to = Services {
@@ -327,6 +333,7 @@ impl App {
             visible: true,
             listening: None,
             hears: false,
+            coming: Default::default(),
             used: (String::new(), util::now()),
             said: (String::new(), Instant::now()),
             failed: 0,
@@ -352,6 +359,7 @@ impl App {
             a.unsaved.stash = true;
             a.after(Tick::Save, 1000);
         }
+        a.begin_moods();
         a.look();
         a.windows();
         a.build()?;
@@ -630,6 +638,8 @@ impl App {
                 }
             }
             Tick::Haul => self.haul(),
+            Tick::Rests => self.windows_rest(),
+            Tick::Placed => self.place_again(),
             Tick::Look => {
                 self.look_around();
                 self.look_at_runs();
@@ -996,6 +1006,10 @@ impl App {
                 self.dirty |= topic::PRIVACY;
             }
             Msg::Download(d) => self.download(d),
+            Msg::MoodPicture(name, p) => {
+                st.mood_pictures.insert(name, Bitmap::new(p.w, p.h, p.bgra));
+                self.dirty |= topic::WALL;
+            }
             Msg::Notes(e) => self.notes(e),
             Msg::Tray(e) => self.tray(e),
             Msg::Windows(wins::Change::List) => self.after(Tick::Windows, 40),
@@ -1005,7 +1019,10 @@ impl App {
                     self.after(Tick::Windows, 40);
                 }
             }
-            Msg::Windows(wins::Change::Moved) => self.after(Tick::Look, 60),
+            Msg::Windows(wins::Change::Moved) => {
+                self.after(Tick::Look, 60);
+                self.windows_moved();
+            }
             Msg::Windows(wins::Change::Bubble(h)) => {
                 self.bubble.0 = h;
                 if self.bubble.1.window(Instant::now()) {
@@ -1156,7 +1173,8 @@ impl App {
                 self.st.update.stage = Stage::Failed(e);
                 self.dirty |= topic::UPDATE;
             }
-            Msg::Wallpaper(small, accent, blurred) => {
+            Msg::Wallpaper(path, small, accent, blurred) => {
+                st.ground = path;
                 st.wallpaper = Some(Bitmap::new(small.w, small.h, small.bgra));
                 self.walls = blurred.into_iter().map(|(id, p)| (id, Bitmap::new(p.w, p.h, p.bgra))).collect();
                 let accent = accent.unwrap_or(sheen_core::color::rgb(0x7aa2f7));
@@ -1436,7 +1454,9 @@ impl App {
             // Its picture was looked for while there was no window to ask.
             self.to.loader.load(t.id.clone(), t.windows.first().copied());
         }
-        if tasks != st.tasks || list != st.wins {
+        let new: Vec<(isize, String)> = owner.iter().filter(|(h, _)| !st.owner.contains_key(h)).map(|(h, id)| (*h, id.clone())).collect();
+        let moved = list != st.wins;
+        if tasks != st.tasks || moved {
             self.dirty |= topic::APPS;
         }
         st.attention.retain(|h| owner.contains_key(h));
@@ -1451,6 +1471,10 @@ impl App {
                 self.pass_to(h);
             }
         }
+        if moved {
+            self.windows_moved();
+        }
+        self.windows_came(&new);
     }
 
     /// Step aside on screens where something covers everything; respect the Start and switcher preferences in games.
@@ -1754,6 +1778,7 @@ impl App {
                 }
             }
             What::Clips => self.open_clips(),
+            What::Moods => self.open_moods(),
             What::Widget(Island::Agents) => self.set_field(self.first_reply()),
             What::Dial => {
                 self.st.dial = None;
@@ -2251,6 +2276,9 @@ impl App {
         }
         if u.screen {
             ok &= store::save(&file("screen.json"), &st.screen).is_ok();
+        }
+        if u.moods {
+            ok &= store::save(&file("moods.json"), &st.moods).is_ok();
         }
         if !ok {
             // The disk may be full or busy; what is not written yet is not forgotten.

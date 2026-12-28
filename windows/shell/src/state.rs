@@ -30,6 +30,7 @@ pub enum What {
     Dial,
     /// What a browser is getting.
     Loads,
+    Moods,
     Start,
     Code,
     /// What was copied, to choose from.
@@ -221,6 +222,10 @@ pub enum Act {
     Tray(usize),
     TrayMenu(usize),
     Wallpaper(String),
+    /// One of the moods, by its place.
+    Mood(usize),
+    KeepWindows,
+    BringBack,
     ScreenDay(i64),
     Url(String),
     Reveal(String),
@@ -441,6 +446,10 @@ pub struct State {
     pub update: Update,
     pub wallpaper: Option<Rc<Bitmap>>,
     pub wallpapers: Vec<String>,
+    /// The path of the one that is on, or nothing for a plain colour.
+    pub ground: String,
+    pub moods: sheen_core::moods::Moods,
+    pub mood_pictures: HashMap<String, Rc<Bitmap>>,
     pub recent: Vec<(String, String)>,
     pub timer: Option<Timer>,
     /// The minutes the dial was turned to, until they are taken over.
@@ -533,6 +542,9 @@ impl State {
             update: Update::default(),
             wallpaper: None,
             wallpapers: vec![],
+            ground: String::new(),
+            moods: Default::default(),
+            mood_pictures: HashMap::new(),
             recent: vec![],
             timer: None,
             dial: None,

@@ -90,6 +90,27 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     Some(vec![match name {
         "bar" => return Some(vec![]),
         "home" => What::Home,
+        "moods" => {
+            use sheen_core::moods::{Place, Session, MOODS};
+            let place = |app: &str, x, y, w, h| Place { app: app.into(), screen: 0, x, y, w, h, full: false };
+            let ids: Vec<String> = st.tasks.iter().map(|t| t.id.clone()).collect();
+            let id = |n: usize| ids.get(n % ids.len().max(1)).cloned().unwrap_or_default();
+            st.moods = Default::default();
+            for (n, places) in
+                [(1, vec![place(&id(0), 0.05, 0.1, 0.54, 0.74), place(&id(1), 0.62, 0.1, 0.33, 0.74)]), (0, vec![place(&id(2), 0.06, 0.1, 0.32, 0.46), place(&id(3), 0.29, 0.2, 0.57, 0.72)])]
+            {
+                let look = st.mood_look(&MOODS[n]);
+                st.moods.choose(&MOODS[n], look);
+                st.moods.keep(places);
+            }
+            st.moods.before = Some(Session { at: st.now - 86400, places: vec![place(&id(0), 0.0, 0.0, 0.5, 0.9), place(&id(3), 0.5, 0.0, 0.5, 0.9)] });
+            for m in &MOODS {
+                if let Some(p) = crate::moods::small(&st.mood_look(m)) {
+                    st.mood_pictures.insert(m.name.into(), Bitmap::new(p.w, p.h, p.bgra));
+                }
+            }
+            What::Moods
+        }
         "loads" => {
             let load = |name: Option<&str>, got, speed| os::downloads::Download { name: name.map(String::from), got, speed };
             st.loads = vec![load(Some("qwen4-35b-q6.gguf"), 12_400_000_000, 38_000_000), load(None, 81_000_000, 2_100_000)];

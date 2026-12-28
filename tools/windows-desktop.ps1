@@ -17,6 +17,9 @@ public static class Hand {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string c, string n);
     [DllImport("user32.dll")] public static extern bool SystemParametersInfoW(uint a, uint n, IntPtr v, uint f);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool paint);
+    public struct Box { public int L, T, R, B; }
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out Box r);
     public static uint Owner(int x, int y) { uint p; GetWindowThreadProcessId(WindowFromPoint(((long)y << 32) | (uint)x), out p); return p; }
 }
 '@
@@ -189,6 +192,61 @@ Start-Sleep 6; Shot 'long-command-done'
 Expect 'when it ended the island has told' @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Sheen\runs') -ErrorAction SilentlyContinue).Count 0
 & $command run cmd /c "exit 3" | Out-Null
 Expect 'its exit code is passed on' $LASTEXITCODE 3
+# The dial, from the search; Escape leaves without a timer.
+Win 0x53; Start-Sleep -Milliseconds 1200
+[System.Windows.Forms.SendKeys]::SendWait('timer'); Start-Sleep -Milliseconds 800
+[System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1; Shot 'dial'
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+# A download, the way a browser writes it.
+$downloads = Join-Path $env:USERPROFILE 'Downloads'
+$part = Join-Path $downloads 'tide tables.zip.crdownload'
+1..14 | ForEach-Object { [IO.File]::AppendAllText($part, 'x' * 400000); Start-Sleep -Milliseconds 400 }
+Shot 'download'
+$ours = $mid..($mid + 300) | Where-Object { Ours $_ 26 }
+Expect 'a download has a bubble too' ($ours[-1] - $ours[0] + 1 -gt $ours.Count) $true
+Rename-Item $part 'tide tables.zip'; Start-Sleep 2; Shot 'download-here'
+$stash = Join-Path $env:LOCALAPPDATA 'Sheen\stash.json'
+Expect 'what has arrived is kept to be dragged on' ([bool](Select-String 'tide tables.zip' $stash -SimpleMatch -Quiet)) $true
+# Moods: windows are kept for one, and come back to their places, also when their program was closed.
+function Mood($n) {
+    foreach ($k in @(0x5B, 0), @(0x12, 0), @((0x30 + $n), 0), @((0x30 + $n), 2), @(0x12, 2), @(0x5B, 2)) { [Hand]::keybd_event($k[0], 0, $k[1], [UIntPtr]::Zero); Start-Sleep -Milliseconds 60 }
+    Start-Sleep 3
+}
+function Pad { Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 }
+function Place { $r = New-Object Hand+Box; [void][Hand]::GetWindowRect((Pad).MainWindowHandle, [ref]$r); "$($r.L) $($r.T) $($r.R) $($r.B)" }
+function Press($name) {
+    $by = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), $name
+    $found = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $by)
+    if (-not $found) { "note   nothing is called $name"; return }
+    $r = $found.Current.BoundingRectangle
+    To ([int]($r.X + $r.Width / 2)) ([int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; Click; Start-Sleep 2
+}
+$theme = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+$light = [int](Get-ItemPropertyValue $theme SystemUsesLightTheme)
+$moods = Join-Path $env:LOCALAPPDATA 'Sheen\moods.json'
+Start-Process notepad; Start-Sleep 4
+[void][Hand]::MoveWindow((Pad).MainWindowHandle, 120, 140, 520, 380, $true); Start-Sleep 1
+$first = Place
+Mood 2; Shot 'mood-focus'
+Expect 'Win+Alt+2 is Focus' (Get-Content $moods -Raw | ConvertFrom-Json).chosen 'Focus'
+Expect 'and Windows is dark with it' ([int](Get-ItemPropertyValue $theme SystemUsesLightTheme)) 0
+Expect 'a mood without windows moves none' (Place) $first
+Win 0x53; Start-Sleep -Milliseconds 1200
+[System.Windows.Forms.SendKeys]::SendWait('moods'); Start-Sleep -Milliseconds 800
+[System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 3; Shot 'moods'
+Press 'Keep these windows for Focus'
+Mood 1; Shot 'mood-everyday'
+Expect 'Everyday brings the own theme back' ([int](Get-ItemPropertyValue $theme SystemUsesLightTheme)) $light
+[void][Hand]::MoveWindow((Pad).MainWindowHandle, 300, 60, 400, 300, $true); Start-Sleep 1
+Mood 2; Shot 'mood-back'
+Expect 'the window is back in its place' (Place) $first
+Mood 1
+(Pad).Kill(); Start-Sleep 2
+Mood 2; Start-Sleep 5; Shot 'mood-opened'
+Expect 'a program that was closed is opened again' ([bool](Pad)) $true
+Expect 'and in its place' (Place) $first
+Mood 1
+Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process
 $before = (& $running)[0]
 Start-Process $home_; Start-Sleep 3; Shot 'settings'
 Expect 'started a second time it opens the settings' (Ours $mid $middle) $true

@@ -185,6 +185,35 @@ pub fn system_look() -> SystemLook {
     }
 }
 
+/// Makes Windows and its programs dark or light, as its own settings do. Slow.
+pub fn set_dark(on: bool) {
+    const P: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+    for name in ["AppsUseLightTheme", "SystemUsesLightTheme"] {
+        let _ = reg_set_u32(HKEY_CURRENT_USER, P, name, !on as u32);
+    }
+    let what = HSTRING::from("ImmersiveColorSet");
+    unsafe {
+        SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, WPARAM(0), LPARAM(what.as_ptr() as isize), SMTO_ABORTIFHUNG, 1000, None);
+    }
+}
+/// When the user logged on, in local seconds; 0 when Windows does not say.
+pub fn logged_on() -> i64 {
+    use windows::Win32::System::RemoteDesktop::*;
+    unsafe {
+        let (mut p, mut n) = (PWSTR::null(), 0);
+        if WTSQuerySessionInformationW(None, WTS_CURRENT_SESSION, WTSSessionInfo, &mut p, &mut n).is_err() || p.is_null() {
+            return 0;
+        }
+        let at = if n as usize >= size_of::<WTSINFOW>() { (*(p.0 as *const WTSINFOW)).LogonTime } else { 0 };
+        WTSFreeMemory(p.0 as _);
+        if at == 0 {
+            0
+        } else {
+            to_local(at / 10_000_000 - EPOCH)
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Monitor {
     pub id: isize,

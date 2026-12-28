@@ -191,6 +191,8 @@ pub struct Look {
     pub speed: MotionSpeed,
     pub marquee: bool,
     pub album_colour: bool,
+    /// Whether a mood brings its own wallpaper, theme and accent.
+    pub moods: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -337,8 +339,8 @@ impl Default for General {
         }
     }
 }
-/// The accents of Sheen, the first one unless another is chosen: teal, violet, sky and rose. The same as on Ubuntu.
-pub const ACCENTS: [&str; 4] = ["#6fdcc8", "#b3a4ff", "#7fc4ff", "#ff9fc0"];
+/// The accents of Sheen, the first one unless another is chosen: teal, violet, sky, rose and amber. The same as on Ubuntu.
+pub const ACCENTS: [&str; 5] = ["#6fdcc8", "#b3a4ff", "#7fc4ff", "#ff9fc0", "#ffc07a"];
 
 impl Default for Look {
     fn default() -> Self {
@@ -352,6 +354,7 @@ impl Default for Look {
             speed: MotionSpeed::Normal,
             marquee: true,
             album_colour: true,
+            moods: true,
         }
     }
 }

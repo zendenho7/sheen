@@ -26,6 +26,8 @@ pub enum Key {
     Sound,
     /// Win+Y, and with Shift for no: what an agent asked.
     Answer(bool),
+    /// Win+Alt+1…9, counted from 0.
+    Mood(usize),
     /// Alt+Tab pressed; true goes backwards.
     Switch(bool),
     /// Alt released: go to the chosen window.
@@ -275,6 +277,10 @@ impl Machine {
                 self.kept = true;
                 return Verdict { swallow: true, mask: down && !was, key: (down && !was).then_some(Key::Sound) };
             }
+            if self.alt && !ctrl && !self.shift && on.win && (0x31..=0x39).contains(&vk) {
+                (self.kept, self.alt_kept) = (true, true);
+                return Verdict { swallow: true, mask: down && !was, key: (down && !was).then_some(Key::Mood(vk as usize - 0x31)) };
+            }
             if !self.alt && !ctrl {
                 let k = match vk {
                     0x56 if on.clips && !self.shift => Some(Key::Clips),
@@ -451,6 +457,12 @@ mod tests {
     const ALT: u16 = VK_LMENU.0;
     const TAB: u16 = VK_TAB.0;
 
+    #[test]
+    fn win_alt_and_a_number_is_a_mood_and_opens_neither_start_nor_a_menu() {
+        let v = run(&mut Machine::default(), &ALL, &[(LWIN, true), (ALT, true), (VK_2.0, true), (VK_2.0, false), (ALT, false), (LWIN, false)]);
+        assert_eq!(v[2], Verdict { swallow: true, mask: true, key: Some(Key::Mood(1)) });
+        assert!(v[3].swallow && v[4].mask && v[5].mask && v[5].key.is_none());
+    }
     #[test]
     fn win_alone_opens_start_and_hides_it_from_windows() {
         let v = run(&mut Machine::default(), &ALL, &[(LWIN, true), (LWIN, true), (LWIN, false)]);

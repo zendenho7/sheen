@@ -33,6 +33,19 @@ pub fn battery() -> Option<Battery> {
     })
 }
 
+/// Keeps the computer from going to sleep by itself, and its screens too, until it is called again or this thread ends.
+pub fn awake(computer: bool, screens: bool) {
+    use windows::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED};
+    let mut keep = ES_CONTINUOUS;
+    if computer {
+        keep |= ES_SYSTEM_REQUIRED;
+    }
+    if screens {
+        keep |= ES_DISPLAY_REQUIRED;
+    }
+    unsafe { SetThreadExecutionState(keep) };
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     Efficiency,

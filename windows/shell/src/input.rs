@@ -1110,6 +1110,7 @@ impl App {
             Key::Quick => toggle(self, What::Quick(Quick::Main), false),
             Key::Notifications => toggle(self, What::Home, false),
             Key::Answer(yes) => self.answer_key(yes),
+            Key::Mood(n) => self.choose_mood(n),
             Key::Tray => {
                 self.open(What::Quick(Quick::Main), Some(self.here()), None);
                 // The icons only have places once Quick settings has been painted.

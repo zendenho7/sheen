@@ -160,7 +160,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         }),
         Island::Bubble => Some(told(st, &st.bubble()?)?),
         Island::Music => w("Music"),
-        Island::Computer => w("Computer"),
+        Island::Computer => Some((tr("Moods").to_string(), Act::Toggle(What::Moods))),
         Island::Memory => w("Memory"),
         Island::Cpu => w("Processor"),
         Island::Disk => w("Disks"),
@@ -592,8 +592,7 @@ fn tile(f: &mut Flow, st: &State, i: Island) -> bool {
         Island::Computer => {
             let v = st.stats.cpu;
             f.add(44.0, |ui, r| ui.p.chart(r.center(44.0, 24.0), &load(st, 24), 1.8, load_color(&c, v), true));
-            let mode = st.mode.map(super::quick::mode_name).unwrap_or(tr("Computer"));
-            (mode.into(), tr("{} busy").replace("{}", &percent(0.88)), tr("{} busy").replace("{}", &percent(v)), c.text)
+            (tr(st.moods.now().name).into(), tr("{} busy").replace("{}", &percent(0.88)), tr("{} busy").replace("{}", &percent(v)), c.text)
         }
         Island::Memory => {
             let v = if st.stats.mem_total > 0 { st.stats.mem_used as f32 / st.stats.mem_total as f32 } else { 0.0 };

@@ -6,6 +6,7 @@ pub mod dial;
 pub mod home;
 mod loads;
 pub mod menu;
+pub mod moods;
 pub mod quick;
 pub mod settings;
 pub mod start;
@@ -56,6 +57,7 @@ pub fn title(st: &State, w: &What) -> String {
         What::Home => tr("Home").into(),
         What::Dial => tr("Timer").into(),
         What::Loads => tr("Downloads").into(),
+        What::Moods => tr("Moods").into(),
         What::Start => tr("Start").into(),
         What::Code => tr("Login code").into(),
         What::Clips | What::Shelf => tr("Clipboard").into(),
@@ -100,6 +102,7 @@ pub fn topics(w: &What) -> u32 {
         What::Home => TIMER | NOTES | ICONS | AGENDA | CLOCK | LISTS | EDIT | VIEW | UPDATE | WEATHER,
         What::Dial => TIMER | CLOCK,
         What::Loads => PILL,
+        What::Moods => VIEW | WALL | ICONS,
         What::Start => SEARCH | ICONS | APPS | EDIT | VIEW,
         What::Code => PILL | VIEW,
         What::Clips | What::Shelf => LISTS | ICONS | EDIT | VIEW | CLOCK,
@@ -178,6 +181,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Home => home::size(st, ctx),
         What::Dial => dial::SIZE,
         What::Loads => loads::size(st),
+        What::Moods => moods::size(ctx),
         What::Shelf => home::shelf_size(st),
         What::Start => start::size(st, ctx),
         What::Code => bar::CODE_SIZE,
@@ -226,6 +230,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
         What::Home => home::draw(ui),
         What::Dial => dial::draw(ui),
         What::Loads => loads::draw(ui),
+        What::Moods => moods::draw(ui),
         What::Shelf => home::shelf(ui),
         What::Start => start::draw(ui),
         What::Code => bar::code(ui),

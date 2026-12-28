@@ -136,7 +136,14 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
             v.push(app_hit(st, &a.id, s + known));
         }
     }
-    let commands: [(&'static str, char, Act); 14] = [
+    for (n, m) in sheen_core::moods::MOODS.iter().enumerate() {
+        let words = [tr(m.name), m.name, tr("Moods")];
+        if let Some(s) = words.iter().filter_map(|w| search::score(q, w)).max() {
+            v.push(hit(tr(m.name), tr(m.note), IconRef::Glyph(crate::views::moods::glyph(m)), tr("Moods"), Act::Mood(n), s - 28));
+        }
+    }
+    let commands: [(&'static str, char, Act); 15] = [
+        ("Moods", g::PICTURE, Act::Open(What::Moods)),
         ("Settings", g::SETTINGS, Act::Open(What::Settings(Page::General))),
         ("Lock", g::LOCK, Act::Session(Session::Lock)),
         ("Sleep", g::MOON, Act::Session(Session::Sleep)),
@@ -269,6 +276,7 @@ mod tests {
         let mut all: Vec<String> = PAGES.iter().map(|p| p.0.to_string()).collect();
         walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut all);
         all.retain(|t| !t.contains("\").skip"));
+        all.extend(sheen_core::moods::MOODS.iter().flat_map(|m| [m.name, m.note]).map(String::from));
         assert!(all.len() > 300);
         let missing: Vec<_> = all.iter().filter(|t| !sheen_core::i18n::known(t)).collect();
         assert!(missing.is_empty(), "{missing:?}");

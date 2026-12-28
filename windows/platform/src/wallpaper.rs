@@ -14,6 +14,8 @@ fn desktop() -> Result<IDesktopWallpaper> {
 pub enum Picture {
     File(String),
     Colour(u8, u8, u8),
+    /// One that comes with Sheen.
+    Drawn(&'static [u8]),
 }
 pub fn current(x: i32, y: i32) -> Picture {
     let read = || -> Result<Picture> {
@@ -56,10 +58,8 @@ pub fn pixels(p: &Picture, w: u32, h: u32) -> Pixels {
     let plain = |r: u8, g: u8, b: u8| Pixels { w, h, bgra: [b, g, r, 255].repeat((w * h) as usize) };
     match p {
         Picture::Colour(r, g, b) => plain(*r, *g, *b),
-        Picture::File(f) => match image::load(f, w.max(h) * 2) {
-            Ok(i) => crop(&i, w, h),
-            Err(_) => plain(20, 22, 30),
-        },
+        Picture::File(f) => image::load(f, w.max(h) * 2).map_or_else(|_| plain(20, 22, 30), |i| crop(&i, w, h)),
+        Picture::Drawn(b) => image::decode(b, w.max(h) * 2).map_or_else(|_| plain(20, 22, 30), |i| crop(&i, w, h)),
     }
 }
 fn crop(i: &Pixels, w: u32, h: u32) -> Pixels {

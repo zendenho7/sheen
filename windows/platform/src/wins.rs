@@ -314,6 +314,48 @@ pub fn move_to(h: isize, l: &Landing) -> bool {
         true
     }
 }
+/// What is seen of a window, on the desktop, and whether it is maximised. None while it is minimised.
+pub fn seen(h: isize) -> Option<(Rect, bool)> {
+    unsafe {
+        let (w, mut r) = (hwnd(h), RECT::default());
+        if IsIconic(w).as_bool() {
+            return None;
+        }
+        if DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &mut r as *mut _ as _, size_of::<RECT>() as u32).is_err() {
+            GetWindowRect(w, &mut r).ok()?;
+        }
+        Some((from(r), IsZoomed(w).as_bool()))
+    }
+}
+/// Move and size it so that this is seen of it. `false` when Windows does not allow it.
+pub fn put(h: isize, seen: Rect, maximized: bool) -> bool {
+    unsafe {
+        let w = hwnd(h);
+        let to = MonitorFromPoint(POINT { x: seen.cx() as i32, y: seen.cy() as i32 }, MONITOR_DEFAULTTONEAREST);
+        let scale = |m: HMONITOR| {
+            let (mut x, mut y) = (96, 96);
+            let _ = GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &mut x, &mut y);
+            x as f32 / 96.0
+        };
+        // Its invisible edges. Hidden or maximised it does not show them, so they are as wide as Windows makes them.
+        let mut edges = if GetWindowLongW(w, GWL_STYLE) as u32 & WS_THICKFRAME.0 != 0 { [7.0, 0.0, 7.0, 7.0].map(|e| (e * scale(to)).round()) } else { [0.0; 4] };
+        let (mut r, mut q) = (RECT::default(), RECT::default());
+        let open = !IsIconic(w).as_bool() && !IsZoomed(w).as_bool();
+        if open && GetWindowRect(w, &mut r).is_ok() && DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &mut q as *mut _ as _, size_of::<RECT>() as u32).is_ok() {
+            let k = scale(to) / scale(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST));
+            edges = [q.left - r.left, q.top - r.top, r.right - q.right, r.bottom - q.bottom].map(|e| (e.max(0) as f32 * k).round());
+        }
+        let [l, t, right, b] = edges;
+        let place = rect(seen.x - l, seen.y - t, seen.w + l + right, seen.h + t + b);
+        move_to(h, &Landing { monitor: id_of(to), seen, place, maximized })
+    }
+}
+/// Puts it above the others, without the keyboard.
+pub fn raise(h: isize) {
+    unsafe {
+        let _ = SetWindowPos(hwnd(h), Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    }
+}
 fn id_of(m: HMONITOR) -> isize {
     m.0 as isize
 }
