@@ -1,23 +1,29 @@
 #!/usr/bin/env bash
 # Puts Sheen in the place of Ubuntu's dock, or Ubuntu's dock back.
 #   tools/switch install   copy it into your account; nothing changes on the screen
-#   tools/switch on        Sheen from the next login on
+#   tools/switch on        Sheen instead of Ubuntu's dock; right after installing, from the next login on
 #   tools/switch off       Ubuntu's dock again, at once
 set -euo pipefail
 id=sheen@zen.local ubuntu=ubuntu-dock@ubuntu.com
 place=${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/$id
 root=$(cd "$(dirname "$0")/.." && pwd)
 
-# Sets the list of extensions that are on: without the first name, with the second.
+# Turns the first extension on and the second off. Ubuntu's session turns its dock on by itself, whatever
+# the list of enabled ones says; only the list of disabled ones stops it.
 swap() {
-    local list
-    list=$(gsettings get org.gnome.shell enabled-extensions | python3 -c '
-import ast, sys
-gone, new = sys.argv[1:]
-text = sys.stdin.read().replace("@as ", "")
-print([name for name in ast.literal_eval(text) if name not in (gone, new)] + [new])' "$1" "$2")
-    gsettings set org.gnome.shell enabled-extensions "$list"
+    python3 - "$1" "$2" <<'PY'
+import ast, subprocess, sys
+on, off = sys.argv[1:]
+def names(key):
+    text = subprocess.run(["gsettings", "get", "org.gnome.shell", key], check=True, capture_output=True, text=True).stdout
+    return [n for n in ast.literal_eval(text.replace("@as ", "")) if n not in (on, off)]
+for key, name in ("enabled-extensions", on), ("disabled-extensions", off):
+    subprocess.run(["gsettings", "set", "org.gnome.shell", key, str(names(key) + [name])], check=True)
+PY
 }
+
+# Does the desktop that is running know Sheen? It looks for new extensions only at login.
+known() { gnome-extensions info "$id" >/dev/null 2>&1; }
 
 case ${1:-} in
 install)
@@ -27,10 +33,16 @@ install)
     echo "Installed in $place. A new version shows after you log out and in." ;;
 on)
     [ -d "$place" ] || { echo "Run tools/switch install first."; exit 1; }
-    swap "$ubuntu" "$id"
-    echo "Sheen is on. Log out and in to see it. Until then there is no dock on the screen." ;;
-off)
+    # GNOME turns all added extensions off after a crash of the desktop, and leaves them off.
+    if [ "$(gsettings get org.gnome.shell disable-user-extensions)" = true ]; then
+        gsettings set org.gnome.shell disable-user-extensions false
+        echo "GNOME had all added extensions switched off. They are allowed again."
+    fi
     swap "$id" "$ubuntu"
+    if known; then echo "Sheen is on."
+    else echo "Sheen is on from the next login. Log out and in; until then there is no dock on the screen."; fi ;;
+off)
+    swap "$ubuntu" "$id"
     echo "Ubuntu's dock is back." ;;
 *)
     sed -n '2,5s/^# \{0,1\}//p' "$0"; exit 1 ;;

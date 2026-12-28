@@ -13,9 +13,12 @@ It needs GNOME 50, as in Ubuntu 26.04.
 
 ```console
 $ linux/tools/switch install
-$ linux/tools/switch on        # then log out and in
+$ linux/tools/switch on        # the first time, then log out and in
 $ linux/tools/switch off       # Ubuntu's dock again, at once
 ```
+
+After a crash of the desktop, GNOME may switch all added extensions off, and then there is no dock.
+Either command brings one back.
 
 If the desktop misbehaves, press Ctrl+Alt+F3, log in, run `linux/tools/switch off` there, and log in again.
 
