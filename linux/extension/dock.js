@@ -9,9 +9,12 @@ import St from 'gi://St';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Bar} from './bar.js';
+import {Clips} from './clips.js';
 import {Feed} from './feed.js';
 import {Island} from './island.js';
+import {Keys} from './keys.js';
 import {Now} from './now.js';
+import {OverviewDock} from './overviewDock.js';
 import {Shelf} from './shelf.js';
 import {Song} from './song.js';
 import {TopBar} from './topBar.js';
@@ -34,6 +37,8 @@ export class Dock {
         });
         this._shelf = new Shelf(folder);
         this._topBar = new TopBar(() => this._mainIsland()?.anchor ?? Main.panel);
+        this._clips = new Clips(kept);
+        this._keys = new Keys({clips: () => this._nearIsland()?.clips(), search: () => this._nearIsland()?.search()});
         this._bars = [];
         this._islands = [];
         this._build();
@@ -41,14 +46,16 @@ export class Dock {
         const fill = () => this._bars.forEach(bar => bar.fill());
         const hide = () => this._bars.forEach(bar => bar.hide());
         const overview = open => this._islands.forEach(island => island.overview(open));
+        const hold = open => this._mainBar()?.hold(open);
         Shell.AppSystem.get_default().connectObject('app-state-changed', fill, 'installed-changed', fill, this);
         AppFavorites.getAppFavorites().connectObject('changed', fill, this);
         Main.layoutManager.connectObject('monitors-changed', () => this._build(), this);
         St.Settings.get().connectObject('notify::color-scheme', () => this._bars.forEach(bar => bar.dress()), this);
         Main.overview.connectObject('showing', () => {
-            hide();
+            this._bars.filter(bar => bar !== this._mainBar()).forEach(bar => bar.hide());
+            hold(true);
             overview(true);
-        }, 'hidden', () => overview(false), this);
+        }, 'hiding', () => hold(false), 'hidden', () => overview(false), this);
         global.display.connectObject('in-fullscreen-changed', hide, this);
         // At logout GNOME takes the actors away without switching extensions off; news must not reach them then.
         global.connectObject('shutdown', () => this._feed.stop(), this);
@@ -61,6 +68,9 @@ export class Dock {
         this._bars.forEach(bar => bar.destroy());
         this._islands.forEach(island => island.destroy());
         this._bars = this._islands = [];
+        this._overviewDock?.destroy();
+        this._keys.destroy();
+        this._clips.destroy();
         this._topBar.destroy();
         this._now.destroy();
         this._shelf.destroy();
@@ -73,13 +83,32 @@ export class Dock {
         this._islands.forEach(island => island.destroy());
         const {monitors, primaryIndex} = Main.layoutManager;
         this._bars = monitors.filter(monitor => !hasScreenAt(monitor, monitor.y + monitor.height))
-            .map(monitor => new Bar(monitor, this._song, this._feed, this._folder));
+            .map(monitor => new Bar(monitor, this._song, this._feed, this._folder, () => this._openApps()));
+        // Where a screen lies below the main one there is no dock of ours, so GNOME's stays.
+        this._overviewDock?.destroy();
+        this._overviewDock = this._mainBar() ? new OverviewDock(Bar.reach) : null;
         // The main screen has one in any case, since GNOME's bar is called from there.
         this._islands = monitors.filter(monitor => monitor.index === primaryIndex || !hasScreenAt(monitor, monitor.y))
             .map(monitor => new Island(monitor, {
-                now: this._now, topBar: this._topBar, shelf: this._shelf, main: monitor.index === primaryIndex,
+                now: this._now, clips: this._clips, topBar: this._topBar, shelf: this._shelf, main: monitor.index === primaryIndex,
             }));
         this._topBar.anchorChanged();
+    }
+
+    _openApps() {
+        if (this._overviewDock)
+            this._overviewDock.toggleApps();
+        else
+            Main.overview.showApps();
+    }
+
+    _mainBar() {
+        return this._bars.find(bar => bar.index === Main.layoutManager.primaryIndex);
+    }
+
+    /** The one on the screen where the person works. */
+    _nearIsland() {
+        return this._islands.find(island => island.index === global.display.get_current_monitor()) ?? this._mainIsland();
     }
 
     _mainIsland() {

@@ -129,11 +129,12 @@ class SheenAppIcon extends Slot {
         } else if (more && app.can_open_new_window()) {
             this.hop();
             app.open_new_window(-1);
-        } else if (Shell.WindowTracker.get_default().focus_app === app) {
+        } else if (!Main.overview.visible && Shell.WindowTracker.get_default().focus_app === app) {
             app.get_windows().filter(window => window.showing_on_its_workspace()).forEach(window => window.minimize());
         } else {
             app.activate();
         }
+        Main.overview.hide();
     }
 
     _openMenu() {

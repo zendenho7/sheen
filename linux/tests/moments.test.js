@@ -1,4 +1,4 @@
-import {changeText, choices, clockGone, clockLeft, codeIn, inOrder, joinLink, meetingNow, pick, progress, shrinks, untilText} from '../extension/moments.js';
+import {changeText, choices, clockGone, clockLeft, codeIn, inOrder, joinLink, meetingNow, minutesIn, pick, progress, shrinks, untilText} from '../extension/moments.js';
 
 let failed = 0;
 function same(got, wanted, what) {
@@ -48,6 +48,7 @@ same([progress({began: 0, usual: 100}, 500), progress({began: 0, usual: null}, 5
 
 same([3900, 59999, 60000].map(clockGone), ['0:03', '0:59', '1:00'], 'time gone');
 same(['feat(linux): a shelf', 'fix!: Tabs', 'Say why: it failed'].map(changeText), ['A shelf', 'Tabs', 'Say why: it failed'], 'changes in plain words');
+same(['timer 10', '25 min', 'Timer 1 h', '2 hours', '10', 'timer', '0 min', '90h'].map(minutesIn), [10, 25, 60, 120, null, null, null, null], 'a timer that was typed');
 
 if (failed)
     imports.system.exit(1);

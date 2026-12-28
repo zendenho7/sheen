@@ -17,6 +17,12 @@ Each module uses only those below it.
 | `now.js` | All there is to tell, shared by the islands: messages, the volume, questions, a timer, the music |
 | `banners.js` | Taking the place of GNOME's notification banners and of its volume window |
 | `topBar.js` | GNOME's own bar: out of the way, back when it is called, and its menus under the island |
+| `clips.js`, `clipList.js` | What was copied: remembering, choosing and pasting it, and the rules for what stays |
+| `search.js` | Search through what GNOME's overview asks: apps, files, settings and sums. Timers are its own |
+| `finder.js` | The field and the list under it that both of those use |
+| `keys.js` | Super and V, Super and Space, and giving both back to GNOME |
+| `overviewDock.js` | GNOME's dock in the overview, out of the way of ours |
+| `linger.js` | How long something that was called waits for the pointer before it leaves |
 | `runs.js` | Long commands, from the files that `sheen run` writes |
 | `meetings.js` | The meeting that begins soon, and its link, from the calendars GNOME knows |
 | `headphones.js` | Headphones over Bluetooth: connected, and a low battery |
@@ -87,6 +93,8 @@ kept in `~/.local/state/sheen/runs.json` under a fingerprint of the command, bec
   keeps an object for what has to go on.
 - **Nothing is installed by itself.** Sheen looks for a newer version four times a day, and gets it when the button is pressed.
 - **Only known places get a Join button,** over https: the text of an invitation comes from other people.
+- **What was copied stays in memory.** It is never written to a file, logging out forgets it, and what a password manager
+  marks as secret is not read.
 - **The shelf keeps where files are,** not copies, and at most 12 of them.
 - **The helper ends with the dock.** It stops when its input closes, also when the desktop crashes.
 - **The spot under the pointer stays under it** while icons swell, so a click hits what was aimed at.
@@ -100,6 +108,9 @@ kept in `~/.local/state/sheen/runs.json` under a fingerprint of the command, bec
 | Programs that need a key or a lasting connection go through a helper beside the extension | A stuck connection must not stop the desktop, and no key belongs in its process |
 | MPRIS for Spotify, not Spotify's web service | No account, no key, and it works with other players |
 | The island is dark on every wallpaper, and not of glass | It is always in sight. Glass copies the windows behind it with every frame; this costs nothing while it is still |
+| The clipboard is read with `Meta.Selection` | `St.Clipboard.get_content` hands JavaScript bytes that it frees itself, which can end the desktop |
+| The search asks GNOME's own finders | Files, settings and sums are found already, and each can be switched off in Ubuntu's settings |
+| GNOME's dock is made flat, not hidden | Hidden, it trips over icons that it never made; and it keeps the room for ours |
 | The shelf is a program of its own | GNOME's shell can't hand a file to a window; an ordinary program can |
 | A file is pushed against the top to open the shelf | GNOME tells the shell nothing of a drag between windows. The edge still feels the pointer, and the picture that is dragged shows that something is carried |
 | Updates come from the repository, not as a download | It is private, and the helper is built in seconds. The rights to fetch are those the owner has already |

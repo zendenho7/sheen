@@ -104,3 +104,12 @@ export function progress({began, usual}, now) {
     // It is never full before the end, however long it takes this time.
     return usual ? {part: Math.min(0.97, (now - began) / usual), left: Math.max(0, usual - (now - began))} : null;
 }
+
+/** The minutes of a timer in what was typed, or null: "timer 10", "25 min", "timer 1 h". A number alone is none. */
+export function minutesIn(text) {
+    const found = /^(timer\s+)?(\d{1,3})\s*(m|min|mins|minutes?|h|hours?)?$/i.exec(text.trim());
+    if (!found || !found[1] && !found[3])
+        return null;
+    const minutes = +found[2] * (/^h/i.test(found[3] ?? '') ? 60 : 1);
+    return minutes > 0 && minutes <= 24 * 60 ? minutes : null;
+}

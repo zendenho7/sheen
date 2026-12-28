@@ -35,8 +35,15 @@ const REACH = 150;
 const LINGER = 500;
 
 export class Bar {
-    /** `song` and `feed` are shared by all bars. `folder` is where the extension is installed. */
-    constructor(monitor, song, feed, folder) {
+    /** How far it reaches up from the edge of the screen. */
+    static get reach() {
+        return FROM_EDGE + HEIGHT;
+    }
+
+    /** `song` and `feed` are shared by all bars. `folder` is where this version lies. `apps` opens the app grid. */
+    constructor(monitor, song, feed, folder, apps) {
+        this._openApps = apps;
+        this.index = monitor.index;
         this._monitor = monitor;
         this._song = song;
         this._feed = feed;
@@ -45,6 +52,7 @@ export class Bar {
         this._pointer = null;
         this._lastPointer = 0;
         this._shown = false;
+        this._held = false;
         this._leaving = 0;
         this._popup = new Popup(monitor, () => this._settle());
         this._build();
@@ -69,20 +77,35 @@ export class Bar {
 
     /** Slides it in. */
     show() {
-        if (Main.overview.visible)
+        if (Main.overview.visible && !this._held)
             return;
         if (!this._shown) {
             this._shown = true;
             if (!this._ground.visible) {
                 this._ground.show();
                 this._bar.translation_y = HEIGHT + FROM_EDGE;
-                this._glass.showWindows(true);
+                // In the overview the windows are elsewhere.
+                this._glass.showWindows(!this._held);
                 this._feed.watch(this, true);
                 this._place();
             }
             this._bar.ease({translation_y: 0, duration: 280, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
         }
         this._settle();
+    }
+
+    /** Stays for as long as the overview is open, in the place of GNOME's own. */
+    hold(yes) {
+        if (yes === this._held)
+            return;
+        this._held = yes;
+        if (!yes) {
+            this.hide();
+            return;
+        }
+        if (this._shown)
+            this._glass.showWindows(false);
+        this.show();
     }
 
     /** Slides it out, with whatever is open on it. */
@@ -109,7 +132,7 @@ export class Bar {
     /** Leaves in a moment, unless the pointer is on it by then or something of it is open. */
     _settle() {
         this._stay();
-        if (!this._shown)
+        if (!this._shown || this._held)
             return;
         this._leaving = GLib.timeout_add(GLib.PRIORITY_DEFAULT, LINGER, () => {
             this._leaving = 0;
@@ -229,7 +252,7 @@ export class Bar {
 
     _gridButton() {
         const button = this._watch(new Slot('All apps', drawing(this._folder, 'apps')));
-        button.connect('clicked', () => Main.overview.showApps());
+        button.connect('clicked', () => this._openApps());
         return button;
     }
 

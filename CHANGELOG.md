@@ -15,6 +15,10 @@ The first version of Sheen, made from Smooth 0.6.0.
 - On Ubuntu, `sheen update` or a button on the island gets the newest version and shows it without logging out.
 - On Ubuntu, the island also tells of meetings with a button to join, of long commands started with `sheen run`, and of
   headphones. A shelf keeps files and screenshots at hand: drag a file against the top of the screen.
+- On Ubuntu, search with Super and Space, and what you copied with Super and V.
+- On Ubuntu, the island stays while the pointer is anywhere along the top edge, and can be pressed from the edge itself.
+- On Ubuntu, the overview shows Sheen's dock too, with room for the names of windows.
+- `tools/share-windows` brings the Windows version to another computer of yours without a GitHub account.
 - On Windows, an island for your agents with Allow and Deny, and the limits of Starling's accounts next to your own numbers.
 - Limits no longer come from T3 Code, Claude or Codex. A file or an address of your own still works, under Settings → AI limits.
 - The pill no longer tells about the agents of T3 Code.

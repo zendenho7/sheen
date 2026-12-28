@@ -212,7 +212,7 @@ function showRun(run, ring) {
 }
 
 const BIG = {
-    rest({now, menu, search, shelf}) {
+    rest({now, menu, search, clips, shelf}) {
         const time = words('sheen-isle-clock'), date = text('sheen-isle-note');
         date.x_expand = true;
         const door = (icon, name, go) => {
@@ -227,9 +227,9 @@ const BIG = {
         const update = pill('Update Sheen', () => now.install(), 'go');
         const today = door('x-office-calendar-symbolic', 'Today', () => menu('dateMenu'));
         return face(column('sheen-isle-big rest', row('sheen-isle-head', time, date, update), row('sheen-doors',
-            door('system-search-symbolic', 'Search', search), today,
+            door('system-search-symbolic', 'Search', search), door('edit-paste-symbolic', 'Clipboard', clips),
+            door('folder-symbolic', 'Shelf', shelf)), row('sheen-doors', today,
             door('emblem-system-symbolic', 'Settings', () => menu('quickSettings')),
-            door('folder-symbolic', 'Shelf', shelf),
             door('alarm-symbolic', `${FOCUS} min`, () => now.startTimer(FOCUS, 'Focus')))), () => {
             time.text = now.time;
             update.visible = !!now.updates.news && !now.updates.busy;
@@ -354,8 +354,8 @@ export const TABS = {
 };
 
 /**
- * The face for `kind`. `doors` is {now, menu, search, shelf, open, link}: what there is to tell, and what a face can call:
- * one of GNOME's menus by name, the search, the shelf, an agent in Starling, or a link in the browser.
+ * The face for `kind`. `doors` is {now, menu, search, clips, shelf, open, link}: what there is to tell, and what a face can
+ * call: one of GNOME's menus by name, the search, what was copied, the shelf, an agent in Starling, or a link in the browser.
  */
 export function makeFace(kind, grown, doors) {
     return (grown ? BIG : SMALL)[kind](doors);

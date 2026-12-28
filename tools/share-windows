@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Builds Sheen for Windows here and offers it to your other computers, over your own Tailscale network only, until
+# you press Ctrl+C. No GitHub account is needed there. It prints the line to paste into PowerShell on the other computer.
+#   tools/share-windows [port]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+port=${1:-8791}
+target=x86_64-pc-windows-gnu
+name=$(tailscale status --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')
+if tailscale serve status --json | python3 -c 'import json, sys; sys.exit(sys.argv[1] not in json.load(sys.stdin).get("TCP", {}))' "$port"; then
+    echo "Port $port is in use already. Give another one: tools/share-windows 8792" >&2
+    exit 1
+fi
+echo "Building..."
+cargo build --quiet --release --locked --target "$target" -p sheen-shell
+folder=$(mktemp -d)
+trap 'kill "${server:-}" 2>/dev/null; rm -rf "$folder"' EXIT
+cp "target/$target/release/sheen.exe" "$folder/"
+sum=$(sha256sum "$folder/sheen.exe" | cut -d' ' -f1)
+cat <<TEXT
+
+In PowerShell on the other computer, to try it beside the taskbar, which stays:
+
+  \$f = "\$env:TEMP\\sheen.exe"; iwr https://$name:$port/sheen.exe -OutFile \$f; if ((Get-FileHash \$f).Hash -eq '$sum') { & \$f --try } else { 'The file is not whole.' }
+
+To install it, or to bring it up to date, the same line with --install in the place of --try.
+Ctrl+C here when it is done.
+
+TEXT
+# Tailscale lets only root share a folder, but anybody a page of this computer.
+python3 -m http.server --bind 127.0.0.1 --directory "$folder" "$port" >/dev/null 2>&1 & server=$!
+tailscale serve --https="$port" "http://127.0.0.1:$port"

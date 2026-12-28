@@ -1,0 +1,157 @@
+/**
+ * What was copied: remembers it, puts it back on the clipboard, and types it where the person was writing.
+ *
+ * It stays in memory and is never written to a file, so logging out forgets it. What a password manager marks as secret
+ * is not read. What is kept and in which order is decided in `clipList.js`. Start at `Clips`.
+ */
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
+import St from 'gi://St';
+import {addClip, clipLine, findClips, kindOf, wanted} from './clipList.js';
+import {lengthText} from './figures.js';
+import {Finder} from './finder.js';
+
+/** Nothing larger is remembered, in bytes. */
+const LARGEST = 16 * 2 ** 20;
+/** How long a window needs to have the keyboard again after a panel closed, in milliseconds. */
+const SETTLES = 150;
+/** In a terminal, Ctrl and V is something else. */
+const TERMINALS = /ptyxis|terminal|console|kitty|alacritty|ghostty|wezterm|foot|tilix|konsole|xterm/i;
+const CLIPBOARD = Meta.SelectionType.SELECTION_CLIPBOARD;
+const ICONS = {text: 'insert-text-symbolic', link: 'web-browser-symbolic', files: 'folder-documents-symbolic', picture: 'image-x-generic-symbolic'};
+
+export class Clips {
+    /** `kept` is an object that outlives this version and the lock screen. */
+    constructor(kept) {
+        this._kept = kept;
+        kept.clips ??= [];
+        this._selection = global.display.get_selection();
+        this._selection.connectObject('owner-changed', (_selection, type, source) => {
+            if (type === CLIPBOARD && source)
+                this._read(source.get_mimetypes());
+        }, this);
+    }
+
+    destroy() {
+        this._gone = true;
+        this._selection.disconnectObject(this);
+        if (this._typing)
+            GLib.source_remove(this._typing);
+        this._keyboard = null;
+    }
+
+    get list() {
+        return this._kept.clips;
+    }
+
+    /** Puts it on the clipboard. */
+    copy({kind, text, mime, bytes}) {
+        if (kind === 'picture' || kind === 'files')
+            this._selection.set_owner(CLIPBOARD, Meta.SelectionSourceMemory.new(mime, bytes));
+        else
+            St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
+    }
+
+    /** Puts it on the clipboard, and then into the window that has the keyboard. */
+    paste(clip) {
+        this.copy(clip);
+        if (this._typing)
+            GLib.source_remove(this._typing);
+        this._typing = GLib.timeout_add(GLib.PRIORITY_DEFAULT, SETTLES, () => {
+            this._typing = 0;
+            const window = global.display.focus_window;
+            if (window)
+                this._press(TERMINALS.test(window.get_wm_class() ?? '')
+                    ? [Clutter.KEY_Control_L, Clutter.KEY_Shift_L, Clutter.KEY_v] : [Clutter.KEY_Control_L, Clutter.KEY_v]);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    /** Keeps it until it is deleted, or no longer. */
+    keep(clip) {
+        this._kept.clips = this.list.map(other => other.id === clip.id ? {...other, kept: !other.kept} : other);
+    }
+
+    forget(clip) {
+        this._kept.clips = this.list.filter(other => other.id !== clip.id);
+    }
+
+    _press(keys) {
+        this._keyboard ??= Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        const press = (key, state) => this._keyboard.notify_keyval(GLib.get_monotonic_time(), key, state);
+        keys.forEach(key => press(key, Clutter.KeyState.PRESSED));
+        keys.reverse().forEach(key => press(key, Clutter.KeyState.RELEASED));
+    }
+
+    _read(types) {
+        const what = wanted(types);
+        if (!what)
+            return;
+        // `St.Clipboard` gives away bytes that it frees itself.
+        const into = Gio.MemoryOutputStream.new_resizable();
+        this._selection.transfer_async(CLIPBOARD, what.mime, LARGEST + 1, into, null, (_selection, result) => {
+            try {
+                this._selection.transfer_finish(result);
+                into.close(null);
+            } catch {
+                // Who offered it is gone, or has something else by now.
+                return;
+            }
+            const bytes = into.steal_as_bytes(), size = bytes.get_size();
+            if (this._gone || !size || size > LARGEST)
+                return;
+            const text = what.kind === 'picture' ? null : new TextDecoder().decode(bytes.toArray());
+            if (text !== null && !text.trim())
+                return;
+            const id = GLib.compute_checksum_for_bytes(GLib.ChecksumType.SHA256, bytes);
+            this._kept.clips = addClip(this.list, {
+                id, text, mime: what.mime, at: Date.now(), kind: what.kind === 'text' ? kindOf(text) : what.kind,
+                // A text is its own bytes.
+                bytes: what.kind === 'text' ? null : bytes,
+            });
+        });
+    }
+}
+
+function picture({kind, text, bytes}) {
+    if (kind === 'picture')
+        return new St.Icon({gicon: Gio.BytesIcon.new(bytes), style_class: 'sheen-found-picture'});
+    if (kind === 'colour')
+        return new St.Widget({style_class: 'sheen-found-colour', style: `background-color: ${text.trim()};`});
+    return new St.Icon({icon_name: ICONS[kind], style_class: 'sheen-found-icon'});
+}
+
+/** The list to choose from. `close` closes the panel it is on. */
+export function clipsPanel(clips, close) {
+    const rows = query => findClips(clips.list, query).map(clip => ({
+        id: clip.id, clip, title: clipLine(clip), picture: () => picture(clip), mark: clip.kept ? 'view-pin-symbolic' : '',
+        note: clip.kept ? 'Kept' : lengthText(Date.now() - clip.at),
+    }));
+    const finder = new Finder({
+        placeholder: 'Search what you copied',
+        empty: query => query ? 'Nothing you copied has that in it.' : 'What you copy from now on is here. Passwords from a password manager are left out.',
+        hint: 'Enter pastes   ·   Ctrl Enter only copies   ·   Ctrl P keeps   ·   Delete removes',
+        typed: query => finder.show_rows(rows(query)),
+        chosen: ({clip}, {control}) => {
+            close();
+            if (control)
+                clips.copy(clip);
+            else
+                clips.paste(clip);
+        },
+        keys: ({clip}, key, control) => {
+            if (key === Clutter.KEY_Delete)
+                clips.forget(clip);
+            else if (control && key === Clutter.KEY_p)
+                clips.keep(clip);
+            else
+                return false;
+            finder.show_rows(rows(finder.query));
+            return true;
+        },
+    });
+    finder.show_rows(rows(''));
+    return finder;
+}

@@ -48,6 +48,9 @@ If the desktop misbehaves, press Ctrl+Alt+F3, log in, run `sheen off` there, and
   waits for you, then what goes on, and else the time. Press it and it grows, with buttons: allow or deny an agent, play or
   skip, add five minutes to the timer, turn the microphone off. A login code in a message is one press away from the
   clipboard. At rest it leads to the search, the calendar, the quick settings and a timer of 25 minutes.
+- **Search** with Super and Space: apps, files, settings, sums like `12*8`, and `timer 10`.
+- **What you copied** with Super and V: texts, links, colours, pictures and files. Enter pastes one where you were typing.
+  It is forgotten when you log out, and passwords from a password manager are left out.
 - **Meetings** show from five minutes before they begin, with a button to join, for the calendars in GNOME's Online Accounts.
 - **Long commands:** put `sheen run` before one. The island shows how long it takes, how much is left once it has seen the
   command before, and whether it worked.
@@ -71,7 +74,9 @@ $ gsettings set org.gnome.desktop.background picture-uri "file://$PWD/design/wal
 
 ## On Windows 11
 
-There is no download yet. [Build it](CONTRIBUTING.md#building), then start it beside your taskbar, which hides nothing and
+There is no download yet. On the Ubuntu computer, `tools/share-windows` builds it and prints a line to paste into
+PowerShell on another computer in your Tailscale network; no GitHub account is needed there. Or
+[build it](CONTRIBUTING.md#building) on Windows, then start it beside your taskbar, which hides nothing and
 takes no keys:
 
 ```console

@@ -3,6 +3,7 @@
 .sheen-light { color: #11141c; }
 
 .sheen-shade { border-radius: 27px; background-color: rgba(20, 23, 34, 0.6); box-shadow: 0 10px 34px 0 rgba(0, 0, 8, 0.45); }
+.sheen-shade.panel { border-radius: 28px; }
 .sheen-row { padding: 11px; }
 .sheen-apps { spacing: 8px; }
 .sheen-slot, .sheen-slot:hover, .sheen-slot:focus { padding: 0; border: none; background-color: transparent; }
@@ -189,7 +190,7 @@
 .sheen-isle-agent { border: none; border-radius: 12px; padding: 0; background-color: transparent; color: inherit; }
 .sheen-isle-agent:hover, .sheen-isle-agent:focus { background-color: rgba(255, 255, 255, 0.1); }
 .sheen-doors { spacing: 8px; }
-.sheen-door { width: 69px; border: none; border-radius: 16px; padding: 12px 0 10px 0; background-color: rgba(255, 255, 255, 0.09); color: inherit; transition-duration: 140ms; }
+.sheen-door { width: 109px; border: none; border-radius: 16px; padding: 12px 0 10px 0; background-color: rgba(255, 255, 255, 0.09); color: inherit; transition-duration: 140ms; }
 .sheen-door:hover, .sheen-door:focus { background-color: rgba(255, 255, 255, 0.19); }
 .sheen-door StBoxLayout { spacing: 7px; }
 .sheen-door StIcon { icon-size: 19px; }
@@ -199,3 +200,27 @@
 .sheen-isle-tab:hover, .sheen-isle-tab:focus { background-color: rgba(255, 255, 255, 0.12); }
 .sheen-isle-tab:checked { background-color: rgba(255, 255, 255, 0.19); color: #ffffff; }
 .sheen-isle-tab StIcon { icon-size: 15px; }
+.sheen-above { background-color: transparent; border: none; padding: 0; }
+
+/* The search and what was copied, under the island. */
+.sheen-finder { width: 600px; padding: 14px 12px 12px 12px; spacing: 8px; }
+.sheen-find { height: 46px; border-radius: 15px; border: none; padding: 0 14px; font-size: 17px; font-weight: 500; color: inherit; background-color: rgba(255, 255, 255, 0.12); }
+.sheen-find:focus { box-shadow: inset 0 0 0 2px #6fdcc8; }
+.sheen-light .sheen-find { background-color: rgba(20, 30, 60, 0.09); }
+.sheen-light .sheen-find:focus { box-shadow: inset 0 0 0 2px #0b7f74; }
+.sheen-find StIcon { padding: 0 8px 0 0; }
+.sheen-found-scroll { max-height: 440px; }
+.sheen-found { spacing: 2px; padding-right: 10px; }
+.sheen-found-row { border: none; border-radius: 13px; padding: 7px 12px 7px 8px; background-color: transparent; color: inherit; }
+.sheen-found-row:checked { background-color: rgba(255, 255, 255, 0.16); }
+.sheen-light .sheen-found-row:checked { background-color: rgba(20, 30, 60, 0.11); }
+.sheen-found-line { spacing: 12px; }
+.sheen-found-slot { width: 38px; height: 34px; }
+.sheen-found-icon { icon-size: 19px; }
+.sheen-found-picture { icon-size: 34px; }
+.sheen-found-colour { width: 26px; height: 26px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.4); }
+.sheen-found-mark { icon-size: 14px; }
+.sheen-found-title { font-size: 14px; font-weight: 600; }
+.sheen-found-note { font-size: 12.5px; max-width: 280px; color: rgba(255, 255, 255, 0.78); }
+.sheen-light .sheen-found-note, .sheen-light .sheen-find-hint { color: rgba(17, 20, 28, 0.76); }
+.sheen-find-hint { font-size: 12px; color: rgba(255, 255, 255, 0.74); padding: 2px 10px 0 10px; }

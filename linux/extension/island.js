@@ -7,15 +7,18 @@
  */
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {clipsPanel} from './clips.js';
 import {Covered} from './covered.js';
 import {Edge} from './edge.js';
 import {TABS, grows, makeBeside, makeFace} from './faces.js';
+import {Linger} from './linger.js';
 import {choices, inOrder, pick, shrinks} from './moments.js';
 import {row} from './parts.js';
+import {Popup} from './popup.js';
+import {searchPanel} from './search.js';
 
 const FROM_EDGE = 8;
 const HEIGHT = 36;
@@ -27,8 +30,9 @@ const GAP = 7;
 const BELOW = FROM_EDGE + HEIGHT;
 /** These never change once they are told, so another one gets a face of its own. All other faces are refreshed. */
 const ONCE = ['message', 'ran', 'limit', 'buds', 'update'];
-/** How long it stays grown without the pointer, in milliseconds. */
-const LINGER = 600;
+/** How long it stays without the pointer, in milliseconds, and how far down the pointer still counts as on its way. */
+const LINGER = 900;
+const NEAR = 72;
 
 /** Holds the faces at the size they want, in the middle, while the island around them grows or shrinks. */
 const Holder = GObject.registerClass(
@@ -53,14 +57,15 @@ class SheenIsleHolder extends St.Widget {
 });
 
 export class Island {
-    /** `now`, `topBar` and `shelf` are shared by all islands. `main` is true on the screen that has GNOME's bar. */
-    constructor(monitor, {now, topBar, shelf, main}) {
+    /** `now`, `clips`, `topBar` and `shelf` are shared by all islands. `main` is true on the screen that has GNOME's bar. */
+    constructor(monitor, {now, clips, topBar, shelf, main}) {
         Object.assign(this, {index: monitor.index, _monitor: monitor, _now: now, _bar: main ? topBar : null});
-        Object.assign(this, {_grown: false, _called: false, _chosen: null, _leaving: 0});
+        Object.assign(this, {_grown: false, _called: false, _chosen: null});
         this._doors = {
             now,
             menu: name => this._away(() => topBar.open(name, this.anchor)),
-            search: () => this._away(() => Main.overview.show()),
+            search: () => this.search(),
+            clips: () => this.clips(),
             shelf: () => this._away(() => shelf.open(monitor, BELOW)),
             link: address => this._away(() => {
                 Gio.AppInfo.launch_default_for_uri(address, global.create_app_launch_context(0, -1));
@@ -68,6 +73,12 @@ export class Island {
             }),
             open: agent => this._away(() => now.feed.ask({ask: 'open', agent})),
         };
+        this._leaving = new Linger(LINGER, () => this._near(), () => {
+            this._body.hover = false;
+            this._shrink();
+        });
+        this._clips = clips;
+        this._popup = new Popup(monitor, () => {}, {below: true});
         this._build();
         this._covered = new Covered(monitor, ROOM.width, ROOM.height, () => this.show());
         this._edge = new Edge(monitor, () => this._call(), {top: true, carried: () => shelf.open(monitor, BELOW, true)});
@@ -82,12 +93,13 @@ export class Island {
     }
 
     destroy() {
+        this._popup.close(true);
         this._now.disconnectObject(this);
         this._now.feed.disconnectObject(this);
         this._now.hold(this, false);
         this._edge.destroy();
         this._covered.destroy();
-        this._stay();
+        this._leaving.stop();
         Main.layoutManager.removeChrome(this._ground);
         this._ground.destroy();
     }
@@ -104,12 +116,36 @@ export class Island {
             this._shrink();
     }
 
+    /** Opens the search under it, or closes it. */
+    search() {
+        const {menu, shelf, clips} = this._doors;
+        this._open(close => searchPanel({now: this._now, close, doors: [
+            {title: 'What you copied', note: 'Super V', icon: 'edit-paste-symbolic', go: clips},
+            {title: 'Shelf for files', note: 'Drag a file to the top edge', icon: 'folder-symbolic', go: shelf},
+            {title: 'All apps', note: 'Super A', icon: 'view-app-grid-symbolic', go: () => Main.overview.showApps()},
+            {title: 'Quick settings', note: 'Super S', icon: 'emblem-system-symbolic', go: () => menu('quickSettings')},
+            {title: 'Calendar and notifications', note: 'Super M', icon: 'x-office-calendar-symbolic', go: () => menu('dateMenu')},
+        ]}));
+    }
+
+    /** Opens what was copied under it, or closes it. */
+    clips() {
+        this._open(close => clipsPanel(this._clips, close));
+    }
+
+    _open(make) {
+        this._away(() => this._popup.toggle(this.anchor, make));
+    }
+
     _build() {
         this._ground = new St.Widget({
             name: 'sheenIsleGround', layout_manager: new Clutter.FixedLayout(), width: this._monitor.width, height: 1,
         });
         // Windows still close after GNOME has taken this away at logout.
-        this._ground.connect('destroy', () => (this._gone = true));
+        this._ground.connect('destroy', () => {
+            this._gone = true;
+            this._leaving.stop();
+        });
         this._body = new St.Button({style_class: 'sheen-isle sheen-dark', track_hover: true, can_focus: true});
         this._holder = new Holder({x_expand: true, y_expand: true, clip_to_allocation: true});
         this._body.set_child(this._holder);
@@ -123,7 +159,10 @@ export class Island {
         /** Where GNOME's menus open: it stays while the island changes its size. */
         this.anchor = new St.Widget({width: LINE.width, height: HEIGHT, y: FROM_EDGE});
         this.anchor.x = Math.round((this._monitor.width - LINE.width) / 2);
-        [this.anchor, this._beside, this._body].forEach(part => this._ground.add_child(part));
+        // Once it was called, a press at the very edge above it counts too: the pointer is there already.
+        this._above = new St.Button({style_class: 'sheen-above', height: FROM_EDGE, visible: false});
+        this._above.connect('clicked', () => this._press());
+        [this.anchor, this._beside, this._body, this._above].forEach(part => this._ground.add_child(part));
         // It keeps to the middle while its width changes.
         this._body.connect('notify::width', () => this._place());
         this._ground.set_position(this._monitor.x, this._monitor.y);
@@ -135,6 +174,7 @@ export class Island {
         const middle = this._monitor.width / 2, {width} = this._body;
         this._body.x = Math.round(middle - width / 2);
         this._beside.x = Math.round(middle + width / 2 + GAP);
+        [this._above.x, this._above.width] = [this._body.x, width];
     }
 
     /** Shows what comes first now. */
@@ -159,6 +199,7 @@ export class Island {
         else
             this._turn(first, grown, thin, tabs);
         [this._key, this._told, this._first] = [key, told, first];
+        this._above.visible = this._called && !thin;
         this._body.style_class = `sheen-isle sheen-dark ${thin ? `thin ${first}` : ''}`;
         this._body.accessible_name = TABS[first]?.[1] ?? 'News';
         this._put(thin || grown ? null : beside);
@@ -266,17 +307,16 @@ export class Island {
 
     /** Goes back to small a moment after the pointer has left. */
     _settle() {
-        this._stay();
-        if (!this._grown && !this._called)
-            return;
-        this._leaving = GLib.timeout_add(GLib.PRIORITY_DEFAULT, LINGER, () => {
-            if (this.pointed())
-                return GLib.SOURCE_CONTINUE;
-            this._leaving = 0;
-            this._body.hover = false;
-            this._shrink();
-            return GLib.SOURCE_REMOVE;
-        });
+        if (this._grown || this._called)
+            this._leaving.start();
+        else
+            this._leaving.stop();
+    }
+
+    /** Whether the pointer is on it, or may be on its way: whoever called it is somewhere along the top. */
+    _near() {
+        const [x, y] = global.get_pointer(), {x: left, y: top, width} = this._monitor;
+        return this.pointed() || this._called && x >= left && x < left + width && y >= top && y < top + NEAR;
     }
 
     /**
@@ -289,7 +329,7 @@ export class Island {
     }
 
     _shrink() {
-        this._stay();
+        this._leaving.stop();
         this._grown = this._called = false;
         // The time is where one goes for its buttons; what goes on is told again afterwards.
         if (this._chosen === 'rest')
@@ -300,11 +340,5 @@ export class Island {
     _away(then) {
         this._shrink();
         then();
-    }
-
-    _stay() {
-        if (this._leaving)
-            GLib.source_remove(this._leaving);
-        this._leaving = 0;
     }
 }

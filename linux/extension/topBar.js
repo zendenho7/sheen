@@ -4,11 +4,11 @@
  * Its two menus, the calendar and the quick settings, open under the island while the bar is away.
  */
 import Clutter from 'gi://Clutter';
-import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {Linger} from './linger.js';
 
 /** How long it stays without the pointer, in milliseconds. */
-const LINGER = 500;
+const LINGER = 900;
 const MENUS = ['dateMenu', 'quickSettings'];
 
 export class TopBar {
@@ -18,6 +18,11 @@ export class TopBar {
         /** Where GNOME has each menu stand beside its button. */
         this._alignments = Object.fromEntries(MENUS.map(name => [name, Main.panel.statusArea[name].menu._arrowAlignment]));
         this._box = Main.layoutManager.panelBox;
+        this._leaving = new Linger(LINGER, () => {
+            const [x, y] = global.get_pointer(), {_box: box} = this;
+            return Main.panel.menuManager.activeMenu ||
+                x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height + 8;
+        }, () => this._leave());
         this._track(false);
         if (Main.layoutManager._startingUp)
             Main.layoutManager.connectObject('startup-complete', () => this._leave(true), this);
@@ -27,7 +32,7 @@ export class TopBar {
 
     destroy() {
         Main.layoutManager.disconnectObject(this);
-        this._stay();
+        this._leaving.stop();
         this._home();
         this._box.remove_all_transitions();
         this._box.set({translation_y: 0, scale_y: 1, opacity: 255});
@@ -42,21 +47,12 @@ export class TopBar {
         this._dates(0);
         this._box.set({scale_y: 1, opacity: 255});
         this._box.ease({translation_y: 0, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
-        this._stay();
-        this._leaving = GLib.timeout_add(GLib.PRIORITY_DEFAULT, LINGER, () => {
-            const [x, y] = global.get_pointer(), {_box: box} = this;
-            const on = x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height + 8;
-            if (on || Main.panel.menuManager.activeMenu)
-                return GLib.SOURCE_CONTINUE;
-            this._leaving = 0;
-            this._leave();
-            return GLib.SOURCE_REMOVE;
-        });
+        this._leaving.start();
     }
 
     /** To be called when `anchor` returns another actor. */
     anchorChanged() {
-        if (!this._leaving)
+        if (!this._leaving.waiting)
             this._aim();
     }
 
@@ -101,12 +97,6 @@ export class TopBar {
             button.menu.sourceActor = button;
             button.menu._arrowAlignment = this._alignments[name];
         }
-    }
-
-    _stay() {
-        if (this._leaving)
-            GLib.source_remove(this._leaving);
-        this._leaving = 0;
     }
 
     _dates(opacity) {
