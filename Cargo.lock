@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "sheen-compose"
-version = "0.6.0"
+version = "0.1.0"
 dependencies = [
  "sheen-motion",
  "sheen-shapes",
@@ -127,7 +127,7 @@ dependencies = [
 
 [[package]]
 name = "sheen-core"
-version = "0.6.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -137,11 +137,11 @@ dependencies = [
 
 [[package]]
 name = "sheen-motion"
-version = "0.6.0"
+version = "0.1.0"
 
 [[package]]
 name = "sheen-platform"
-version = "0.6.0"
+version = "0.1.0"
 dependencies = [
  "sheen-core",
  "windows",
@@ -151,14 +151,14 @@ dependencies = [
 
 [[package]]
 name = "sheen-shapes"
-version = "0.6.0"
+version = "0.1.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "sheen-shell"
-version = "0.6.0"
+version = "0.1.0"
 dependencies = [
  "serde_json",
  "sheen-compose",

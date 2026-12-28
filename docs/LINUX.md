@@ -1,6 +1,6 @@
-# Architecture
+# Sheen on Linux
 
-Sheen is one GNOME Shell extension. It runs inside the desktop's own process, so it does little,
+On Linux, Sheen is one GNOME Shell extension, in `linux/extension/`. It runs inside the desktop's own process, so it does little,
 waits for nothing, and leaves nothing behind when it is switched off.
 
 ## Code map
@@ -21,8 +21,8 @@ Each module uses only those below it.
 | `cover.js` | Downloading covers and keeping at most 60 of them, in `~/.cache/sheen/covers` |
 | `track.js` | Rules without a desktop: reading a song, times, repeat, a cover's colour |
 
-`tools/desktop` runs all of it in a desktop of its own, `tests/fakePlayer.js` stands in for Spotify
-there, and `tools/check` tests `track.js`.
+`linux/tools/desktop` runs all of it in a desktop of its own, `linux/tests/fakePlayer.js` stands in for Spotify
+there, and `linux/tools/check` tests `track.js`.
 
 ## What holds
 

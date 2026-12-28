@@ -202,15 +202,6 @@ impl App {
                 }
                 self.todos_changed();
             }
-            Act::Agent(id) => {
-                if self.st.toast.as_ref().is_some_and(|t| t.to == To::Thread(id.clone())) {
-                    self.st.toast = None;
-                    self.dirty |= topic::NOTES;
-                }
-                if let Some(link) = sheen_platform::agents::root().and_then(|r| sheen_platform::agents::link(&r, &id)) {
-                    self.act(Act::Url(link), at);
-                }
-            }
             Act::NoteOpen(id) => {
                 let note = self.st.notes.iter().find(|n| n.id == id).or(self.st.toast.as_ref().map(|t| &t.note)).cloned();
                 self.dismiss(id);
@@ -383,20 +374,6 @@ impl App {
                 }
                 self.st.autostart = crate::install::autostart();
                 self.dirty |= topic::VIEW;
-            }
-            Act::Claude(to) => {
-                let done = if to == Claude::Code { crate::install::claude_setup() } else { crate::install::claude_undo() };
-                match &done {
-                    Ok(()) if to == Claude::Code => self.say("Claude Code", tr("Connected. The limits appear after its next answer.")),
-                    Ok(()) => {}
-                    Err(e) => self.say(tr("That did not work"), e),
-                }
-                if done.is_ok() || to == Claude::Off {
-                    self.set(|c| c.ai.claude = to != Claude::Off);
-                }
-                self.after(Tick::Limits, 0);
-                self.st.claude_ready = crate::install::claude_ready();
-                self.dirty |= topic::VIEW | topic::LIMITS;
             }
             Act::LookForUpdate => self.look_for_update(),
             Act::Update => {

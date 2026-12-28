@@ -140,14 +140,6 @@ pub enum Session {
 /// A change to the settings.
 pub type Change = Rc<dyn Fn(&mut Config)>;
 
-/// Which programs of Claude tell its limits. Claude Code has to be connected; the app is read as well then.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Claude {
-    Off,
-    App,
-    Code,
-}
-
 /// What happens when something is clicked.
 #[derive(Clone)]
 pub enum Act {
@@ -191,8 +183,6 @@ pub enum Act {
     TodoDone(usize),
     TodoDelete(usize),
     NoteOpen(u32),
-    /// Show a thread of T3 Code.
-    Agent(String),
     NoteDismiss(u32),
     NotesClear,
     CopyCode,
@@ -225,7 +215,6 @@ pub enum Act {
     Town(Town),
     Set(Change),
     Autostart(bool),
-    Claude(Claude),
     /// Ask for a new version now.
     LookForUpdate,
     Update,
@@ -278,8 +267,6 @@ pub struct Toast {
 pub enum To {
     /// Whoever sent it.
     Sender,
-    /// A thread of T3 Code.
-    Thread(String),
     Update,
 }
 
@@ -391,7 +378,7 @@ pub struct State {
     pub notes: Vec<os::notify::Note>,
     pub notes_denied: bool,
     pub toast: Option<Toast>,
-    /// The threads of T3 Code, once they are known.
+    /// Once they are known.
     pub agents: Option<Vec<Agent>>,
     pub code: Option<Code>,
     pub shot: Option<Shot>,
@@ -406,7 +393,8 @@ pub struct State {
     pub stash: Stash,
     pub screen: ScreenTime,
     pub accounts: Vec<Plan>,
-    pub found: crate::jobs::Found,
+    /// How many accounts each source of the settings had.
+    pub found: Vec<usize>,
     pub github: Vec<(Date, u8, u32)>,
     pub update: Update,
     pub wallpaper: Option<Rc<Bitmap>>,
@@ -432,7 +420,6 @@ pub struct State {
     pub monitor: isize,
     /// The main one of the screens with a bar.
     pub main: isize,
-    pub claude_ready: bool,
     pub autostart: bool,
 }
 
@@ -512,7 +499,6 @@ impl State {
             switch: vec![],
             monitor: 0,
             main: 0,
-            claude_ready: false,
             autostart: false,
         }
     }
@@ -618,10 +604,6 @@ impl State {
             Pill::Idle
         }
     }
-    /// T3 Code, if it is installed.
-    pub fn t3(&self) -> Option<&os::apps::App> {
-        self.apps.iter().find(|a| a.name.starts_with("T3 Code"))
-    }
     /// The agents that wait for the user, or else those at work, if that is of interest.
     pub fn busy_agents(&self) -> Vec<&Agent> {
         let all = || self.agents.iter().flatten();
@@ -634,7 +616,7 @@ impl State {
     }
     /// Does a program want the user?
     pub fn alert(&self, t: &Task) -> bool {
-        t.windows.iter().any(|w| self.attention.contains(w)) || !t.windows.is_empty() && self.t3().is_some_and(|a| a.id == t.id) && self.agents.iter().flatten().any(|a| a.phase.waits())
+        t.windows.iter().any(|w| self.attention.contains(w))
     }
     /// The first event starting within the hour, own ones included.
     fn next_event(&self) -> Option<(i64, &str)> {

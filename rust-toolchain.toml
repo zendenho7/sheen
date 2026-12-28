@@ -1,0 +1,6 @@
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+# On Linux, the Windows shell is checked and built with this target.
+targets = ["x86_64-pc-windows-gnu"]
+profile = "minimal"

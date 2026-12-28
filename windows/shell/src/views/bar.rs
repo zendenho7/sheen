@@ -117,14 +117,13 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
                     format!("{}: {}. {}", t.note.app, t.note.title, t.note.body),
                     match &t.to {
                         To::Sender => Act::NoteOpen(t.note.id),
-                        To::Thread(id) => Act::Agent(id.clone()),
                         To::Update => Act::Open(What::Update),
                     },
                 )
             }
             Pill::Agents => match st.busy_agents()[..] {
-                [a] => (format!("{}: {}", a.title, doing(a.phase)), Act::Agent(a.id.clone())),
-                _ => ("T3 Code".into(), st.t3().map_or(Act::Toggle(What::Home), |a| Act::App(a.id.clone()))),
+                [a] => (format!("{}: {}", a.title, doing(a.phase)), Act::Toggle(What::Home)),
+                _ => (tr("Agents").into(), Act::Toggle(What::Home)),
             },
             Pill::Shot => (tr("Screenshot").into(), Act::Open(What::Shot)),
             Pill::Code => (format!("{}: {}", tr("Copy"), st.code.as_ref()?.digits), Act::CopyCode),
@@ -567,10 +566,7 @@ fn pill(f: &mut Flow, st: &State) {
             let Some(a) = list.first() else { return };
             let waits = a.phase.waits();
             f.gap(11.0);
-            f.add(26.0, |ui, r| match st.t3() {
-                Some(a) => ui.picture(&IconRef::App(a.id.clone()), r.center(26.0, 26.0)),
-                None => ui.p.icon(g::CODE, r, 16.0, c.dim),
-            });
+            f.add(26.0, |ui, r| ui.p.icon(g::CODE, r, 16.0, c.dim));
             f.gap(10.0);
             let n = list.len() as u64;
             let title = match n {

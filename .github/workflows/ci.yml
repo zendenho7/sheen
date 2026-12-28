@@ -19,7 +19,6 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - run: rustup update stable --no-self-update && rustup default stable && rustup component add rustfmt clippy
       - uses: actions/cache@v4
         with:
           path: |
@@ -35,10 +34,16 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - run: rustup update stable --no-self-update && rustup default stable
       - run: cargo build --release --locked -p sheen-shell
       - run: target\release\sheen.exe --version
       - uses: actions/upload-artifact@v4
         with:
           name: sheen-x64
           path: target/release/sheen.exe
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gjs
+      - run: linux/tools/check

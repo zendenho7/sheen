@@ -207,9 +207,9 @@ any rule here, and deletes the old wording.
 A GNOME Shell extension runs inside the desktop: a mistake in it can freeze or end the
 owner's session. So:
 
-- **Never try a change in the owner's desktop.** Run it in `tools/desktop`, which has a bus,
+- **Never try a change in the owner's desktop.** Run it in `linux/tools/desktop`, which has a bus,
   settings and files of its own, and read the log it prints: it must name nothing of ours.
-- **Never switch it on or off for the owner** (`tools/switch`, `gnome-extensions`): say how.
+- **Never switch it on or off for the owner** (`linux/tools/switch`, `gnome-extensions`): say how.
 - **Nothing slow or blocking in the extension:** no synchronous calls, no polling faster than
   once a second, and only while what it feeds is open.
 - **Drawings are looked at:** a change to what is shown is checked in dark and in light.

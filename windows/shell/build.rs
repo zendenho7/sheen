@@ -6,10 +6,10 @@ fn main() {
         .set_manifest_file("res/sheen.manifest")
         .set("ProductName", "Sheen")
         .set("FileDescription", "Sheen")
-        .set("CompanyName", "Sheen contributors")
+        .set("CompanyName", "Ho Shu Hng")
         .set("OriginalFilename", "sheen.exe")
         .set("InternalName", "sheen")
-        .set("LegalCopyright", "Sheen contributors, GPL-3.0");
+        .set("LegalCopyright", "Ho Shu Hng and Smooth contributors, GPL-3.0");
     if let Err(e) = r.compile() {
         // The program works without it, for those who build without the resource compiler.
         println!("cargo:warning=no icon: {e}");

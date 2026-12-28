@@ -3,11 +3,11 @@ resolver = "2"
 members = ["crates/*", "windows/*"]
 
 [workspace.package]
-version = "0.6.0"
+version = "0.1.0"
 edition = "2021"
 rust-version = "1.90"
 license = "GPL-3.0-only"
-authors = ["Sheen contributors"]
+authors = ["Ho Shu Hng", "Smooth contributors"]
 
 [workspace.dependencies]
 sheen-shapes = { path = "crates/shapes" }
