@@ -40,8 +40,8 @@ welcome-dialog-last-shown-version='99'
 [org/gnome/desktop/interface]
 color-scheme='$([ "$scheme" = dark ] && echo prefer-dark || echo prefer-light)'
 [org/gnome/desktop/background]
-picture-uri='file://${MURMUR_WALLPAPER:-/usr/share/backgrounds/ubuntu-wallpaper-d.png}'
-picture-uri-dark='file://${MURMUR_WALLPAPER:-/usr/share/backgrounds/ubuntu-wallpaper-d.png}'
+picture-uri='file://${SHEEN_WALLPAPER:-/usr/share/backgrounds/ubuntu-wallpaper-d.png}'
+picture-uri-dark='file://${SHEEN_WALLPAPER:-/usr/share/backgrounds/ubuntu-wallpaper-d.png}'
 INI
 export GSETTINGS_BACKEND=keyfile XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_SESSION_TYPE=wayland root script home
 export XDG_DATA_DIRS=/usr/local/share:/usr/share:/var/lib/snapd/desktop
