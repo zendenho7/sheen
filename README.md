@@ -4,7 +4,8 @@ A floating glass desktop for Ubuntu and Windows 11, for one who works with agent
 
 > **Status:** early. On Linux, the dock and its tiles for music, agents, limits, local models and modes are
 > built. The Windows shell is [Smooth](https://github.com/fursonek/smooth) 0.6.0 under a new name, without
-> its readers for T3 Code, Claude and Codex; it still has Smooth's look and icon, and none of these tiles.
+> its readers for T3 Code, Claude and Codex, and with agents and limits from Starling instead. It still has Smooth's look
+> and icon, and has not been run on Windows yet.
 
 ## On Ubuntu
 

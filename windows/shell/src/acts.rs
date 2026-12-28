@@ -11,6 +11,7 @@ use sheen_core::removal::Remove;
 use sheen_core::stash::StashKind;
 use sheen_core::store::{OwnEvent, Todo};
 use sheen_core::{quickadd, Rect};
+use sheen_helper::feed::Ask;
 use sheen_platform::{apps, audio, clipboard, media, net, notify, power, taskbar, tray, util, wallpaper, wins};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::RECT;
@@ -339,6 +340,7 @@ impl App {
                 self.st.screen_day = d.clamp(-59, 0);
                 self.dirty |= topic::VIEW | topic::SCREEN;
             }
+            Act::Ask(ask) => self.ask(ask),
             Act::Url(u) => {
                 self.expect();
                 self.close(false);
@@ -583,6 +585,12 @@ impl App {
                 } else if !from.is_empty() {
                     self.say(tr("There is no such file"), &from);
                 }
+            }
+            Field::Pair => {
+                // The code works once, so it has no use after this.
+                clear(self);
+                self.set_field(None);
+                self.ask(Ask::Pair { link: text });
             }
             Field::Name | Field::Font | Field::Github => self.set_field(None),
         }

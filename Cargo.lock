@@ -806,6 +806,7 @@ dependencies = [
  "serde_json",
  "sheen-compose",
  "sheen-core",
+ "sheen-helper",
  "sheen-motion",
  "sheen-platform",
  "windows",

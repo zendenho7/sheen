@@ -12,7 +12,7 @@ entirely different doors; what needs neither is shared.
 | `linux/extension` | The GNOME Shell extension |
 | `design/` | What both show: the wallpapers |
 
-The Linux dock runs `crates/helper` as a program beside it; the Windows shell will use it as a library. It uses no
+The Linux dock runs `crates/helper` as a program beside it; the Windows shell uses it as a library. It uses no
 other crate. Details: [Linux](LINUX.md), [Windows](WINDOWS.md).
 
 ## The helper

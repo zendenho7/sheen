@@ -12,6 +12,7 @@ use sheen_core::stash::{Sort, Stash};
 use sheen_core::store::{OwnEvent, ScreenTime, Todo};
 use sheen_core::tasks::Task;
 use sheen_core::usage::Plan;
+use sheen_helper::feed::{Ask, Link, Starling};
 use sheen_platform as os;
 use sheen_platform::image::Pixels;
 use std::cell::RefCell;
@@ -111,6 +112,8 @@ pub enum Field {
     Calendar,
     /// A file or address with limits.
     Limits,
+    /// A link or code to pair with Starling.
+    Pair,
     Name,
     Font,
     Filter,
@@ -219,6 +222,8 @@ pub enum Act {
     LookForUpdate,
     Update,
     ColorPicker,
+    /// Something for Starling to do.
+    Ask(Ask),
     Quit,
     RestartExplorer,
 }
@@ -268,6 +273,7 @@ pub enum To {
     /// Whoever sent it.
     Sender,
     Update,
+    Agents,
 }
 
 /// What is known about new versions.
@@ -380,6 +386,9 @@ pub struct State {
     pub toast: Option<Toast>,
     /// Once they are known.
     pub agents: Option<Vec<Agent>>,
+    /// The newest that Starling said, and the question the user has just answered.
+    pub starling: Starling,
+    pub answered: String,
     pub code: Option<Code>,
     pub shot: Option<Shot>,
     pub volume_until: Option<Instant>,
@@ -393,6 +402,8 @@ pub struct State {
     pub stash: Stash,
     pub screen: ScreenTime,
     pub accounts: Vec<Plan>,
+    /// Those of them that come from the sources in the settings; the rest is Starling's.
+    pub own_accounts: Vec<Plan>,
     /// How many accounts each source of the settings had.
     pub found: Vec<usize>,
     pub github: Vec<(Date, u8, u32)>,
@@ -441,6 +452,8 @@ impl State {
             active: 0,
             attention: Default::default(),
             agents: None,
+            starling: Default::default(),
+            answered: String::new(),
             tasks: vec![],
             order: vec![],
             taskbar_pins: vec![],
@@ -478,6 +491,7 @@ impl State {
             stash: Default::default(),
             screen: Default::default(),
             accounts: vec![],
+            own_accounts: vec![],
             found: Default::default(),
             github: vec![],
             update: Update::default(),
@@ -606,7 +620,8 @@ impl State {
     }
     /// The agents that wait for the user, or else those at work, if that is of interest.
     pub fn busy_agents(&self) -> Vec<&Agent> {
-        let all = || self.agents.iter().flatten();
+        // Without a connection nobody knows whether it still is so.
+        let all = || self.agents.iter().flatten().filter(|_| self.starling.link == Link::Up);
         let waiting: Vec<_> = all().filter(|a| a.phase.waits()).collect();
         if waiting.is_empty() && self.cfg.alerts.agents == Agents::All {
             all().filter(|a| a.phase == Phase::Working).collect()

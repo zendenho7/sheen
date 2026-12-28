@@ -118,12 +118,13 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
                     match &t.to {
                         To::Sender => Act::NoteOpen(t.note.id),
                         To::Update => Act::Open(What::Update),
+                        To::Agents => Act::Open(What::Widget(Island::Agents)),
                     },
                 )
             }
             Pill::Agents => match st.busy_agents()[..] {
-                [a] => (format!("{}: {}", a.title, doing(a.phase)), Act::Toggle(What::Home)),
-                _ => (tr("Agents").into(), Act::Toggle(What::Home)),
+                [a] => (format!("{}: {}", a.title, doing(a.phase)), Act::Toggle(What::Widget(Island::Agents))),
+                _ => (tr("Agents").into(), Act::Toggle(What::Widget(Island::Agents))),
             },
             Pill::Shot => (tr("Screenshot").into(), Act::Open(What::Shot)),
             Pill::Code => (format!("{}: {}", tr("Copy"), st.code.as_ref()?.digits), Act::CopyCode),
@@ -134,6 +135,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::Cpu => w("Processor"),
         Island::Disk => w("Disks"),
         Island::Network => w("Network"),
+        Island::Agents => w("Agents"),
         Island::Ai => w("AI limits"),
         Island::Github => w("GitHub"),
         Island::ScreenTime => w("Screen time"),
@@ -370,6 +372,12 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 f.sized(&speed(v), "88.8 MB/s", 12.5, 400, c.text);
                 f.gap(if glyph == '↓' { 8.0 } else { 0.0 });
             }
+        }
+        Island::Agents => {
+            let (words, col) = super::agents::words(st);
+            f.icon(g::CODE, 15.0, col);
+            f.gap(7.0);
+            f.text(&words, 12.5, if col == c.dim { 400 } else { 600 }, col);
         }
         Island::Ai => {
             let mut any = false;

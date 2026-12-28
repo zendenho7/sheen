@@ -99,6 +99,7 @@ pub enum Island {
     Cpu,
     Disk,
     Network,
+    Agents,
     Ai,
     Github,
     ScreenTime,
@@ -116,6 +117,7 @@ impl Island {
         Island::Cpu,
         Island::Disk,
         Island::Network,
+        Island::Agents,
         Island::Ai,
         Island::Github,
         Island::ScreenTime,
@@ -335,7 +337,7 @@ impl Default for Bar {
         use Island::*;
         Self {
             edge: Edge::Bottom,
-            order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Ai],
+            order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Island::Agents, Ai],
             all_screens: true,
             apps_on: AppsOn::Everywhere,
             floating_panels: false,
@@ -371,7 +373,7 @@ impl Default for SearchCfg {
 }
 impl Default for Alerts {
     fn default() -> Self {
-        Self { do_not_disturb: false, in_pill: true, codes: true, seconds: 6, agents: Agents::Off, shots: true, muted: vec![] }
+        Self { do_not_disturb: false, in_pill: true, codes: true, seconds: 6, agents: Agents::Needed, shots: true, muted: vec![] }
     }
 }
 impl Default for Games {

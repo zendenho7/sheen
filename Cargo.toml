@@ -12,6 +12,7 @@ authors = ["Ho Shu Hng", "Smooth contributors"]
 [workspace.dependencies]
 sheen-shapes = { path = "crates/shapes" }
 sheen-core = { path = "crates/core" }
+sheen-helper = { path = "crates/helper" }
 sheen-motion = { path = "crates/motion" }
 sheen-compose = { path = "windows/compose" }
 sheen-platform = { path = "windows/platform" }

@@ -55,6 +55,8 @@ pub enum Msg {
     Github(Vec<(Date, u8, u32)>),
     /// The accounts, and how many each source of the settings had.
     Limits(Vec<Plan>, Vec<usize>),
+    /// From Starling, or what went wrong when it was asked something.
+    Helper(sheen_helper::feed::News),
     Release(crate::update::Answer),
     /// How much of the new version is here, 0–1.
     Fetched(f32),

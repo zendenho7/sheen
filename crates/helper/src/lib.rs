@@ -111,10 +111,17 @@ pub(crate) fn program(name: &str) -> Option<PathBuf> {
     std::env::split_paths(&path).chain(own).map(|folder| folder.join(&name)).find(|p| p.is_file())
 }
 
+/// Windows would open a black window for a moment for each program of the command line.
+fn no_console(_command: &mut Command) {
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(_command, 0x0800_0000);
+}
+
 /// Starts a program that shows something to the person, and leaves it alone.
 pub(crate) fn launch(program: PathBuf, args: &[&str]) -> Result<(), String> {
     let mut command = Command::new(&program);
     command.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    no_console(&mut command);
     let mut child = command.spawn().map_err(|e| format!("{} could not be started: {e}.", program.display()))?;
     spawn("launched", move || drop(child.wait()));
     Ok(())
@@ -125,6 +132,7 @@ pub(crate) fn run(program: PathBuf, args: &[&str], within: Duration) -> Result<S
     let name = program.file_stem().unwrap_or_default().to_string_lossy().into_owned();
     let mut command = Command::new(program);
     command.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    no_console(&mut command);
     let mut child = command.spawn().map_err(|e| format!("{name} could not be started: {e}."))?;
     let start = Instant::now();
     while child.try_wait().map_err(|e| e.to_string())?.is_none() {

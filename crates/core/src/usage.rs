@@ -27,6 +27,8 @@ pub struct Plan {
     pub seen: i64,
     /// How often a limit can still be reset by hand.
     pub spare: u32,
+    /// Why it can't be used now, in a word or two. Empty when it can.
+    pub trouble: String,
 }
 
 /// Something worth telling.
@@ -167,7 +169,7 @@ pub fn own(json: &str, from: &str, seen: i64) -> Vec<Plan> {
         };
         let windows: Vec<_> = v.get("windows")?.as_array()?.iter().filter_map(one).collect();
         let seen = v.get("seen").and_then(moment).unwrap_or(seen);
-        (!windows.is_empty()).then(|| Plan { id: format!("{from}#{name}"), maker: name.clone(), name, windows, seen, spare: 0 })
+        (!windows.is_empty()).then(|| Plan { id: format!("{from}#{name}"), maker: name.clone(), name, windows, seen, spare: 0, trouble: String::new() })
     };
     list.iter().filter_map(plan).collect()
 }

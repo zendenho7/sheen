@@ -84,6 +84,14 @@ pub struct Question {
     pub cut: bool,
 }
 
+impl Question {
+    /// Whether it can be allowed right in the dock: only when a person can read all of it there.
+    /// The GNOME extension has the same rule in `figures.js`.
+    pub fn can_allow(&self) -> bool {
+        self.yes_or_no && !self.cut && self.text.chars().count() <= 600 && self.text.lines().count() <= 12
+    }
+}
+
 /// What is left of one account.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Account {
@@ -217,5 +225,18 @@ impl Ask {
             Self::Serve { .. } => "serve",
             Self::Mode { .. } => "mode",
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_what_can_be_read_in_full_is_allowed_in_the_dock() {
+        let ask = |text: &str, yes_or_no, cut| Question { request: "r".into(), generation: 1, text: text.into(), yes_or_no, cut }.can_allow();
+        assert!(ask("cargo test", true, false) && ask(&"é".repeat(600), true, false));
+        assert!(!ask("Which one?", false, false) && !ask("cargo test", true, true));
+        assert!(!ask(&"a".repeat(601), true, false) && !ask(&"a\n".repeat(13), true, false));
     }
 }

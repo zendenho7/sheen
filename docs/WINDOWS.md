@@ -212,10 +212,19 @@ The parser accepts any bytes without panicking.
 
 ## Limits and faces
 
-Plan limits come from the files and addresses named in the settings, in the format that `core/usage.rs` reads. An account told of twice is one
-account, with the newer numbers. Numbers, bars and rings say what is left, unless the settings ask for what is used.
+Plan limits come from Starling, and from the files and addresses named in the settings, in the format that `core/usage.rs` reads. An account told of
+twice is one account, with the newer numbers. Numbers, bars and rings say what is left, unless the settings ask for what is used.
 
-The pill can tell what agents are doing (`core/agents.rs`). Nothing feeds it yet.
+## Agents
+
+`shell/agents.rs` runs the [helper](ARCHITECTURE.md#the-helper) as a library and turns what Starling says into the terms of this shell. The island and
+its panel are `views/agents.rs`; the pill tells what is new (`core/agents.rs`). What holds on Linux holds here:
+
+- Only a question that can be read in full in the panel can be allowed there (`Question::can_allow`).
+- A press within 0.4 seconds of a change among the questions does not count, and a question is answered once.
+- The key for Starling is `starling.json` in the data folder.
+
+There is no tile for Perch or Roost: both look after the computer they run on, and that is not the Windows one.
 
 Windows gives other programs the words of a notification but not its picture. That is in the original text, which Windows keeps in
 `wpndatabase.db`; it is opened read-only, with the SQLite that comes with Windows, and only when there is a new notification. That there is one shows in the size and
@@ -269,6 +278,7 @@ In `%LOCALAPPDATA%\Sheen` (or the folder in `SHEEN_HOME`):
 | `todos.json`, `events.json`, `stash.json`, `screen.json` | your data |
 | `stash` | the pictures that were copied |
 | `taskbar.txt` | there only while the taskbar is hidden |
+| `starling.json` | the key this dock has for Starling; pairing again makes a new one |
 | `timer.json` | there only during an update: the timer that was running |
 | `update.json` | which version ran last, and which one you have been told about |
 | `crash.txt` | the last panic, if there was one; it is not sent anywhere |
@@ -279,7 +289,7 @@ Every file is written next to the old one and then swapped in, so a power cut le
 
 - `sheen --try` starts beside the taskbar and takes no keys.
 - `sheen --render <view> out.png [light] [pl|ru] [scale=1.5] [wall=picture.jpg]` paints one view with made-up data and no window: `bar`, `home`,
-  `month`, `notes`, `start`, `search`, `clips`, `clips-pictures`, `shot`, `quick`, `wifi`, `sound`, `weather`, `switcher`, `settings-look`, `widget-ai`, `pill-timer`, `update`, `updating`…
+  `month`, `notes`, `start`, `search`, `clips`, `clips-pictures`, `shot`, `quick`, `wifi`, `sound`, `weather`, `switcher`, `settings-look`, `widget-ai`, `agents`, `agents-unpaired`, `pill-timer`, `update`, `updating`…
 - `sheen --render layers <folder> <view>…` takes views apart: the content without the glass, icons on their own, and `layers.json` with where it all goes.
   Views can have a value there, such as `pill-volume:0.4` or `search:timer 10`.
 - `SHEEN_HOME` is the data folder. Two copies with different folders can run at once.

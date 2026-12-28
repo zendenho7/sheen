@@ -129,6 +129,8 @@ pub struct Services {
     pub stats: Sender<StatsAsk>,
     pub clips: Sender<()>,
     pub loader: Loader,
+    /// The connection to Starling.
+    pub helper: sheen_helper::Helper,
 }
 impl Services {
     pub fn notes(&self, c: notify::Cmd) {
@@ -230,6 +232,7 @@ pub struct App {
     /// The pins the order of the apps was made for.
     pins_were: Vec<String>,
     quit: bool,
+    pub questions: crate::agents::Questions,
 }
 
 pub fn file(name: &str) -> PathBuf {
@@ -268,6 +271,7 @@ impl App {
             stats: jobs::stats(&link),
             clips: jobs::clips(&link),
             loader: Loader::new(&link),
+            helper: crate::agents::start(&link),
         };
         let mut a = App {
             gfx,
@@ -323,6 +327,7 @@ impl App {
             apps_at: None,
             apps_again: vec![],
             memory: store::load(&crate::update::memory_file()),
+            questions: Default::default(),
             pins_were: vec![],
             quit: false,
         };
@@ -1094,12 +1099,13 @@ impl App {
                 self.dirty |= topic::GITHUB;
             }
             Msg::Limits(accounts, found) => {
-                if st.accounts != accounts || st.found != found {
-                    (st.accounts, st.found) = (accounts, found);
-                    self.dirty |= topic::LIMITS;
+                if st.found != found {
+                    self.dirty |= topic::VIEW;
                 }
-                self.limits();
+                (st.own_accounts, st.found) = (accounts, found);
+                self.accounts();
             }
+            Msg::Helper(news) => self.helper(news),
             Msg::Release(a) => self.newest(a),
             Msg::Fetched(v) => {
                 if st.update.busy() {
@@ -1929,7 +1935,7 @@ impl App {
         }
     }
     /// Say when a limit is nearly used up, and when it is back.
-    fn limits(&mut self) {
+    pub fn limits(&mut self) {
         let now = util::now();
         let seats = usage::seats(&self.st.cfg.ai, &self.st.accounts);
         let mut news = vec![];

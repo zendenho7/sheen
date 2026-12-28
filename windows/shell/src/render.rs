@@ -19,6 +19,7 @@ use sheen_core::store::{OwnEvent, Todo};
 use sheen_core::tasks::Task;
 use sheen_core::usage::{Plan, Window};
 use sheen_core::{rect, Rect};
+use sheen_helper::feed::{self, Doing, Link, Question, Starling, Today};
 use sheen_platform as os;
 use sheen_platform::image::Pixels;
 use std::rc::Rc;
@@ -189,6 +190,11 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 _ => What::Quick(Quick::Tray),
             }
         }
+        "agents" => What::Widget(Island::Agents),
+        "agents-unpaired" => {
+            st.starling = Starling { link: Link::Unpaired, ..Default::default() };
+            What::Widget(Island::Agents)
+        }
         "wifi" | "wifi-refreshing" => {
             st.net.scanning = name == "wifi-refreshing";
             What::Quick(Quick::Wifi)
@@ -222,8 +228,8 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 let soon = Instant::now() + Duration::from_secs(60);
                 match mode {
                     "toast" => st.toast = st.notes.first().map(|n| Toast { note: n.clone(), until: soon, to: To::Sender }),
-                    "agent" => st.agents = Some(vec![agent("Dark theme for the settings", Phase::Question)]),
-                    "agents" => st.agents = Some(vec![agent("Dark theme for the settings", Phase::Working), agent("Release notes", Phase::Working)]),
+                    "agent" => (st.starling.link, st.agents) = (Link::Up, Some(vec![agent("Dark theme for the settings", Phase::Question)])),
+                    "agents" => (st.starling.link, st.agents) = (Link::Up, Some(vec![agent("Dark theme for the settings", Phase::Working), agent("Release notes", Phase::Working)])),
                     "code" => {}
                     "volume" => st.volume_until = Some(soon),
                     "timer" => st.timer = Some(Timer { total: 1500, ends: Instant::now() + Duration::from_secs(1112), paused: None, focus: true }),
@@ -489,7 +495,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
 fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     let mut cfg = Config::default();
     cfg.general.name = "Ada".into();
-    cfg.bar.order = vec![Island::Wallpaper, Island::Github, Island::Cpu, Island::Memory, Island::Status, Island::Pill, Island::Apps, Island::Ai, Island::Disk, Island::ShowDesktop];
+    cfg.bar.order = vec![Island::Wallpaper, Island::Github, Island::Cpu, Island::Memory, Island::Status, Island::Pill, Island::Apps, Island::Agents, Island::Ai, Island::Disk, Island::ShowDesktop];
     cfg.weather.town = Some(Town { name: "Kraków".into(), region: "Małopolskie, Polska".into(), lat: 50.0, lon: 20.0 });
     cfg.feeds.github = "ada".into();
     cfg.bar.hidden_apps = vec!["Hidden".into()];
@@ -660,7 +666,7 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         days: (0..7).map(|i| (day.add(i), 6.0 + i as f32, 15.0 + (i % 3) as f32 * 2.0, [Sky::Partly, Sky::Rain, Sky::Clear][i as usize % 3])).collect(),
     });
     let win = |label: &str, used, left, length| Window { label: label.into(), used, resets_at: utc + left, length };
-    let plan = |id: &str, name: &str, maker: &str, windows, ago| Plan { id: id.into(), name: name.into(), maker: maker.into(), windows, seen: utc - ago, spare: 0 };
+    let plan = |id: &str, name: &str, maker: &str, windows, ago| Plan { id: id.into(), name: name.into(), maker: maker.into(), windows, seen: utc - ago, spare: 0, trouble: String::new() };
     st.accounts = vec![
         plan("claude", "Claude", "Claude", vec![win("", 58.0, 7200, 18000), win("", 34.0, 4 * 86400, 7 * 86400)], 0),
         plan("codex", "Codex", "Codex", vec![win("", 81.0, 9000, 18000), win("", 61.0, 2 * 86400, 7 * 86400)], 4000),
@@ -674,5 +680,30 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     st.recent = vec![("notepad.exe".into(), r"C:\Windows\notepad.exe".into()), ("win.ini".into(), r"C:\Windows\win.ini".into())];
     st.wallpapers = os::wallpaper::choices(12);
     st.towns = vec![];
+    let ask = |text: &str, yes_or_no, cut| Some(Question { request: text.into(), generation: 1, text: text.into(), yes_or_no, cut });
+    let agent = |title: &str, project: &str, doing, ago: i64, note: &str, question| feed::Agent {
+        id: title.into(),
+        title: title.into(),
+        project: project.into(),
+        doing,
+        since: Some((utc - ago) * 1000),
+        note: note.into(),
+        question,
+    };
+    st.starling = Starling {
+        link: Link::Up,
+        machine: "Lighthouse".into(),
+        agents: vec![
+            agent("Dark theme for the settings", "notes", Doing::Asking, 180, "", ask("npm install --save-dev sass@1.89", true, false)),
+            agent("Tide tables", "harbour", Doing::Asking, 60, "", ask("Which port should be shown first?", false, false)),
+            agent("Release notes", "notes", Doing::Working, 700, "cargo test --workspace", None),
+            agent("Smaller pictures", "website", Doing::Done, 5400, "All pictures are WebP now, about a third of the size.", None),
+        ],
+        asking: 2,
+        working: 1,
+        done: 1,
+        limits: vec![],
+        today: Some(Today { requests: 1284, dollars: Some(51.34), tokens: Some(48_200_000), hours: vec![], models: vec![] }),
+    };
     st
 }

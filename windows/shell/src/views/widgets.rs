@@ -30,7 +30,9 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Memory | Island::Cpu => (340.0, PAD * 2.0 + 30.0 + 92.0 + 34.0 + TOP as f32 * 38.0),
             Island::Network => (340.0, PAD * 2.0 + 30.0 + 150.0 + 66.0),
             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
-            Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) - 10.0 }).min(max).min(620.0)),
+            Island::Ai => {
+                (404.0, (PAD * 2.0 + 34.0 + st.starling.today.as_ref().map_or(0.0, |_| TODAY) + if plans(st).next().is_none() { 210.0 } else { plans_height(st) - 10.0 }).min(max).min(620.0))
+            }
             Island::Github => (400.0, 260.0),
             Island::ScreenTime => (350.0, PAD * 2.0 + 40.0 + 60.0 + 118.0 + 8.0 + 6.0 * 38.0),
             Island::Wallpaper => (440.0, 460.0f32.min(max)),
@@ -269,6 +271,9 @@ const LIMIT: f32 = 44.0;
 const LINE: f32 = 20.0;
 /// The worst that is about to happen to an account.
 fn trouble(p: &Plan, now: i64) -> Option<String> {
+    if !p.trouble.is_empty() {
+        return Some(p.trouble.clone());
+    }
     let soon = p.windows.iter().filter(|w| w.used < 99.5).filter_map(|w| Some((w.runs_out(now)?, w)));
     soon.min_by_key(|s| s.0).map(|(s, w)| format!("{}: {}", window_name(w), tr("at this pace runs out in {}").replace("{}", &span(s))))
 }
@@ -289,6 +294,9 @@ fn limits(ui: &mut Ui, mut a: Rect) {
     title(ui, &mut a, tr("AI limits"), "");
     ui.icon_button(gear, g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::Ai)));
     a.cut_top(4.0);
+    if st.starling.today.is_some() {
+        today(ui, a.cut_top(TODAY));
+    }
     if plans(st).next().is_none() {
         let foot = a.cut_bottom(36.0);
         ui.empty(a, g::BOLT, tr("No numbers yet"), tr("Choose where they should come from"));
@@ -296,6 +304,30 @@ fn limits(ui: &mut Ui, mut a: Rect) {
         return;
     }
     ui.out.body = Some((a, plans_height(st)));
+}
+/// The strip with what went through Starling's proxy today.
+const TODAY: f32 = 68.0;
+fn today(ui: &mut Ui, r: Rect) {
+    let Some(t) = &ui.st.starling.today else { return };
+    let none = || "–".to_string();
+    let all = [(tr("Tokens"), t.tokens.map_or_else(none, short)), (tr("Requests"), short(t.requests)), (tr("At list prices"), t.dollars.map_or_else(none, |d| format!("${d:.2}")))];
+    for (r, (l, v)) in rect(r.x, r.y, r.w, r.h - 12.0).columns(3, 8.0).into_iter().zip(all) {
+        ui.card(r);
+        ui.text(&v, rect(r.x + 13.0, r.y + 7.0, r.w - 20.0, 24.0), 18.0, 600, ui.c.text);
+        ui.text(l, rect(r.x + 13.0, r.y + 31.0, r.w - 20.0, 16.0), 11.5, 400, ui.c.dim);
+    }
+}
+/// `987`, `12.3K`, `4.6M`.
+fn short(n: u64) -> String {
+    let n = n as f64;
+    let (v, unit) = match n {
+        n if n >= 999.95e6 => (n / 1e9, "B"),
+        n if n >= 999.95e3 => (n / 1e6, "M"),
+        n if n >= 1e3 => (n / 1e3, "K"),
+        _ => return format!("{n:.0}"),
+    };
+    let s = format!("{v:.1}");
+    format!("{}{unit}", if sheen_core::i18n::decimal_comma() { s.replace('.', ",") } else { s })
 }
 fn plan(ui: &mut Ui, r: Rect, p: &Plan) {
     let (st, c, now) = (ui.st, ui.c, utc(ui.st));
