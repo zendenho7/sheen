@@ -75,10 +75,10 @@ export class Previews {
         this.close(!!this._panel);
         if (!windows.length || icon.menuOpen || Main.overview.visible)
             return;
-        const {name, tint, rim} = paletteNow();
-        const panel = new St.Widget({style_class: `sheen-panel sheen-previews ${name}`, reactive: true, layout_manager: new Clutter.BinLayout(), opacity: 0});
+        const palette = paletteNow();
+        const panel = new St.Widget({style_class: `sheen-panel sheen-previews ${palette.name}`, reactive: true, layout_manager: new Clutter.BinLayout(), opacity: 0});
         const glass = new Glass({radius: RADIUS, monitor: this._monitor});
-        glass.colour([...tint.slice(0, 3), 0.9], rim);
+        glass.colour(palette);
         const line = row('sheen-previews-row', ...windows.map(window => this._cell(icon, window)).filter(Boolean));
         [new St.Widget({style_class: 'sheen-shade previews', x_expand: true, y_expand: true}), glass, line].forEach(part => panel.add_child(part));
         this._ground.add_child(panel);

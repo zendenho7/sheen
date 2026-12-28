@@ -49,7 +49,8 @@ Each module uses only those below it.
 | `figures.js` | Rules without a desktop: short numbers, which limit counts, what can be allowed here |
 | `popup.js` | One open panel: its place, how it opens, what closes it |
 | `appIcon.js` | One app: its picture, its dot, its clicks and menu |
-| `glass.js` | The blurred, tinted material and its shader |
+| `glass.js` | The one material: a lens over what lies behind, and its shader |
+| `ink.js` | The island and its bubble, drawn as one fluid |
 | `palette.js` | The tint for dark and for light. Other colours are in `stylesheet.css` |
 | `accent.js`, `pace.js` | Another accent than teal, and how lively things move |
 | `opening.js` | Opening an address, a file or a page of Ubuntu's settings |
@@ -85,6 +86,11 @@ kept in `~/.local/state/sheen/runs.json` under a fingerprint of the command, bec
 
 ## What holds
 
+- **Glass is a thick lens** (`glass.js`): flat in the middle, round at the edge. The rim looks further in, blue more than red, and takes
+  the light from the top left and from the pointer. The colours behind stay as they are; only what is too bright for white words is
+  dimmed, or too dark for black ones lit, so a panel can be read over anything.
+- **The island and its bubble are one fluid** (`ink.js`): where they come close they run together. It copies nothing from behind and
+  is drawn again only when one of them moves.
 - **Glass takes the size it is given.** It holds the whole wallpaper, and would ask for that size.
 - **Glass lines up with where it rests,** not with where it is on the screen: a panel is smaller
   while it opens.

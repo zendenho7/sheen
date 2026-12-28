@@ -14,7 +14,6 @@ import {paletteNow} from './palette.js';
 
 const GAP = 14;
 const RADIUS = 28;
-const THICK = 0.9;
 
 export class Popup {
     /**
@@ -78,10 +77,9 @@ export class Popup {
         });
         const glass = new Glass({radius: RADIUS, monitor});
         const dress = () => {
-            const {tint, rim, name} = paletteNow();
-            panel.style_class = `sheen-panel ${name}`;
-            // Much text to read: over a white window, and dark on light over a dark wallpaper.
-            glass.colour(stands === 'above' && name !== 'sheen-light' ? tint : [...tint.slice(0, 3), THICK], rim);
+            const palette = paletteNow();
+            panel.style_class = `sheen-panel ${palette.name}`;
+            glass.colour(palette);
         };
         dress();
         St.Settings.get().connectObject('notify::color-scheme', dress, overlay);

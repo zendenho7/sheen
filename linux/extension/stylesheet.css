@@ -150,15 +150,15 @@
 .sheen-mode:checked, .sheen-light .sheen-mode:checked { background-color: #6fdcc8; color: #06241f; }
 .sheen-mode:waiting { opacity: 140; }
 
-/* The island: dark on every wallpaper, so it reads the same over a white window and a black one. */
-.sheen-isle, .sheen-isle:hover, .sheen-isle:focus, .sheen-isle:active { padding: 0; border: none; border-radius: 28px; background-color: rgba(13, 15, 23, 0.95); color: #ffffff; box-shadow: 0 3px 14px 0 rgba(0, 0, 8, 0.32); }
+/* The island: dark on every wallpaper, so it reads the same over a white window and a black one. `ink.js` draws it, in this colour. */
+.sheen-isle, .sheen-isle:hover, .sheen-isle:focus, .sheen-isle:active { padding: 0; border: none; border-radius: 28px; background-color: transparent; -sheen-ink: rgba(13, 15, 23, 0.95); color: #ffffff; }
 .sheen-isle:focus { box-shadow: inset 0 0 0 2px #6fdcc8; }
-.sheen-isle.thin { border-radius: 3px; background-color: rgba(120, 128, 146, 0.75); box-shadow: none; }
-.sheen-isle.thin.ask, .sheen-isle.thin.meet { background-color: #ffb454; }
-.sheen-isle.thin.use { background-color: #ff5f57; }
-.sheen-isle.thin.timer, .sheen-isle.thin.run, .sheen-isle.thin.working { background-color: #6fdcc8; }
-.sheen-beside, .sheen-beside:hover, .sheen-beside:focus { width: 36px; height: 36px; padding: 0; border: none; border-radius: 18px; background-color: rgba(13, 15, 23, 0.95); box-shadow: 0 3px 14px 0 rgba(0, 0, 8, 0.32); }
-.sheen-beside:hover { background-color: rgba(44, 48, 64, 0.97); }
+.sheen-isle.thin { border-radius: 3px; -sheen-ink: rgba(120, 128, 146, 0.75); }
+.sheen-isle.thin.ask, .sheen-isle.thin.meet { -sheen-ink: #ffb454; }
+.sheen-isle.thin.use { -sheen-ink: #ff5f57; }
+.sheen-isle.thin.timer, .sheen-isle.thin.run, .sheen-isle.thin.working { -sheen-ink: #6fdcc8; }
+.sheen-beside, .sheen-beside:hover, .sheen-beside:focus { width: 36px; height: 36px; padding: 0; border: none; border-radius: 18px; background-color: transparent; }
+.sheen-beside:hover { background-color: rgba(255, 255, 255, 0.12); }
 .sheen-beside:focus { box-shadow: inset 0 0 0 2px #6fdcc8; }
 .sheen-isle-row { height: 36px; padding: 0 16px; spacing: 9px; }
 .sheen-isle-row.tall { height: 58px; padding: 0 14px 0 16px; spacing: 12px; }

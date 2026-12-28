@@ -13,10 +13,11 @@ import {clipsPanel} from './clips.js';
 import {Covered} from './covered.js';
 import {Edge} from './edge.js';
 import {TABS, grows, makeBeside, makeFace} from './faces.js';
+import {Ink} from './ink.js';
 import {Linger} from './linger.js';
 import {choices, inOrder, pick, shrinks} from './moments.js';
 import {openAddress} from './opening.js';
-import {takes} from './pace.js';
+import {arrives, takes} from './pace.js';
 import {row} from './parts.js';
 import {Popup} from './popup.js';
 import {QuickPanel} from './quick.js';
@@ -29,6 +30,11 @@ const LINE = {width: 130, height: 5, y: 3};
 /** The place that has to be free of windows for the island to stay whole. */
 const ROOM = {width: 260, height: FROM_EDGE + HEIGHT};
 const GAP = 7;
+/** How round the island is at most, and how big the bubble beside it. */
+const ROUND = 28;
+const BUBBLE = 36;
+/** From how far, in pixels, the two run together like drops. */
+const RUNS = 20;
 /** Where the shelf stands, from the top of the screen. Its window has a clear edge of its own. */
 const BELOW = FROM_EDGE + HEIGHT;
 /** These never change once they are told, so another one gets a face of its own. All other faces are refreshed. */
@@ -204,9 +210,13 @@ export class Island {
         // Once it was called, a press at the very edge above it counts too: the pointer is there already.
         this._above = new St.Button({style_class: 'sheen-above', height: FROM_EDGE, visible: false});
         this._above.connect('clicked', () => this._press());
-        [this.anchor, this._beside, this._body, this._above].forEach(part => this._ground.add_child(part));
+        this._ink = new Ink();
+        [this.anchor, this._ink, this._beside, this._body, this._above].forEach(part => this._ground.add_child(part));
         // It keeps to the middle while its width changes.
         this._body.connect('notify::width', () => this._place());
+        for (const [part, name] of [[this._body, 'height'], [this._body, 'y'], [this._beside, 'translation-x'], [this._beside, 'visible']])
+            part.connect(`notify::${name}`, () => this._pour());
+        this._body.connect('style-changed', () => this._pour());
         this._ground.set_position(this._monitor.x, this._monitor.y);
         Main.layoutManager.addChrome(this._ground, {trackFullscreen: true});
         [this._body.width, this._body.height] = [LINE.width, LINE.height];
@@ -217,6 +227,20 @@ export class Island {
         this._body.x = Math.round(middle - width / 2);
         this._beside.x = Math.round(middle + width / 2 + GAP);
         [this._above.x, this._above.width] = [this._body.x, width];
+        this._pour();
+    }
+
+    /** Draws the island and its bubble as they are at this moment. */
+    _pour() {
+        if (this._gone || !this._body.get_stage())
+            return;
+        const [found, ink] = this._body.get_theme_node().lookup_color('-sheen-ink', false);
+        const {x, y, width, height} = this._body, beside = this._beside;
+        // Inside the island the bubble is no drop yet: it would only make a hump.
+        const out = beside.x + beside.translation_x + BUBBLE - x - width, runs = RUNS * Math.max(0.01, Math.min(1, out / BUBBLE * 1.6));
+        this._ink.pour({x, y, width, height, round: ROUND},
+            beside.visible ? {x: beside.x + beside.translation_x, y: FROM_EDGE, width: BUBBLE, height: BUBBLE, round: BUBBLE / 2} : null,
+            found ? [ink.red / 255, ink.green / 255, ink.blue / 255, ink.alpha / 255] : [0, 0, 0, 1], runs);
     }
 
     /** Shows what comes first now. */
@@ -312,12 +336,34 @@ export class Island {
             this._besideFace?.refresh();
             return;
         }
+        const beside = this._beside, was = this._besideKind;
         this._besideKind = kind;
-        this._beside.visible = !!kind;
-        this._besideFace = kind ? makeBeside(kind, this._now) : null;
-        this._beside.set_child(this._besideFace);
-        this._besideFace?.set({x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
-        this._beside.y = FROM_EDGE;
+        beside.y = FROM_EDGE;
+        beside.reactive = !!kind;
+        if (!kind) {
+            // It melts back into the island.
+            this._besideFace?.ease({opacity: 0, duration: takes(110), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            this._besideFace = null;
+            beside.ease({
+                translation_x: -BUBBLE - GAP, duration: takes(260), mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD,
+                onStopped: finished => {
+                    if (finished)
+                        beside.visible = false;
+                },
+            });
+        } else {
+            this._besideFace = makeBeside(kind, this._now);
+            this._besideFace.set({x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
+            beside.set_child(this._besideFace);
+            if (!was) {
+                if (!beside.visible)
+                    beside.translation_x = -BUBBLE - GAP;
+                beside.visible = true;
+                this._besideFace.opacity = 0;
+                this._besideFace.ease({opacity: 255, duration: takes(200), delay: takes(160), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+                beside.ease({translation_x: 0, duration: takes(460), mode: arrives()});
+            }
+        }
         this._beside.accessible_name = kind ? TABS[kind][1] : '';
     }
 

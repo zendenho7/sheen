@@ -5,6 +5,12 @@ those who use Sheen: what they will notice, in plain words.
 
 ## 0.1.1
 
+On Ubuntu:
+
+- The glass is a lens now: its edges bend what lies behind, split its colours and catch the light, also that of your pointer. More of
+  the desktop shines through, and what is on it stays easy to read.
+- A second thing on the island leaves it like a drop, and melts back when it is over.
+
 On Windows:
 
 - The icons in the dock grow under the pointer also where Windows has its animation effects off, as it often has in a remote

@@ -51,11 +51,11 @@ const Pictures = GObject.registerClass({
 }, class SheenPictures extends St.Widget {
     constructor(monitor) {
         super({style_class: 'sheen-panel', layout_manager: new Clutter.BinLayout(), reactive: true});
-        const {name, tint, rim} = paletteNow();
-        this.add_style_class_name(name);
+        const palette = paletteNow();
+        this.add_style_class_name(palette.name);
         this._monitor = monitor;
         const glass = new Glass({radius: RADIUS, monitor});
-        glass.colour([...tint.slice(0, 3), 0.9], rim);
+        glass.colour(palette);
         this._rows = column('sheen-switch-rows');
         this._typed = words('sheen-switch-typed');
         this._typed.x_align = Clutter.ActorAlign.CENTER;

@@ -180,14 +180,21 @@ export class Bar {
             name: 'sheenGround', reactive: true, track_hover: true, visible: false,
             layout_manager: new Clutter.FixedLayout(), width: this._monitor.width, height: FROM_EDGE,
         });
-        this._ground.connect('notify::hover', () => this._ground.hover ? this.show() : this._settle());
+        this._ground.connect('notify::hover', () => {
+            if (this._ground.hover) {
+                this.show();
+                return;
+            }
+            this._glass.shine(0, 0, 0);
+            this._settle();
+        });
         this._bar = new St.Widget({
             name: 'sheenDock', style_class: 'sheen-dock', reactive: true, height: HEIGHT,
             layout_manager: new Clutter.BinLayout(),
         });
         this._ground.add_child(this._bar);
         this._shade = new St.Widget({style_class: 'sheen-shade', x_expand: true, y_expand: true});
-        this._glass = new Glass({radius: RADIUS, monitor: this._monitor});
+        this._glass = new Glass({radius: RADIUS, monitor: this._monitor, kind: 'dock'});
         this._row = new St.BoxLayout({style_class: 'sheen-row', y_align: Clutter.ActorAlign.END});
         [this._shade, this._glass, this._row].forEach(part => this._bar.add_child(part));
 
@@ -224,6 +231,14 @@ export class Bar {
         }
         this._ground.set_position(this._monitor.x, this._monitor.y + this._monitor.height - FROM_EDGE);
 
+        this._bar.reactive = true;
+        this._bar.connect('captured-event', (_actor, event) => {
+            if (event.type() === Clutter.EventType.MOTION) {
+                const [x, y] = event.get_coords(), [left, top] = this._bar.get_transformed_position();
+                this._glass.shine(x - left, y - top, 0.6);
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
         this._apps.connect('captured-event', (_actor, event) => {
             if (event.type() === Clutter.EventType.MOTION) {
                 this._pointer = this._lastPointer = event.get_coords()[0];
@@ -244,13 +259,13 @@ export class Bar {
 
     /** Takes the colours of GNOME's dark or light setting. */
     dress() {
-        const {name, tint, rim} = paletteNow();
+        const palette = paletteNow();
         for (const part of [this._bar, this._name]) {
             part.remove_style_class_name('sheen-dark');
             part.remove_style_class_name('sheen-light');
-            part.add_style_class_name(name);
+            part.add_style_class_name(palette.name);
         }
-        this._glass.colour(tint, rim);
+        this._glass.colour(palette);
     }
 
     /** Shows the favourites, then what else runs. Icons that stay are kept, so nothing flickers. */
