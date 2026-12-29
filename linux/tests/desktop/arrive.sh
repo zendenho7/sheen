@@ -4,6 +4,8 @@ quietly() { js "$1; 1" >/dev/null; }
 quietly 'global.sheen = () => Main.extensionManager.lookup("sheen@zen.local").stateObj._dock; global.isle = () => global.sheen()._islands[0]; global.now = () => global.sheen()._now'
 picture() { [ -z "${PICTURES:-}" ] || shot "$PICTURES/$1.png" >/dev/null; }
 quietly 'global.sheen()._popup?.close(true)'
+# The Bluetooth is that of the real computer: headphones that connect meanwhile are no part of this.
+quietly 'global.now()._headphones.destroy()'
 quietly 'global.sheen()._feed.ask({ask: "agents", agents: []})'
 folder=$home/downloads file=$folder/qwen4-35b-q6.gguf
 : > "$file.crdownload"

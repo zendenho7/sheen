@@ -11,6 +11,6 @@ if gnome-shell --version 2>/dev/null | grep -q ' 50\.'; then
         head -1 "$test" | grep -q 'two screens' && screens=2 || screens=1
         said=$(SHEEN_SCREENS=$screens tools/desktop "$test" 2>/dev/null)
         grep '^ok\|^wrong' <<< "$said" || { echo "The desktop test $test said nothing." >&2; exit 1; }
-        ! grep '^wrong\|JS ERROR' <<< "$said" >&2
+        if grep '^wrong\|JS ERROR' <<< "$said" >&2; then exit 1; fi
     done
 fi
