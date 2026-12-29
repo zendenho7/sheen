@@ -53,8 +53,9 @@ pub fn watch(pid: u32) {
     if (code == PANIC || code >= 0xC000_0000) && lived > 60 {
         if let Ok(exe) = std::env::current_exe() {
             let _ = Command::new(exe).spawn();
+            // It looks after the taskbar itself, once it runs. If it never does, that is still up to us.
+            std::thread::sleep(second * 5);
         }
-        return;
     }
     // Explorer itself may be down, or just starting. Wait until there is a taskbar to give back,
     // unless another copy has taken over.
@@ -63,6 +64,10 @@ pub fn watch(pid: u32) {
             break;
         }
         std::thread::sleep(second);
+        // A copy that has started in this second may have hidden it for itself.
+        if running() {
+            break;
+        }
         taskbar::restore();
         if !taskbar::hidden() {
             std::thread::sleep(second * 2);

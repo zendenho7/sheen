@@ -173,6 +173,10 @@ pub fn give_back(time: Duration) {
         finish(time);
     }
 }
+/// Whether the taskbar stands as `state` says. Setting it reports success in any case, also when Explorer hangs.
+fn stands(state: u32) -> bool {
+    explorer_bars().first().is_some_and(|h| unsafe { SHAppBarMessage(ABM_GETSTATE, &mut data(*h)) } as u32 & ABS_AUTOHIDE == state & ABS_AUTOHIDE)
+}
 /// Put everything back. Safe to call at any time, from any process, but it waits for Explorer.
 pub fn restore() {
     let Ok(t) = std::fs::read_to_string(note()) else { return };
@@ -190,9 +194,12 @@ pub fn restore() {
         }
     };
     show();
-    set_state(t.trim().parse().unwrap_or(ABS_ALWAYSONTOP));
-    // Not before Explorer has answered. If it never does, there still is something for the guard to go by.
-    let _ = std::fs::remove_file(note());
+    let state = t.trim().parse().unwrap_or(ABS_ALWAYSONTOP);
+    set_state(state);
+    // Not before Explorer has done it. If it never does, there still is something for the guard to go by.
+    if stands(state) {
+        let _ = std::fs::remove_file(note());
+    }
     // Another copy that is still running may have hidden it in the meantime.
     show();
 }
