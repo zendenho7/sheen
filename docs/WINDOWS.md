@@ -199,6 +199,15 @@ With `bar.island` on, and the bar at the bottom, the pill is an island of its ow
 
 With `bar.island` off, everything is as in Smooth, and as described below.
 
+## Bluetooth
+
+Windows has no call that connects a paired device. For what plays or records sound, `platform/bluetooth.rs` does what Windows' own *Connect* button does: it
+asks the device's audio drivers to try once (`KSPROPERTY_ONESHOT_RECONNECT`, and `…_DISCONNECT` to let go). A driver is matched to its device by the container
+id Windows gives both. The row says *Connecting…* until the device is there, or *Could not connect* after about 13 seconds.
+
+A mouse, a keyboard or a controller connects by itself when it is switched on or touched. No program can do that for it, so a press on one opens the
+settings of Windows.
+
 ## Long commands
 
 `sheen run <command>` runs it with `cmd`, exactly as it was typed, and writes its beginning and end into a small file in `runs`

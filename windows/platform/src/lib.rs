@@ -5,6 +5,7 @@
 pub mod apps;
 pub mod audio;
 pub mod banners;
+pub mod bluetooth;
 pub mod clipboard;
 pub mod downloads;
 pub mod files;

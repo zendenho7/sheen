@@ -3,6 +3,11 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Sheen: what they will notice, in plain words.
 
+## 0.1.4
+
+- On Windows 11: press a paired headset or speaker under Bluetooth to connect it, and press it again to let it go. A mouse, a keyboard or
+  a controller connects by itself, and pressing one opens the Bluetooth settings of Windows.
+
 ## 0.1.3
 
 On Ubuntu and on Windows 11:

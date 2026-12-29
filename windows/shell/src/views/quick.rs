@@ -4,6 +4,7 @@ use crate::state::*;
 use crate::ui::*;
 use sheen_core::i18n::tr;
 use sheen_core::{rect, Rect};
+use sheen_platform::bluetooth::Bluetooth;
 use sheen_platform::power::Mode;
 use std::rc::Rc;
 
@@ -362,6 +363,31 @@ fn choice(ui: &mut Ui, r: Rect, label: &str, on: bool, act: Act) {
     ui.spot(r, label, 12.0, act).role = Role::Radio(on);
 }
 
+/// What a press on a Bluetooth device does: sound is connected or let go from here. The rest connects by itself, and
+/// how it stands is in the settings of Windows.
+fn pressed(d: &Bluetooth) -> Act {
+    match d.audio {
+        true => Act::Link(d.id, !d.connected),
+        false => Act::Url("ms-settings:bluetooth".into()),
+    }
+}
+/// The line under its name.
+fn device_state(d: &Bluetooth, busy: Option<u128>, missed: Option<u128>) -> &'static str {
+    match d.connected {
+        on if d.audio && busy == Some(d.id) => {
+            if on {
+                "Disconnecting…"
+            } else {
+                "Connecting…"
+            }
+        }
+        _ if d.audio && missed == Some(d.id) => "Could not connect",
+        true => "Connected",
+        false if d.audio => "Paired",
+        false => "Connects by itself",
+    }
+}
+
 pub fn body(ui: &mut Ui, q: Quick) {
     let (st, c) = (ui.st, ui.c);
     let mut a = ui.p.area();
@@ -411,14 +437,18 @@ pub fn body(ui: &mut Ui, q: Quick) {
         }
         Quick::Bluetooth => {
             for d in &st.net.devices {
-                let mut r = a.cut_top(48.0).inset(12.0, 2.0);
+                let r = a.cut_top(48.0).inset(0.0, 2.0);
+                let said = device_state(d, st.net.busy, st.net.missed);
+                let spot = ui.spot(r, &d.name, 12.0, pressed(d));
+                (spot.role, spot.detail) = (if d.audio { Role::Radio(d.connected) } else { Role::Button }, tr(said).into());
+                let mut r = r.inset(12.0, 0.0);
                 ui.p.icon(g::BLUETOOTH, r.cut_left(20.0), 15.0, if d.connected { c.accent } else { c.dim });
                 r.cut_left(12.0);
                 if let Some(b) = d.battery {
                     ui.right(&sheen_core::i18n::percent(b), r.cut_right(44.0), 12.5, 600, c.dim);
                 }
                 ui.text(&d.name, rect(r.x, r.y + 4.0, r.w, 20.0), 13.0, 600, c.text);
-                ui.text(if d.connected { tr("Connected") } else { tr("Paired") }, rect(r.x, r.y + 22.0, r.w, 16.0), 11.5, 400, c.dim);
+                ui.text(tr(said), rect(r.x, r.y + 22.0, r.w, 16.0), 11.5, 400, if st.net.missed == Some(d.id) { c.warn } else { c.dim });
             }
         }
         Quick::Sound => {
@@ -477,6 +507,16 @@ fn sessions(ui: &mut Ui, mut a: Rect) {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_press_connects_sound_and_opens_the_settings_for_the_rest() {
+        let device = |connected, audio| Bluetooth { name: "x".into(), connected, battery: None, id: 7, audio };
+        assert!(matches!(pressed(&device(false, true)), Act::Link(7, true)));
+        assert!(matches!(pressed(&device(true, true)), Act::Link(7, false)));
+        assert!(matches!(pressed(&device(false, false)), Act::Url(u) if u == "ms-settings:bluetooth"));
+        let said = |d: Bluetooth, busy, missed| device_state(&d, busy, missed);
+        assert_eq!([said(device(false, true), None, None), said(device(false, true), Some(7), None), said(device(true, true), Some(7), None)], ["Paired", "Connecting…", "Disconnecting…"]);
+        assert_eq!([said(device(false, true), None, Some(7)), said(device(false, false), None, None), said(device(true, false), None, None)], ["Could not connect", "Connects by itself", "Connected"]);
+    }
     #[test]
     fn mixer_keeps_volume_and_tray_in_place() {
         let look = sheen_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
