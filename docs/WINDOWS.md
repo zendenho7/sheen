@@ -292,7 +292,8 @@ the time of that file and its write-ahead log: asking Windows for the list takes
 50 of them was all the work an idle Sheen did (`core/looks.rs`). If reading ever stops working, the icon of the app
 is shown instead.
 
-The same text can say where a click leads. An address that anybody can open is opened; what only the sender understands is not guessed at, and the app
+The same text can say where a click leads. A page of the web or of the settings of Windows is opened. Any other address would start some program with words
+that came with a message, and what only the sender understands is not guessed at. Then the app
 comes forward instead. A message never puts a window away, as a click on the icon does.
 
 ## Uninstalling
