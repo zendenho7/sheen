@@ -316,7 +316,6 @@ For how long = Durata
 Offer login codes = Proponi codici di accesso
 A code from a message is one click from the clipboard = Copia un codice da un messaggio con un clic
 Windows shows its own banners too = Windows mostra anche i propri banner
-You can switch them off there = Puoi disattivarli lì
 Taken over from Windows = Gestiti da Windows
 Windows key = Tasto Windows
 Live window switcher; type to filter, Del closes = Selettore live; scrivi per filtrare, Canc chiude

@@ -317,7 +317,6 @@ For how long = Mennyi ideig
 Offer login codes = Bejelentkezési kódok felajánlása
 A code from a message is one click from the clipboard = Egy üzenetben kapott kód egy kattintásra van a vágólaptól
 Windows shows its own banners too = A Windows a saját értesítéseit is mutatja
-You can switch them off there = Ott kikapcsolhatod őket
 Taken over from Windows = Átvéve a Windows-tól
 Windows key = Windows billentyű
 Live window switcher; type to filter, Del closes = Élő ablakváltó; gépelj a szűréshez, a Del bezár

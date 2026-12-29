@@ -86,12 +86,57 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
 }
 pub fn pill_height(st: &State) -> f32 {
     match st.pill() {
-        Pill::Toast => 62.0,
+        Pill::Toast => st.toast.as_ref().map_or(PILL_H, toast_height),
         Pill::Shot => PILL_H,
         _ if st.cfg.bar.apart() => crate::layout::ISLE_H,
         _ => PILL_H,
     }
 }
+/// A message is a card of its own: the app, who or what, and up to two lines.
+const TOAST_W: f32 = 312.0;
+const TOAST_LINE: f32 = 17.0;
+/// The name of the app is a line of its own, unless that is the title already.
+fn toast_app(n: &sheen_platform::notify::Note) -> Option<&str> {
+    (!n.app.is_empty() && !n.title.is_empty() && n.app != n.title && n.app != sheen_core::APP).then_some(n.app.as_str())
+}
+/// How many lines the words of a message take on its card.
+pub fn toast_lines(sh: &Shared, n: &sheen_platform::notify::Note) -> usize {
+    let body = one_line(&n.body);
+    if body.is_empty() {
+        0
+    } else if sh.measure(&body, 12.5, 400, None).0 <= TOAST_W {
+        1
+    } else {
+        2
+    }
+}
+fn one_line(body: &str) -> String {
+    body.trim().replace('\n', " · ")
+}
+fn toast_height(t: &Toast) -> f32 {
+    (24.0 + if toast_app(&t.note).is_some() { 16.0 } else { 0.0 } + 20.0 + t.lines as f32 * TOAST_LINE).max(56.0)
+}
+/// As much of a text as `lines` lines hold, with dots where it goes on.
+fn shortened(sh: &Shared, s: &str, size: f32, w: f32, lines: usize) -> String {
+    let most = sh.measure("x", size, 400, Some(w)).1 * lines as f32 + 1.0;
+    let fits = |s: &str| sh.measure(s, size, 400, Some(w)).1 <= most;
+    let all: Vec<char> = s.chars().take(400).collect();
+    let part = |n: usize| format!("{}…", all[..n].iter().collect::<String>().trim_end());
+    if all.len() == s.chars().count() && fits(s) {
+        return s.into();
+    }
+    let (mut a, mut b) = (0, all.len());
+    while a < b {
+        let mid = (a + b).div_ceil(2);
+        if fits(&part(mid)) {
+            a = mid;
+        } else {
+            b = mid - 1;
+        }
+    }
+    part(a)
+}
+
 pub fn draw(ui: &mut Ui, i: Island) {
     let (st, ctx, c, h) = (ui.st, ui.ctx, ui.c, ui.p.area().h);
     let sh = ui.p.shared();
@@ -687,22 +732,27 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     f.add(slot, |ui, r| {
         let a = r.center(36.0 + more, 32.0 + more);
         let draw = ui.st.icon(crate::icons::MARK).map_or(Drawn::Letter(sheen_core::APP.into()), |b| Drawn::Icon(b, 1.0));
-        ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw, magnify: true });
+        ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw, magnify: true, count: 0 });
         let s = ui.spot(a, tr("Start"), 11.0, Act::Toggle(What::Start));
         s.alt = Act::Open(What::Menu(Menu::Power));
         s.pic = Some(START.into());
     });
     let tasks = st.tasks_on(ctx.monitor);
     let n = tasks.len().min(ctx.apps);
+    let counts = st.counts();
+    let count = |t: &sheen_core::tasks::Task| counts.get(&t.id).copied().unwrap_or(0);
     for t in &tasks[..n] {
         f.add(slot, |ui, r| {
             let name = st.app_name(&t.id);
             let on = t.windows.contains(&st.active);
-            let alert = st.alert(t);
+            let (alert, count) = (st.alert(t), count(t));
             let open = if t.windows.is_empty() { String::new() } else { format!(", {}", plural(t.windows.len() as u64, "window", "windows")) };
             let s = ui.spot(r.center(38.0 + more, 34.0 + more), &format!("{name}{open}"), 11.0, Act::App(t.id.clone()));
             s.alt = Act::Open(What::Menu(Menu::App(t.id.clone())));
             s.tip = Some(name.clone());
+            if count > 0 {
+                s.detail = format!("{}: {count}", tr("Notifications"));
+            }
             s.drag = Some(t.id.clone());
             s.pic = s.drag.clone();
             let icon = rect(r.cx() - icon / 2.0, r.cy() - icon / 2.0 - 1.0, icon, icon);
@@ -711,7 +761,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
                 Some(b) => Drawn::Icon(b, 1.0),
                 None => Drawn::Letter(name),
             };
-            ui.out.sprites.push(Sprite { key: t.id.clone(), r: icon, draw, magnify: true });
+            ui.out.sprites.push(Sprite { key: t.id.clone(), r: icon, draw, magnify: true, count });
             if !t.windows.is_empty() {
                 let w = if on {
                     16.0
@@ -727,13 +777,19 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
                 } else {
                     c.faint
                 };
-                ui.out.sprites.push(Sprite { key: format!("dot:{}", t.id), r: rect(r.cx() - w / 2.0, r.bottom() - if apart { 3.4 } else { 6.0 }, w, 3.4), draw: Drawn::Dot(col), magnify: false });
+                ui.out.sprites.push(Sprite {
+                    key: format!("dot:{}", t.id),
+                    r: rect(r.cx() - w / 2.0, r.bottom() - if apart { 3.4 } else { 6.0 }, w, 3.4),
+                    draw: Drawn::Dot(col),
+                    magnify: false,
+                    count: 0,
+                });
             }
         });
     }
     if n < tasks.len() {
         f.add(slot, |ui, r| {
-            let alert = tasks[n..].iter().any(|t| st.alert(t));
+            let alert = tasks[n..].iter().any(|t| st.alert(t) || count(t) > 0);
             ui.p.icon(g::MORE, r, 16.0, if alert { c.warn } else { c.dim });
             ui.spot(r.center(36.0, 32.0), tr("More apps"), 11.0, Act::Toggle(What::Widget(Island::Apps)));
         });
@@ -1013,26 +1069,40 @@ fn pill(f: &mut Flow, st: &State) {
             f.gap(8.0);
         }
         Pill::Toast => {
-            let Some(Toast { note: n, .. }) = &st.toast else { return };
+            let Some(Toast { note: n, lines, .. }) = &st.toast else { return };
+            let (app, lines) = (toast_app(n), *lines);
             f.gap(16.0);
-            f.add(32.0, |ui, r| match sheen_core::color::Color::parse(&n.body) {
-                _ if !n.aumid.is_empty() || n.face.is_some() => ui.sender(n, r.center(34.0, 34.0)),
-                Some(picked) => ui.p.fill(r.center(30.0, 30.0), 9.0, picked),
-                None if n.app == sheen_core::APP => super::welcome::mark(ui, r.center(26.0, 26.0)),
-                None => ui.p.icon(g::BELL, r, 20.0, c.dim),
+            f.add(40.0, |ui, r| {
+                // Beside the first lines, not in the middle of a long message.
+                let r = rect(r.x, 0.0, r.w, r.h.min(68.0));
+                match Color::parse(&n.body) {
+                    _ if !n.aumid.is_empty() || n.face.is_some() => ui.sender(n, r.center(40.0, 40.0)),
+                    Some(picked) => ui.p.fill(r.center(34.0, 34.0), 10.0, picked),
+                    None if n.app == sheen_core::APP => super::welcome::mark(ui, r.center(30.0, 30.0)),
+                    None => ui.p.icon(g::BELL, r, 22.0, c.dim),
+                }
             });
             f.gap(13.0);
-            let body = n.body.replace('\n', " · ");
-            let w = f.sh.measure(&n.title, 13.5, 600, None).0.max(f.sh.measure(&body, 12.5, 400, None).0).clamp(150.0, 330.0).ceil() + 2.0;
-            f.add(w, |ui, r| {
-                ui.text(if n.title.is_empty() { &n.app } else { &n.title }, rect(r.x, 11.0, r.w, 20.0), 13.5, 600, c.text);
-                ui.text(if body.is_empty() { &n.app } else { &body }, rect(r.x, 31.0, r.w, 18.0), 12.5, 400, c.dim);
+            let sh = f.sh;
+            f.add(TOAST_W, |ui, r| {
+                let text = 20.0 + lines as f32 * TOAST_LINE + if app.is_some() { 16.0 } else { 0.0 };
+                let mut y = ((r.h - text) / 2.0).round();
+                if let Some(app) = app {
+                    ui.text(app, rect(r.x, y, r.w, 16.0), 11.5, 600, c.accent);
+                    y += 16.0;
+                }
+                ui.text(if n.title.is_empty() { &n.app } else { &n.title }, rect(r.x, y, r.w, 20.0), 14.0, 600, c.text);
+                y += 20.0;
+                if lines > 0 {
+                    let body = shortened(sh, &one_line(&n.body), 12.5, r.w, lines);
+                    ui.para(&body, rect(r.x, y, r.w, lines as f32 * TOAST_LINE + 1.0), 12.5, c.dim);
+                }
+            });
+            f.gap(6.0);
+            f.add(30.0, |ui, r| {
+                ui.icon_button(rect(r.x, 9.0, 28.0, 28.0), g::CLOSE, tr("Dismiss"), Act::NoteDismiss(n.id));
             });
             f.gap(8.0);
-            f.add(30.0, |ui, r| {
-                ui.icon_button(r.center(28.0, 28.0), g::CLOSE, tr("Dismiss"), Act::NoteDismiss(n.id));
-            });
-            f.gap(12.0);
         }
         Pill::Shot => {
             let Some((shot, item, place)) = st.shot.and_then(|s| Some((s, st.stash.get(s.id)?, shot_place(st)?))) else { return };

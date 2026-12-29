@@ -2,7 +2,7 @@
 //! anything that has to move is declared here and carried out by the compositor.
 use crate::state::*;
 use sheen_compose::{Align, Bitmap, Painter, TextStyle};
-use sheen_core::color::{Color, Palette};
+use sheen_core::color::{rgb, Color, Palette};
 use sheen_core::{rect, Rect};
 use std::rc::Rc;
 
@@ -133,6 +133,8 @@ pub struct Sprite {
     pub draw: Drawn,
     /// Grows when the pointer comes near.
     pub magnify: bool,
+    /// How much waits behind it, on its corner; 0 for nothing.
+    pub count: u32,
 }
 #[derive(Clone)]
 pub enum Drawn {
@@ -394,17 +396,28 @@ impl<'a, 'p> Ui<'a, 'p> {
     }
 }
 
+/// The ground under the number on an icon, the same on every wallpaper: white can be read on it.
+const ALERT: Color = rgb(0xd92d3c);
+
 pub fn letter(p: &Painter, c: &Palette, name: &str, r: Rect) {
     p.fill(r, r.h * 0.26, c.track);
     let l: String = name.chars().next().unwrap_or('?').to_uppercase().collect();
     p.text(&l, r, Ui::style(r.h * 0.5, 600, c.dim, Align::Center));
 }
 
-pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
-    match d {
+pub fn draw_sprite(p: &Painter, c: &Palette, s: &Sprite, r: Rect) {
+    match &s.draw {
         Drawn::Icon(b, o) => p.image_fit(b, r, *o),
         Drawn::Letter(n) => letter(p, c, n, r),
         Drawn::Dot(col) => p.fill(r, r.h / 2.0, *col),
+    }
+    if s.count > 0 {
+        let (h, text) = ((r.h * 0.42).clamp(12.0, 19.0), sheen_core::tasks::alert_text(s.count));
+        let size = h * 0.68;
+        let w = (p.measure(&text, size, 700) + h * 0.55).max(h);
+        let at = rect(r.right() - w, r.y, w, h);
+        p.fill(at, h / 2.0, ALERT);
+        p.text(&text, at, Ui::style(size, 700, rgb(0xffffff), Align::Center));
     }
 }
 

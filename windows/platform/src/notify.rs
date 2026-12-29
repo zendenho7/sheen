@@ -2,7 +2,7 @@
 use crate::sqlite::Db;
 use crate::Post;
 use sheen_core::looks::Looks;
-use sheen_core::toast::{face, lines, link, Face};
+use sheen_core::toast::{self, face, lines, link, Face};
 use std::collections::HashSet;
 use std::ffi::CStr;
 use std::fs::File;
@@ -32,12 +32,16 @@ pub enum Event {
     Denied,
     /// Everything there is, and which of it is new.
     All(Vec<Note>, Vec<u32>),
+    /// The number each program puts on its own icon.
+    Badges(Vec<(String, u32)>),
 }
 #[derive(Clone, Copy, Debug)]
 pub enum Cmd {
     Look,
     Remove(u32),
     Clear,
+    /// Whether Windows is to leave out its own banners, as somebody else shows the same.
+    Alone(bool),
 }
 
 /// The list that Windows itself keeps.
@@ -67,6 +71,9 @@ fn read(ids: &[u32], known: &[Note]) -> Option<Vec<Note>> {
     let mut out = vec![];
     for id in ids {
         let Some([xml, sender, at]) = db.rows(ONE, *id as i64)?.pop().and_then(|r| <[String; 3]>::try_from(r).ok()) else { continue };
+        if toast::loud(&xml) {
+            crate::banners::loud(&sender);
+        }
         let mut lines = lines(&xml);
         let title = if lines.is_empty() { String::new() } else { lines.remove(0) };
         out.push(Note {
@@ -81,6 +88,12 @@ fn read(ids: &[u32], known: &[Note]) -> Option<Vec<Note>> {
         });
     }
     Some(out)
+}
+/// The numbers on the icons, which are in the same list. Only programs that came as a package have any.
+fn badges() -> Option<Vec<(String, u32)>> {
+    const ALL: &CStr = c"SELECT h.PrimaryId, n.Payload FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId WHERE n.Type = 'badge' ORDER BY h.PrimaryId LIMIT 500";
+    let rows = Db::open(&database()?)?.rows(ALL, 0)?;
+    Some(rows.into_iter().filter_map(|r| <[String; 2]>::try_from(r).ok()).filter_map(|[id, xml]| Some((id, toast::badge(&xml).filter(|n| *n > 0)?))).collect())
 }
 /// The official way, in case the other one stops working.
 fn ask(n: &UserNotification) -> Result<Note> {
@@ -137,6 +150,9 @@ pub fn start(post: Post<Event>) -> Sender<Cmd> {
         // Still to be done, if the look right after it fails.
         let (mut cleared, mut forced) = (false, false);
         let mut looks = Looks::default();
+        let (mut alone, mut numbers) = (false, vec![]);
+        // Whether the last look could tell a call or an alarm from the rest. Only then are banners left out.
+        let mut sighted = false;
         loop {
             // The change event only works for packaged apps, so look every now and then. Every notification
             // there is costs several calls into another process, so ask first whether anything was written.
@@ -152,6 +168,13 @@ pub fn start(post: Post<Event>) -> Sender<Cmd> {
                     (cleared, forced) = (true, true);
                     looks.again();
                 }
+                Ok(Cmd::Alone(yes)) => {
+                    alone = yes;
+                    if !yes {
+                        crate::banners::give_back();
+                    }
+                    looks.again();
+                }
                 Ok(Cmd::Look) => looks.again(),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(_) => break,
@@ -161,8 +184,14 @@ pub fn start(post: Post<Event>) -> Sender<Cmd> {
                 continue;
             }
             if !allowed(l.GetAccessStatus()) {
+                // Then only Windows can show them.
+                crate::banners::give_back();
                 looks.again();
                 continue;
+            }
+            if let Some(n) = badges().filter(|n| *n != numbers) {
+                numbers = n.clone();
+                post(Event::Badges(n));
             }
             let Ok(list) = l.GetNotificationsAsync(NotificationKinds::Toast).and_then(|a| a.join()) else {
                 looks.again();
@@ -171,17 +200,27 @@ pub fn start(post: Post<Event>) -> Sender<Cmd> {
             let ids: Vec<u32> = (&list).into_iter().filter_map(|n| n.Id().ok()).collect();
             still_gone(&mut gone, &ids, cleared);
             cleared = false;
+            if alone && sighted {
+                crate::banners::silence(last.iter().map(|n| n.aumid.clone()));
+            }
             if !forced && seen.is_some() && ids.len() == looked.len() && ids.iter().all(|i| looked.contains(i)) {
                 continue;
             }
             let mut now = match read(&ids, &last) {
-                Some(v) => v,
+                Some(v) => {
+                    sighted = true;
+                    v
+                }
                 None if late < 5 => {
                     late += 1;
                     looks.again();
                     continue;
                 }
-                None => list.into_iter().filter_map(|n| ask(&n).ok()).collect(),
+                None => {
+                    sighted = false;
+                    crate::banners::give_back();
+                    list.into_iter().filter_map(|n| ask(&n).ok()).collect()
+                }
             };
             // One that is not written down yet is there the next time. If it never is, that is that.
             late = if now.len() < ids.len() && late < 5 { late + 1 } else { 0 };
@@ -200,11 +239,16 @@ pub fn start(post: Post<Event>) -> Sender<Cmd> {
             // What was there before we started is not news.
             let new = seen.as_ref().map_or(vec![], |s| ids.difference(s).copied().collect());
             seen = Some(ids);
+            if alone && sighted {
+                crate::banners::silence(now.iter().map(|n| n.aumid.clone()));
+            }
             if now != last {
                 last = now.clone();
                 post(Event::All(now, new));
             }
         }
+        // Nobody listens any more.
+        crate::banners::give_back();
     });
     tx
 }

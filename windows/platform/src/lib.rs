@@ -4,6 +4,7 @@
 //! Nothing here knows about the interface.
 pub mod apps;
 pub mod audio;
+pub mod banners;
 pub mod clipboard;
 pub mod downloads;
 pub mod files;

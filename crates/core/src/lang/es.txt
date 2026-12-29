@@ -319,7 +319,6 @@ For how long = Por cuánto tiempo
 Offer login codes = Ofrecer códigos de acceso
 A code from a message is one click from the clipboard = Un código de un mensaje está a un clic del portapapeles
 Windows shows its own banners too = Windows también muestra sus propios banners
-You can switch them off there = Puedes desactivarlos allí
 Taken over from Windows = Tomado de Windows
 Windows key = Tecla Windows
 Live window switcher; type to filter, Del closes = Selector de ventanas en vivo; escribe para filtrar, Supr cierra

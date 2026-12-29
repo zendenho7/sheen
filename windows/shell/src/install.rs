@@ -3,7 +3,7 @@
 use crate::win::{call, Call};
 use sheen_core::i18n::tr;
 use sheen_core::APP;
-use sheen_platform::{apps, taskbar, util};
+use sheen_platform::{apps, banners, taskbar, util};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -167,6 +167,7 @@ pub fn uninstall() -> Done {
     let to = copy();
     call(Call::Quit);
     std::thread::sleep(Duration::from_millis(1500));
+    banners::give_back();
     taskbar::restore();
     set_autostart(false)?;
     let _ = std::fs::remove_file(shortcut());

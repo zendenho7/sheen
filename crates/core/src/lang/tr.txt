@@ -319,7 +319,6 @@ For how long = Gösterim süresi
 Offer login codes = Giriş kodlarını öner
 A code from a message is one click from the clipboard = Mesajdaki kodu tek tıkla panoya kopyalayabilirsiniz
 Windows shows its own banners too = Windows da bildirim gösteriyor
-You can switch them off there = Windows bildirimlerini oradan kapatabilirsiniz
 Taken over from Windows = Windows’tan devralınanlar
 Windows key = Windows tuşu
 Live window switcher; type to filter, Del closes = Canlı pencere önizlemeleri. Filtrelemek için yazın, kapatmak için Del’e basın

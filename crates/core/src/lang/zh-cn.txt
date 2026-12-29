@@ -319,7 +319,6 @@ For how long = 显示时长
 Offer login codes = 提取登录验证码
 A code from a message is one click from the clipboard = 点击即可复制消息中的验证码
 Windows shows its own banners too = Windows 也会显示通知横幅
-You can switch them off there = 可在系统设置中关闭
 Taken over from Windows = 由 Sheen 接管
 Windows key = Windows 键
 Live window switcher; type to filter, Del closes = 实时预览窗口，输入文字筛选，按 Del 关闭窗口

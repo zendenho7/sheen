@@ -215,6 +215,8 @@ pub struct App {
     /// The screen where the pointer was pushed against the top, and until when that counts without it.
     called: Option<(isize, Instant)>,
     pub game: bool,
+    /// What `can_tell` said when the thread for notifications was last told.
+    could_tell: bool,
     visible: bool,
     /// The player whose sound moves the bars.
     listening: Option<String>,
@@ -332,6 +334,7 @@ impl App {
             under: vec![],
             called: None,
             game: false,
+            could_tell: false,
             visible: true,
             listening: None,
             hears: false,
@@ -940,6 +943,8 @@ impl App {
             self.st.attention.remove(&h);
             self.dirty |= topic::APPS;
         }
+        // Also when nothing changed here: a new window is in front before we know whose it is.
+        self.st.look_at_active();
         self.used.0 = self.st.owner.get(&h).cloned().unwrap_or_default();
     }
 
@@ -1371,7 +1376,15 @@ impl App {
             taskbar::give_back(Duration::ZERO);
             self.st.tray.clear();
         }
+        self.show_alone();
         self.reserve();
+    }
+    /// While the pill tells what arrives, Windows need not do so as well.
+    fn show_alone(&mut self) {
+        let screens: Vec<isize> = self.screens.iter().map(|s| s.m.id).collect();
+        self.could_tell = can_tell(self.game, &screens, &self.covered);
+        let a = &self.st.cfg.alerts;
+        self.to.notes(notify::Cmd::Alone(self.could_tell && a.in_pill && !a.windows_banners && !self.run.trial && !self.run.hands_off));
     }
     /// Keep maximised windows off the bar, or keep an eye on whether they reach it.
     fn reserve(&mut self) {
@@ -1595,6 +1608,10 @@ impl App {
         }
         let lines = self.screens.iter().filter(|s| s.isle == Isle::Line && self.visible && !self.game);
         win::listen_for_push(self.host, lines.map(|s| (s.m.x, s.m.x + s.m.w, s.m.y)).collect());
+        let screens: Vec<isize> = self.screens.iter().map(|s| s.m.id).collect();
+        if can_tell(self.game, &screens, &self.covered) != self.could_tell {
+            self.show_alone();
+        }
     }
     /// The pointer was pushed against the top of a screen, where the island is only a line.
     fn pushed(&mut self, x: i32, y: i32) {
@@ -1904,6 +1921,7 @@ impl App {
             notify::Event::All(v, new) => {
                 self.st.notes_denied = false;
                 self.st.notes = v;
+                self.st.look_at_active();
                 // Pictures of people go when their messages do.
                 let notes = &self.st.notes;
                 self.st.icons.borrow_mut().retain(|k, _| k.strip_prefix(FACE).is_none_or(|p| notes.iter().any(|n| n.face.as_ref().is_some_and(|f| f.path == p))));
@@ -1912,8 +1930,9 @@ impl App {
                     self.toast(n);
                 }
             }
+            notify::Event::Badges(b) => self.st.badges = b,
         }
-        self.dirty |= topic::NOTES;
+        self.dirty |= topic::NOTES | topic::APPS;
     }
     pub fn quiet(&self) -> bool {
         self.st.cfg.alerts.do_not_disturb || self.st.timer.as_ref().is_some_and(|t| t.focus && t.paused.is_none())
@@ -1939,14 +1958,15 @@ impl App {
             }
         }
         if self.st.cfg.alerts.in_pill && !self.quiet() {
-            self.st.toast = Some(Toast { note: n, until: Instant::now() + secs, to: To::Sender });
+            self.st.toast = Some(Toast { lines: crate::views::bar::toast_lines(&self.gfx.shared, &n), note: n, until: Instant::now() + secs, to: To::Sender });
             self.dirty |= topic::NOTES;
         }
     }
     /// A message of our own.
     pub fn say(&mut self, title: &str, body: &str) {
         let n = notify::Note { id: 0, app: sheen_core::APP.into(), aumid: String::new(), title: title.into(), body: body.into(), at: util::now(), face: None, link: None };
-        self.st.toast = Some(Toast { note: n, until: Instant::now() + Duration::from_secs(self.st.cfg.alerts.seconds as u64), to: To::Sender });
+        self.st.toast =
+            Some(Toast { lines: crate::views::bar::toast_lines(&self.gfx.shared, &n), note: n, until: Instant::now() + Duration::from_secs(self.st.cfg.alerts.seconds as u64), to: To::Sender });
         crate::uia::announce(self, &format!("{title} {body}"));
         self.dirty |= topic::NOTES;
     }
@@ -2233,7 +2253,13 @@ impl App {
         if now.reads_notifications() != self.to.notes.is_some() {
             self.to.notes = now.reads_notifications().then(|| notify::start(self.link.post(Msg::Notes)));
             self.st.notes.clear();
+            self.st.badges.clear();
             self.st.notes_denied = false;
+            self.dirty |= topic::APPS;
+        }
+        if was.alerts != now.alerts || was.home.notifications != now.home.notifications {
+            self.show_alone();
+            self.dirty |= topic::APPS;
         }
         if was.ai != now.ai {
             self.after(Tick::Limits, 0);
@@ -2300,6 +2326,7 @@ impl App {
         tray::stop();
         self.screens.clear();
         if !self.run.trial {
+            os::banners::give_back_for_good();
             taskbar::give_back(Duration::from_secs(2));
         }
     }
@@ -2313,6 +2340,12 @@ impl App {
     pub fn before(&self) -> isize {
         self.before
     }
+}
+
+/// Whether the pill can show what arrives: not in a game, nor with something full screen on every screen, nor while
+/// there is no window of ours at all.
+fn can_tell(game: bool, screens: &[isize], covered: &[isize]) -> bool {
+    !game && screens.iter().any(|s| !covered.contains(s))
 }
 
 /// Whether Sheen should step aside for a game.
@@ -2343,6 +2376,13 @@ fn active_levels(listening: bool, playing: bool, incoming: [f32; os::audio::BAND
 mod tests {
     use super::*;
 
+    #[test]
+    fn the_pill_can_tell_while_one_screen_is_free() {
+        assert!(can_tell(false, &[1], &[]) && can_tell(false, &[1, 2], &[1]));
+        assert!(!can_tell(false, &[1], &[1]) && !can_tell(false, &[1, 2], &[2, 1]), "full screen");
+        assert!(!can_tell(true, &[1, 2], &[]), "a game");
+        assert!(!can_tell(false, &[], &[]), "no window of ours");
+    }
     #[test]
     fn step_aside_survives_native_start_menu_until_focus_leaves() {
         // Enter game mode when a fullscreen game covers a screen.

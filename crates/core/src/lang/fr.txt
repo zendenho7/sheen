@@ -317,7 +317,6 @@ For how long = Durée d'affichage
 Offer login codes = Proposer les codes de connexion
 A code from a message is one click from the clipboard = Copiez un code reçu en un clic dans le presse-papiers
 Windows shows its own banners too = Windows affiche aussi ses propres bannières
-You can switch them off there = Vous pouvez les y désactiver
 Taken over from Windows = Repris de Windows
 Windows key = Touche Windows
 Live window switcher; type to filter, Del closes = Sélecteur en direct ; tapez pour filtrer, Suppr ferme

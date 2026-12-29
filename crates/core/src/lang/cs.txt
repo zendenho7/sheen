@@ -317,7 +317,6 @@ For how long = Jak dlouho
 Offer login codes = Nabízet přihlašovací kódy
 A code from a message is one click from the clipboard = Kód ze zprávy zkopírujete jedním kliknutím
 Windows shows its own banners too = Windows zobrazuje i vlastní bannery
-You can switch them off there = Můžete je tam vypnout
 Taken over from Windows = Převzato z Windows
 Windows key = Klávesa Windows
 Live window switcher; type to filter, Del closes = Živý přepínač oken; psaním filtrujete, Del zavírá

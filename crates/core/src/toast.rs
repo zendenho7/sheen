@@ -77,6 +77,18 @@ fn is_link(s: &str) -> bool {
     s.split_once(':').is_some_and(|(scheme, _)| ["https", "http", "ms-settings"].iter().any(|n| scheme.eq_ignore_ascii_case(n)))
 }
 
+/// Whether it calls or wakes somebody, and so has to be answered with its own buttons.
+pub fn loud(xml: &str) -> bool {
+    let Some(rest) = xml.find("<toast").map(|i| &xml[i + 6..]) else { return false };
+    let kind = end_of_tag(rest).and_then(|end| attr(&rest[..end], "scenario"));
+    kind.is_some_and(|k| ["alarm", "incomingCall"].iter().any(|n| k.eq_ignore_ascii_case(n)))
+}
+/// The number a program puts on its icon: `<badge value="3"/>`. A sign in its place is no number.
+pub fn badge(xml: &str) -> Option<u32> {
+    let rest = &xml[xml.find("<badge")? + 6..];
+    attr(&rest[..end_of_tag(rest)?], "value")?.trim().parse().ok()
+}
+
 fn attr(tag: &str, name: &str) -> Option<String> {
     let mut at = 0;
     loop {
@@ -195,6 +207,20 @@ mod tests {
             r#"<toast activationType="protocol" launch="httpsx://example.com"/>"#,
         ] {
             assert_eq!(link(x), None, "{x}");
+        }
+    }
+    #[test]
+    fn knows_calls_and_alarms() {
+        assert!(loud(r#"<toast launch="a>b" scenario="incomingCall"><visual/></toast>"#) && loud("<toast scenario='Alarm'/>"));
+        for x in ["", "<toast", "<toast/>", r#"<toast scenario="reminder"/>"#, r#"<toast><visual scenario="alarm"/></toast>"#] {
+            assert!(!loud(x), "{x}");
+        }
+    }
+    #[test]
+    fn reads_the_number_on_an_icon() {
+        assert_eq!((badge(r#"<badge value="3"/>"#), badge("<?xml version='1.0'?><badge version='1' value='120'/>"), badge(r#"<badge value="0"/>"#)), (Some(3), Some(120), Some(0)));
+        for x in ["", "<badge", "<badge/>", r#"<badge value="newMessage"/>"#, r#"<badge value="-1"/>"#] {
+            assert_eq!(badge(x), None, "{x}");
         }
     }
     #[test]

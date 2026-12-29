@@ -25,7 +25,7 @@ mod update;
 mod views;
 mod win;
 
-use sheen_platform::{taskbar, util};
+use sheen_platform::{banners, taskbar, util};
 use std::time::{Duration, Instant};
 use windows::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
 use windows::Win32::UI::HiDpi::*;
@@ -35,7 +35,7 @@ const HELP: &str = "sheen [option]
   --here        start this file as it is, without installing it
   --try         start beside the Windows taskbar: nothing is hidden, no keys are taken
   --quit        end the running copy
-  --restore     bring the Windows taskbar back
+  --restore     bring the Windows taskbar and its banners back
   --install     copy to your programs, with a shortcut
   --uninstall   remove that copy
   run <command> run it in this terminal; the island shows it, and tells when it ends
@@ -79,7 +79,10 @@ fn main() {
         "--guard" => guard::detach(arg(1).parse().unwrap_or(0)),
         "--watch" => guard::watch(arg(1).parse().unwrap_or(0)),
         "--handover" => update::hand_over(arg(1).parse().unwrap_or(0), arg(2), &args[3.min(args.len())..]),
-        "--restore" => taskbar::restore(),
+        "--restore" => {
+            banners::give_back();
+            taskbar::restore();
+        }
         "--quit" => {
             // Come back only when it is gone, so that whatever follows can start a new one.
             if let Some(pid) = win::call(win::Call::Quit) {
@@ -113,6 +116,7 @@ fn run(trial: bool, offer: bool) {
     let how = app::Run { trial, offer, hands_off: var("SHEEN_TEST").is_some(), screens };
     if !trial {
         // A copy that did not end properly may have left the taskbar hidden.
+        banners::give_back();
         taskbar::give_back(PATIENCE);
         guard::start();
     }
@@ -125,11 +129,13 @@ fn run(trial: bool, offer: bool) {
     match std::panic::catch_unwind(|| app::start(how)) {
         Ok(Ok(())) => {}
         Ok(Err(e)) => {
+            banners::give_back_for_good();
             taskbar::give_back(PATIENCE);
             install::failed(&e);
             std::process::exit(1);
         }
         Err(_) => {
+            banners::give_back_for_good();
             taskbar::give_back(PATIENCE);
             std::process::exit(guard::PANIC as i32);
         }

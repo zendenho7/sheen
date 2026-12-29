@@ -319,7 +319,6 @@ For how long = 表示時間
 Offer login codes = ログインコードを提示する
 A code from a message is one click from the clipboard = メッセージ内のコードをワンクリックでコピーできます
 Windows shows its own banners too = Windowsのバナーも表示されます
-You can switch them off there = Windowsの設定でオフにできます
 Taken over from Windows = Windowsから引き継ぐ操作
 Windows key = Windowsキー
 Live window switcher; type to filter, Del closes = ウィンドウの切り替え。入力で絞り込み、Delで閉じます

@@ -317,7 +317,6 @@ For how long = Anzeigedauer
 Offer login codes = Anmeldecodes anbieten
 A code from a message is one click from the clipboard = Kopiert Codes aus Nachrichten mit einem Klick
 Windows shows its own banners too = Windows zeigt auch eigene Banner an
-You can switch them off there = Dort kannst du sie abschalten
 Taken over from Windows = Von Windows übernommen
 Windows key = Windows-Taste
 Live window switcher; type to filter, Del closes = Live-Fensterwechsler; tippen filtert, Entf schließt

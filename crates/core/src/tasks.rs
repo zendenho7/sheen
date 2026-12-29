@@ -1,5 +1,7 @@
 //! Which app buttons the bar shows, and matching windows to apps.
 
+use std::collections::HashMap;
+
 /// The app that is also the desktop.
 pub const EXPLORER: &str = "Microsoft.Windows.Explorer";
 
@@ -35,6 +37,32 @@ pub fn arrange(order: &mut Vec<String>, pins: &[String], windows: &[(isize, Stri
 /// Apps that had no window and have one now.
 pub fn opened<'a>(before: &'a [Task], now: &'a [Task]) -> impl Iterator<Item = &'a Task> {
     now.iter().filter(|t| !t.windows.is_empty() && !before.iter().any(|b| b.id == t.id && !b.windows.is_empty()))
+}
+
+/// How much waits in each app, by its id. `badges` are the numbers apps give themselves, and count before their
+/// notifications: `waiting` names the app of each that was not seen yet.
+pub fn alerts(badges: impl IntoIterator<Item = (String, u32)>, waiting: impl IntoIterator<Item = String>) -> HashMap<String, u32> {
+    let mut out: HashMap<String, u32> = HashMap::new();
+    for (id, n) in badges.into_iter().filter(|b| b.1 > 0) {
+        let most = out.entry(id).or_default();
+        *most = n.max(*most);
+    }
+    let mut told: HashMap<String, u32> = HashMap::new();
+    for id in waiting {
+        *told.entry(id).or_default() += 1;
+    }
+    for (id, n) in told {
+        out.entry(id).or_insert(n);
+    }
+    out
+}
+/// What stands on an icon for so many alerts: `3`, or `99+`.
+pub fn alert_text(n: u32) -> String {
+    if n > 99 {
+        "99+".into()
+    } else {
+        n.to_string()
+    }
 }
 
 /// The window of an app to bring forward when one of its messages is clicked: the one in use, or else the
@@ -165,6 +193,15 @@ pub fn own_shortcut<'a>(aumid: &str, shortcuts: &'a [Shortcut], apps: &[(&str, &
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn numbers_on_icons() {
+        let ids = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let n = alerts([("chat".to_string(), 7), ("mail".to_string(), 0)], ids(&["mail", "chat", "mail", "shop"]));
+        let of = |id| n.get(id).copied().unwrap_or(0);
+        // Its own number counts, unless it is 0: then what it told does.
+        assert_eq!((of("chat"), of("mail"), of("shop"), of("files")), (7, 2, 1, 0));
+        assert_eq!((alert_text(1), alert_text(99), alert_text(100)), ("1".into(), "99".into(), "99+".into()));
+    }
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()
     }

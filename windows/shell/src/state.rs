@@ -280,6 +280,8 @@ impl Timer {
 #[derive(Clone, Debug)]
 pub struct Toast {
     pub note: os::notify::Note,
+    /// How many lines its words take, 0 to 2.
+    pub lines: usize,
     pub until: Instant,
     /// Where a click leads.
     pub to: To,
@@ -419,6 +421,10 @@ pub struct State {
 
     pub notes: Vec<os::notify::Note>,
     pub notes_denied: bool,
+    /// Notifications that were there when their app was in front.
+    pub seen: HashSet<u32>,
+    /// The numbers programs put on their own icons.
+    pub badges: Vec<(String, u32)>,
     pub toast: Option<Toast>,
     /// Once they are known.
     pub agents: Option<Vec<Agent>>,
@@ -521,6 +527,8 @@ impl State {
             top: vec![],
             notes: vec![],
             notes_denied: false,
+            seen: Default::default(),
+            badges: vec![],
             toast: None,
             code: None,
             shot: None,
@@ -597,10 +605,27 @@ impl State {
     }
     /// The app behind a notification. Some programs send theirs under a name of their own.
     pub fn sender(&self, n: &os::notify::Note) -> String {
-        let (id, name) = (&n.aumid, &n.app);
+        self.app_behind(&n.aumid, &n.app)
+    }
+    fn app_behind(&self, id: &str, name: &str) -> String {
         let under = |a: &str| id.strip_prefix(a).is_some_and(|r| r.starts_with('.'));
         let app = self.apps.iter().find(|a| a.id == *id).or_else(|| self.apps.iter().filter(|a| under(&a.id)).max_by_key(|a| a.id.len()));
-        app.or_else(|| self.apps.iter().find(|a| !name.is_empty() && a.name == *name)).map_or(id, |a| &a.id).clone()
+        app.or_else(|| self.apps.iter().find(|a| !name.is_empty() && a.name == *name)).map_or(id, |a| &a.id).to_string()
+    }
+    /// How much waits in each app, by its id. Whoever is muted has no number either.
+    pub fn counts(&self) -> HashMap<String, u32> {
+        let heard = |id: &String| !self.cfg.alerts.muted.contains(id);
+        let badges = self.badges.iter().filter(|b| heard(&b.0)).map(|b| (self.app_behind(&b.0, ""), b.1));
+        let waiting = self.notes.iter().filter(|n| heard(&n.aumid) && !self.seen.contains(&n.id)).map(|n| self.sender(n));
+        sheen_core::tasks::alerts(badges, waiting)
+    }
+    /// What the app in front has told so far counts as seen.
+    pub fn look_at_active(&mut self) {
+        self.seen.retain(|id| self.notes.iter().any(|n| n.id == *id));
+        if let Some(id) = self.owner.get(&self.active) {
+            let new: Vec<u32> = self.notes.iter().filter(|n| self.sender(n) == *id).map(|n| n.id).collect();
+            self.seen.extend(new);
+        }
     }
     pub fn app_name(&self, id: &str) -> String {
         if let Some(a) = self.app(id) {
@@ -742,6 +767,26 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn an_app_has_a_number_until_it_was_in_front() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
+        let note = |id, aumid: &str| os::notify::Note { id, app: String::new(), aumid: aumid.into(), title: "x".into(), body: String::new(), at: 0, face: None, link: None };
+        st.notes = vec![note(1, "mail"), note(2, "mail"), note(3, "chat"), note(4, "shop")];
+        st.badges = vec![("chat".into(), 12)];
+        st.cfg.alerts.muted = vec!["shop".into()];
+        let of = |st: &State, id: &str| st.counts().get(id).copied().unwrap_or(0);
+        assert_eq!((of(&st, "mail"), of(&st, "chat"), of(&st, "shop")), (2, 12, 0));
+        st.owner.insert(10, "mail".into());
+        st.active = 10;
+        st.look_at_active();
+        assert_eq!((of(&st, "mail"), of(&st, "chat")), (0, 12));
+        // Somewhere else again, a new one counts, and an id that Windows uses again is a new one.
+        st.active = 0;
+        st.notes = vec![note(5, "mail")];
+        st.look_at_active();
+        st.notes = vec![note(5, "mail"), note(1, "mail")];
+        assert_eq!(of(&st, "mail"), 2);
+    }
     #[test]
     fn a_second_screen_shows_what_is_on_it() {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });

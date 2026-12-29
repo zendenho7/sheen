@@ -320,7 +320,6 @@ For how long = Trong bao lâu
 Offer login codes = Đề xuất mã đăng nhập
 A code from a message is one click from the clipboard = Nhấp một lần để sao chép mã từ tin nhắn vào bảng tạm
 Windows shows its own banners too = Windows cũng hiện thông báo của riêng nó
-You can switch them off there = Bạn có thể tắt chúng tại đó
 Taken over from Windows = Thay cho Windows
 Windows key = Phím Windows
 Live window switcher; type to filter, Del closes = Chuyển cửa sổ trực tiếp; gõ để lọc, Del để đóng

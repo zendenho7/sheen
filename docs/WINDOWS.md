@@ -286,6 +286,24 @@ its panel are `views/agents.rs`; the pill tells what is new (`core/agents.rs`). 
 
 There is no tile for Perch or Roost: both look after the computer they run on, and that is not the Windows one.
 
+## Notifications
+
+`platform/notify.rs` reads them, `core/toast.rs` understands them, and the pill shows a card: the app, who or what, and up to two lines.
+
+**Windows' own banners** would show the same a second time, in another style. So `platform/banners.rs` switches them off while Sheen runs, with the
+switch Windows has for each program under *Settings → System → Notifications* (`ShowBanner`). Everything still arrives and makes its sound. As with the taskbar, what was
+set before goes to a file first (`banners.json`), and is given back on exit, by the guard process, on the next start or by `sheen --restore`. The rules are in
+`core/banners.rs`:
+
+- what the user has switched off, or changes meanwhile, is left as it is;
+- a program that calls or rings an alarm keeps its banner, since the pill has no button to answer. The clock, Teams and Phone Link are known from the start, others after their first call;
+- a program that Windows has never heard of shows its banner once;
+- while the pill cannot tell — in a game, or with something full screen on every screen — Windows has them back;
+- with `--try`, with *Notifications* off for the pill, or while their words cannot be read from Windows' list, nothing is switched off. *Windows shows its own banners too* leaves them on for good.
+
+**The number on an icon** (`core/tasks.rs`) is the one the program gives itself, if it came as a package: that badge is in the same list of Windows. For all others it is
+the notifications that came since the app was last in front. The small pictures that other programs lay over their taskbar button (`SetOverlayIcon`) go to Explorer alone, and cannot be read.
+
 Windows gives other programs the words of a notification but not its picture. That is in the original text, which Windows keeps in
 `wpndatabase.db`; it is opened read-only, with the SQLite that comes with Windows, and only when there is a new notification. That there is one shows in the size and
 the time of that file and its write-ahead log: asking Windows for the list takes several calls into another process for every notification in it, which with

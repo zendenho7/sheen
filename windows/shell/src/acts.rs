@@ -217,7 +217,7 @@ impl App {
                 self.to.notes(notify::Cmd::Clear);
                 self.st.notes.clear();
                 self.st.toast = None;
-                self.dirty |= topic::NOTES;
+                self.dirty |= topic::NOTES | topic::APPS;
             }
             Act::CopyCode => {
                 if let Some(c) = self.st.code.clone() {
@@ -472,7 +472,7 @@ impl App {
         if self.st.toast.as_ref().is_some_and(|t| t.note.id == id) {
             self.st.toast = None;
         }
-        self.dirty |= topic::NOTES;
+        self.dirty |= topic::NOTES | topic::APPS;
     }
     fn tray_icon(&mut self, i: usize, at: At, c: tray::Click) {
         // Keyboard users can have their pointer on an entirely different monitor.
