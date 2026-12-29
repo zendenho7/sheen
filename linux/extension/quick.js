@@ -13,6 +13,7 @@ import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.j
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {getMixerControl} from 'resource:///org/gnome/shell/ui/status/volume.js';
 import {fatSlider} from './controls.js';
+import {Devices} from './devices.js';
 import {ModePicker} from './modes.js';
 import {iconButton} from './musicTile.js';
 import {openSystem} from './opening.js';
@@ -177,8 +178,10 @@ class SheenQuickPanel extends St.BoxLayout {
         const modes = new ModePicker(feed, moods);
         modes.hide();
         const mode = this._mode(gnome, feed, modes);
+        const bluetooth = gnome._bluetooth?.quickSettingsItems[0], devices = new Devices(this, bluetooth?._client, leave(() => openSystem('bluetooth')));
         this.add_child(row('sheen-quick-row',
-            this._network(gnome, leave), this._mirror('Bluetooth', gnome._bluetooth?.quickSettingsItems[0], 'bluetooth-active-symbolic', leave(() => openSystem('bluetooth')))));
+            this._network(gnome, leave), this._mirror('Bluetooth', bluetooth, 'bluetooth-active-symbolic', () => (devices.actor.visible = !devices.actor.visible))));
+        this.add_child(devices.actor);
         this.add_child(row('sheen-quick-row', output, mode));
         this.add_child(modes);
 

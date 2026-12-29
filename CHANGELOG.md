@@ -7,6 +7,7 @@ those who use Sheen: what they will notice, in plain words.
 
 - On Windows 11: press a paired headset or speaker under Bluetooth to connect it, and press it again to let it go. A mouse, a keyboard or
   a controller connects by itself, and pressing one opens the Bluetooth settings of Windows.
+- On Ubuntu: the arrow on the Bluetooth tile lists your paired devices. Press one to connect it or to let it go.
 
 ## 0.1.3
 

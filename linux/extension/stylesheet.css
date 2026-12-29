@@ -386,6 +386,14 @@
 .sheen-quick-tile:checked .sheen-quick-dot { background-color: #6fdcc8; color: #06241f; }
 .sheen-quick-group { padding: 10px; spacing: 10px; border-radius: 22px; background-color: rgba(255, 255, 255, 0.07); }
 .sheen-light .sheen-quick-group { background-color: rgba(255, 255, 255, 0.45); }
+.sheen-quick-device { padding: 6px 10px; border: none; border-radius: 13px; color: inherit; transition-duration: 140ms; }
+.sheen-quick-device StBoxLayout { spacing: 12px; }
+.sheen-quick-device StBoxLayout StBoxLayout { spacing: 0; }
+.sheen-quick-device StIcon { icon-size: 18px; }
+.sheen-quick-device:hover, .sheen-quick-device:focus { background-color: rgba(255, 255, 255, 0.12); }
+.sheen-light .sheen-quick-device:hover, .sheen-light .sheen-quick-device:focus { background-color: rgba(255, 255, 255, 0.75); }
+.sheen-quick-device:checked StIcon { color: #6fdcc8; }
+.sheen-light .sheen-quick-device:checked StIcon { color: #0b7f74; }
 .sheen-quick-app { spacing: 12px; }
 .sheen-quick-app .sheen-option-note { width: 104px; }
 .sheen-quick-act { width: 105px; padding: 11px 0 9px 0; border: none; border-radius: 17px; background-color: rgba(255, 255, 255, 0.09); color: inherit; transition-duration: 140ms; }

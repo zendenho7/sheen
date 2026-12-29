@@ -20,6 +20,7 @@ Each module uses only those below it.
 | `topBar.js` | GNOME's own bar: out of the way, and back when it is called |
 | `today.js` | The calendar, the notifications and the to-dos, under the island |
 | `quick.js` | The quick settings under the island: network, sound, brightness, theme, power |
+| `devices.js` | The paired Bluetooth devices there, to connect and let go |
 | `settingsPanel.js`, `hello.js` | The settings and the first run, in the middle of the screen |
 | `settings.js`, `settingsList.js` | What is set, in `~/.config/sheen/settings.json`, and the rules for what can be |
 | `switcher.js`, `previews.js` | The windows as live pictures: for Alt and Tab, and above an icon of the dock |
