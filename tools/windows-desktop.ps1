@@ -287,8 +287,58 @@ Expect 'and there is still one' (& $running)[0] $before
 # Not `-Wait`: that waits for the installed copy too, which goes on running.
 (Open-Download).WaitForExit(20000) | Out-Null; Start-Sleep 6; Shot 'opened-again'
 Expect 'opened again it takes the place of the installed one' ((& $running).Count -eq 1 -and (& $running)[0] -ne $before) $true
+# A program that draws on its own taskbar button, as chats do, and keeps what it found the first time.
+$say = Join-Path ([IO.Path]::GetTempPath()) 'sheen-mark.txt'
+Set-Content $say 'off'
+$code = @"
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+[ComImport, Guid("ea1afb91-9e28-4b86-90e9-9e9f8a5eefaf"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface ITaskbarList3 {
+    void HrInit(); void AddTab(IntPtr h); void DeleteTab(IntPtr h); void ActivateTab(IntPtr h); void SetActiveAlt(IntPtr h);
+    void MarkFullscreenWindow(IntPtr h, bool f); void SetProgressValue(IntPtr h, ulong a, ulong b); void SetProgressState(IntPtr h, int f);
+    void RegisterTab(IntPtr t, IntPtr h); void UnregisterTab(IntPtr t); void SetTabOrder(IntPtr t, IntPtr b); void SetTabActive(IntPtr t, IntPtr h, uint r);
+    void ThumbBarAddButtons(IntPtr h, uint n, IntPtr b); void ThumbBarUpdateButtons(IntPtr h, uint n, IntPtr b); void ThumbBarSetImageList(IntPtr h, IntPtr l);
+    void SetOverlayIcon(IntPtr h, IntPtr icon, [MarshalAs(UnmanagedType.LPWStr)] string text);
+}
+[ComImport, Guid("56FDF344-FD6D-11d0-958A-006097C9A090")] public class TaskbarList { }
+public static class Marker {
+    static ITaskbarList3 list;
+    public static void Set(IntPtr h, IntPtr icon) { if (list == null) { list = (ITaskbarList3)new TaskbarList(); list.HrInit(); } list.SetOverlayIcon(h, icon, icon == IntPtr.Zero ? null : "3 unread"); }
+}
+'@
+`$b = New-Object System.Drawing.Bitmap 16, 16
+[System.Drawing.Graphics]::FromImage(`$b).Clear([System.Drawing.Color]::Magenta)
+`$icon = `$b.GetHicon()
+`$f = New-Object System.Windows.Forms.Form; `$f.Text = 'Marks'; `$script:was = ''
+`$t = New-Object System.Windows.Forms.Timer; `$t.Interval = 400
+`$t.Add_Tick({ `$now = (Get-Content '$say').Trim(); if (`$now -ne `$script:was) { `$script:was = `$now; [Marker]::Set(`$f.Handle, `$(if (`$now -eq 'on') { `$icon } else { [IntPtr]::Zero })) } })
+`$f.Add_Shown({ `$t.Start() }); [void]`$f.ShowDialog()
+"@
+# Whether its colour is somewhere along the bottom of the screen.
+function Marked {
+    To $mid ($screen.Height - 1); Start-Sleep 2
+    $b = New-Object System.Drawing.Bitmap $screen.Width, 110
+    $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, $screen.Height - 110, 0, 0, $b.Size); $n = 0
+    for ($y = 0; $y -lt 110; $y += 4) { for ($x = 0; $x -lt $screen.Width; $x += 4) { $p = $b.GetPixel($x, $y); if ($p.R -gt 220 -and $p.G -lt 60 -and $p.B -gt 220) { $n++ } } }
+    $g.Dispose(); $b.Dispose(); $n -ge 3
+}
+$marker = Start-Process powershell "-NoProfile -EncodedCommand $([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code)))" -PassThru
+Start-Sleep 8
+Expect 'a program without a mark has none' (Marked) $false
+Set-Content $say 'on'; Start-Sleep 2
+Expect 'what a program lays over its button is on its icon' (Marked) $true
+Shot 'mark'
+Set-Content $say 'off'; Start-Sleep 2
+Expect 'and goes when the program takes it away' (Marked) $false
+Set-Content $say 'on'; Start-Sleep 2
 Start-Process $home_ '--quit' -Wait; Start-Sleep 3; Shot 'quit'
 Expect 'when it ends the taskbar is back' (& $taskbar) $true
+Expect 'with the mark, which was passed on' (Marked) $true
+Set-Content $say 'off'; Start-Sleep 2
+Expect 'and the program finds the taskbar again' (Marked) $false
+$marker.Kill()
 Expect 'and so are the banners of Windows' ($null -eq (Banner)) $true
 $crash = Join-Path $env:LOCALAPPDATA 'Sheen\crash.txt'
 if (Test-Path $crash) { Get-Content $crash; $script:wrong++ }

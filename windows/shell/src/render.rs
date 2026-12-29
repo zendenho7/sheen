@@ -689,6 +689,13 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         note(2, "Calendar", "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", "Design review", "Starts in 15 minutes in the small room", 3000),
     ];
     st.badges = vec![("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App".into(), 12)];
+    // A round one, as chats draw it, on the last app that has neither a number nor a message.
+    let round = |x: i32, y: i32| if (2 * x - 31).pow(2) + (2 * y - 31).pow(2) <= 31 * 31 { [0x3c, 0x2d, 0xd9, 0xff] } else { [0; 4] };
+    let disc = (0..32).flat_map(|y| (0..32).flat_map(move |x| round(x, y))).collect();
+    let waits = st.counts();
+    if let Some(w) = st.tasks.iter().rev().filter(|t| !waits.contains_key(&t.id)).find_map(|t| t.windows.first()) {
+        st.marks.insert(*w, ("3 unread".into(), Bitmap::new(32, 32, disc)));
+    }
     st.code = Some(Code { digits: "482913".into(), from: "Messages".into(), copied: false, until: Instant::now() + Duration::from_secs(60) });
     for (t, k) in [
         (500, StashKind::Text("https://www.rust-lang.org/learn".into())),

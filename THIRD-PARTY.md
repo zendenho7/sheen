@@ -32,4 +32,4 @@ SOFTWARE.
 
 ## ManagedShell
 
-The layout of the requests that programs send for their icons in the notification area (`windows/platform/src/tray.rs`) was learned from [ManagedShell](https://github.com/cairoshell/ManagedShell), copyright ManagedShell contributors, under the Apache License 2.0. No code of it is here.
+The layout of the requests that programs send for their icons in the notification area (`windows/platform/src/tray.rs`), and of the marks on their taskbar buttons (`windows/platform/src/marks.rs`), was learned from [ManagedShell](https://github.com/cairoshell/ManagedShell), copyright ManagedShell contributors, under the Apache License 2.0. No code of it is here.

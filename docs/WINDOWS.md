@@ -311,7 +311,13 @@ set before goes to a file first (`banners.json`), and is given back on exit, by 
 - with `--try`, with *Notifications* off for the pill, or while their words cannot be read from Windows' list, nothing is switched off. *Windows shows its own banners too* leaves them on for good.
 
 **The number on an icon** (`core/tasks.rs`) is the one the program gives itself, if it came as a package: that badge is in the same list of Windows. For all others it is
-the notifications that came since the app was last in front. The small pictures that other programs lay over their taskbar button (`SetOverlayIcon`) go to Explorer alone, and cannot be read.
+the notifications that came since the app was last in front. A notification belongs to the app with its sender's name, or to the pin or window that calls itself so (`app_behind` in `shell/state.rs`).
+
+**The mark on an icon** (`platform/marks.rs`) is the small picture a program lays over its own taskbar button (`SetOverlayIcon`), as Teams, Discord and web apps do. It is
+at the top right, as on Windows 11. If the program says in words what it means, it replaces our number; without words it may be anything, such as the face
+of a browser's profile, and goes to the bottom right when there is a number too. `ITaskbarList3` runs inside the program and sends to the window named by `TaskbandHWND` on the first `Shell_TrayWnd`, which is ours. It names a window of
+ours that reads the picture and passes everything on to Explorer. Two limits follow: there are none while Windows' own taskbar is kept, and a program that keeps the window it
+found the first time shows its mark only if it was started after Sheen.
 
 Windows gives other programs the words of a notification but not its picture. That is in the original text, which Windows keeps in
 `wpndatabase.db`; it is opened read-only, with the SQLite that comes with Windows, and only when there is a new notification. That there is one shows in the size and

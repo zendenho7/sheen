@@ -1,6 +1,7 @@
 //! Notification-area icons. Programs send them to whatever window is called `Shell_TrayWnd`;
 //! this one stands in front of Explorer's, keeps a copy, and passes every message on.
 use crate::image::{self, Pixels};
+use crate::marks::{self, Mark};
 use crate::util::{hwnd, id, text};
 use crate::Post;
 use std::cell::RefCell;
@@ -71,6 +72,8 @@ pub enum Event {
         title: String,
         body: String,
     },
+    /// What programs lay over their taskbar buttons.
+    Marks(Vec<Mark>),
 }
 
 /// One request to add, change or remove an icon, as it travels between processes.
@@ -257,6 +260,8 @@ struct Host {
     icons: Vec<Icon>,
     post: Post<Event>,
     restart: Restart,
+    /// Our window for the list of tasks (`marks.rs`), or 0.
+    band: isize,
 }
 thread_local!(static HOST: RefCell<Option<Host>> = const { RefCell::new(None) });
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
@@ -309,14 +314,14 @@ type ShLockSharedFn = unsafe extern "system" fn(*mut c_void, u32) -> *mut c_void
 type ShUnlockSharedFn = unsafe extern "system" fn(*mut c_void) -> BOOL;
 type ShFreeSharedFn = unsafe extern "system" fn(*mut c_void, u32) -> BOOL;
 
-struct ShShared {
+pub(crate) struct ShShared {
     alloc: ShAllocSharedFn,
-    lock: ShLockSharedFn,
-    unlock: ShUnlockSharedFn,
+    pub(crate) lock: ShLockSharedFn,
+    pub(crate) unlock: ShUnlockSharedFn,
     free: ShFreeSharedFn,
 }
 
-fn sh_shared() -> Option<&'static ShShared> {
+pub(crate) fn sh_shared() -> Option<&'static ShShared> {
     static API: OnceLock<Option<ShShared>> = OnceLock::new();
     API.get_or_init(|| unsafe {
         let m = LoadLibraryExW(w!("shlwapi.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
@@ -387,14 +392,18 @@ unsafe fn forward_appbar(w: WPARAM, c: &COPYDATASTRUCT) -> LRESULT {
 }
 
 /// Programs look on the first taskbar for the window that keeps the list of tasks. Without it `ITaskbarList` refuses to
-/// work at all, which some programs do not survive. Explorer still has one, and a new one whenever it starts again.
+/// work at all, which some programs do not survive. Explorer still has one, and a new one whenever it starts again. Ours
+/// stands in front of it and passes everything on; without one of Explorer's there is none.
 unsafe fn lend_tasks(h: HWND) -> isize {
     const NAME: PCWSTR = w!("TaskbandHWND");
     unsafe {
         let bar = explorer();
         let real = bar.map(|e| GetPropW(e, NAME)).unwrap_or_default();
-        if real != GetPropW(h, NAME) {
-            let _ = if real.is_invalid() { RemovePropW(h, NAME).map(|_| ()) } else { SetPropW(h, NAME, Some(real)) };
+        marks::follow(real.0 as isize);
+        let ours = HOST.with_borrow(|t| t.as_ref().map_or(0, |t| t.band));
+        let named = if real.is_invalid() || ours == 0 { real } else { HANDLE(ours as _) };
+        if named != GetPropW(h, NAME) {
+            let _ = if named.is_invalid() { RemovePropW(h, NAME).map(|_| ()) } else { SetPropW(h, NAME, Some(named)) };
         }
         bar.map_or(0, id)
     }
@@ -490,8 +499,10 @@ pub fn start(post: Post<Event>) {
         let Ok(hi) = GetModuleHandleW(None) else { return };
         let wc = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: hi.into(), lpszClassName: w!("Shell_TrayWnd"), ..Default::default() };
         RegisterClassW(&wc);
-        HOST.set(Some(Host { icons: vec![], post, restart: Restart::default() }));
         let Ok(h) = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("Shell_TrayWnd"), None, WS_POPUP, 0, 0, 0, 0, None, None, Some(hi.into()), None) else { return };
+        let told = post.clone();
+        let band = marks::open(hi.into(), std::sync::Arc::new(move |m| told(Event::Marks(m))));
+        HOST.set(Some(Host { icons: vec![], post, restart: Restart::default(), band }));
         // Programs look for the notification area inside.
         let _ = CreateWindowExW(Default::default(), w!("Static"), None, WS_CHILD, 0, 0, 0, 0, Some(h), None, Some(hi.into()), None);
         // Programs running as administrator are allowed to talk to us, and so are the ones below.
@@ -510,6 +521,7 @@ pub fn start(post: Post<Event>) {
         while GetMessageW(&mut m, None, 0, 0).as_bool() {
             DispatchMessageW(&m);
         }
+        marks::close(band, hi.into());
         WINDOW.store(0, Relaxed);
         let _ = UnregisterClassW(w!("Shell_TrayWnd"), Some(hi.into()));
     });

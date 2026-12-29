@@ -135,6 +135,8 @@ pub struct Sprite {
     pub magnify: bool,
     /// How much waits behind it, on its corner; 0 for nothing.
     pub count: u32,
+    /// What the program itself laid over its taskbar button.
+    pub mark: Option<Rc<Bitmap>>,
 }
 #[derive(Clone)]
 pub enum Drawn {
@@ -410,6 +412,11 @@ pub fn draw_sprite(p: &Painter, c: &Palette, s: &Sprite, r: Rect) {
         Drawn::Icon(b, o) => p.image_fit(b, r, *o),
         Drawn::Letter(n) => letter(p, c, n, r),
         Drawn::Dot(col) => p.fill(r, r.h / 2.0, *col),
+    }
+    if let Some(m) = &s.mark {
+        // Where Windows 11 has it, unless a number of ours is there.
+        let d = (r.h * 0.46).clamp(12.0, 21.0);
+        p.image_fit(m, rect(r.right() - d, if s.count > 0 { r.bottom() - d } else { r.y }, d, d), 1.0);
     }
     if s.count > 0 {
         let (h, text) = ((r.h * 0.42).clamp(12.0, 19.0), sheen_core::tasks::alert_text(s.count));

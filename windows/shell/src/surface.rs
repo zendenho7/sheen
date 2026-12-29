@@ -480,7 +480,8 @@ impl Page {
                     d.go(r, q, cx.motion.follow(), cx.motion.content_in())?;
                 }
                 _ => {
-                    let changed = live.sprite.draw != s.draw || live.sprite.r.w != s.r.w || live.sprite.count != s.count;
+                    let changed =
+                        live.sprite.draw != s.draw || live.sprite.r.w != s.r.w || live.sprite.count != s.count || live.sprite.mark.as_ref().map(Rc::as_ptr) != s.mark.as_ref().map(Rc::as_ptr);
                     if live.pic.is_none() {
                         let (holder, l) = (cx.gfx.compositor.CreateContainerVisual()?, cx.gfx.layer()?);
                         holder.Children()?.InsertAtTop(&l.visual)?;

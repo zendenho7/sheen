@@ -427,6 +427,8 @@ pub struct State {
     pub seen: HashSet<u32>,
     /// The numbers programs put on their own icons.
     pub badges: Vec<(String, u32)>,
+    /// The pictures they lay over their taskbar buttons, by window, with what they say about them.
+    pub marks: HashMap<isize, (String, Rc<Bitmap>)>,
     pub toast: Option<Toast>,
     /// Once they are known.
     pub agents: Option<Vec<Agent>>,
@@ -531,6 +533,7 @@ impl State {
             notes_denied: false,
             seen: Default::default(),
             badges: vec![],
+            marks: HashMap::new(),
             toast: None,
             code: None,
             shot: None,
@@ -611,8 +614,23 @@ impl State {
     }
     fn app_behind(&self, id: &str, name: &str) -> String {
         let under = |a: &str| id.strip_prefix(a).is_some_and(|r| r.starts_with('.'));
-        let app = self.apps.iter().find(|a| a.id == *id).or_else(|| self.apps.iter().filter(|a| under(&a.id)).max_by_key(|a| a.id.len()));
+        let same = |a: &str| !id.is_empty() && a.eq_ignore_ascii_case(id);
+        if let Some(a) = self.apps.iter().find(|a| same(&a.id)) {
+            return a.id.clone();
+        }
+        // A profile of a browser or a web app is on the taskbar under a name of its own: that of its shortcut, or of its window.
+        if let Some(s) = self.shortcuts.iter().find(|s| s.program.is_empty() && !s.file.is_empty() && same(&s.id)) {
+            return s.file.clone();
+        }
+        if let Some(o) = self.wins.iter().find(|w| same(&w.aumid)).and_then(|w| self.owner.get(&w.hwnd)) {
+            return o.clone();
+        }
+        let app = self.apps.iter().filter(|a| under(&a.id)).max_by_key(|a| a.id.len());
         app.or_else(|| self.apps.iter().find(|a| !name.is_empty() && a.name == *name)).map_or(id, |a| &a.id).to_string()
+    }
+    /// What an app has laid over its taskbar button, unless it is muted.
+    pub fn mark(&self, t: &Task) -> Option<&(String, Rc<Bitmap>)> {
+        t.windows.iter().find_map(|w| self.marks.get(w)).filter(|_| !self.cfg.alerts.muted.contains(&t.id))
     }
     /// How much waits in each app, by its id. Whoever is muted has no number either.
     pub fn counts(&self) -> HashMap<String, u32> {
@@ -788,6 +806,32 @@ mod tests {
         st.look_at_active();
         st.notes = vec![note(5, "mail"), note(1, "mail")];
         assert_eq!(of(&st, "mail"), 2);
+    }
+    #[test]
+    fn a_message_finds_its_icon_under_other_names() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
+        let app = |id: &str, name: &str| os::apps::App { id: id.into(), name: name.into(), ..Default::default() };
+        st.apps = vec![app("Chrome", "Google Chrome"), app("Team.Chat", "Chat")];
+        st.shortcuts = vec![sheen_core::tasks::Shortcut { id: "Chrome.Profile2".into(), file: r"C:\pins\Work.lnk".into(), ..Default::default() }];
+        st.wins.push(os::wins::Win { hwnd: 10, title: "x".into(), aumid: "Odd.Name".into(), exe: String::new(), pid: 1, minimized: false, monitor: 1 });
+        st.owner.insert(10, r"C:\odd.exe".into());
+        let of = |id: &str, name: &str| st.app_behind(id, name);
+        assert_eq!(of("team.chat", ""), "Team.Chat", "Windows does not tell capitals apart");
+        assert_eq!(of("Chrome.Profile2", ""), r"C:\pins\Work.lnk", "a pinned profile");
+        assert_eq!(of("Chrome.Profile3", ""), "Chrome", "one that is not");
+        assert_eq!(of("odd.name", ""), r"C:\odd.exe", "as its window calls itself");
+        assert_eq!((of("other", "Chat"), of("nobody", "")), ("Team.Chat".into(), "nobody".into()));
+    }
+    #[test]
+    fn a_mark_is_on_the_app_of_its_window() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
+        st.marks.insert(11, ("3 unread".into(), Bitmap::new(1, 1, vec![0; 4])));
+        let task = |id: &str, windows: &[isize]| Task { id: id.into(), windows: windows.to_vec(), pinned: false };
+        let words = |st: &State, t: &Task| st.mark(t).map(|m| m.0.clone());
+        assert_eq!(words(&st, &task("chat", &[10, 11])).as_deref(), Some("3 unread"));
+        assert_eq!(words(&st, &task("mail", &[12])), None);
+        st.cfg.alerts.muted = vec!["chat".into()];
+        assert_eq!(words(&st, &task("chat", &[10, 11])), None);
     }
     #[test]
     fn a_second_screen_shows_what_is_on_it() {

@@ -11,6 +11,7 @@ pub mod downloads;
 pub mod files;
 pub mod image;
 pub mod keys;
+pub mod marks;
 pub mod media;
 pub mod net;
 pub mod notify;

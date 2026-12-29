@@ -732,7 +732,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     f.add(slot, |ui, r| {
         let a = r.center(36.0 + more, 32.0 + more);
         let draw = ui.st.icon(crate::icons::MARK).map_or(Drawn::Letter(sheen_core::APP.into()), |b| Drawn::Icon(b, 1.0));
-        ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw, magnify: true, count: 0 });
+        ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw, magnify: true, count: 0, mark: None });
         let s = ui.spot(a, tr("Start"), 11.0, Act::Toggle(What::Start));
         s.alt = Act::Open(What::Menu(Menu::Power));
         s.pic = Some(START.into());
@@ -740,18 +740,22 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let tasks = st.tasks_on(ctx.monitor);
     let n = tasks.len().min(ctx.apps);
     let counts = st.counts();
-    let count = |t: &sheen_core::tasks::Task| counts.get(&t.id).copied().unwrap_or(0);
+    // A picture that says what it counts takes the place of our own number. One without words may be anything, such as the face
+    // of a browser's profile.
+    let count = |t: &sheen_core::tasks::Task| if st.mark(t).is_some_and(|m| !m.0.is_empty()) { 0 } else { counts.get(&t.id).copied().unwrap_or(0) };
     for t in &tasks[..n] {
         f.add(slot, |ui, r| {
             let name = st.app_name(&t.id);
             let on = t.windows.contains(&st.active);
-            let (alert, count) = (st.alert(t), count(t));
+            let (alert, count, mark) = (st.alert(t), count(t), st.mark(t));
             let open = if t.windows.is_empty() { String::new() } else { format!(", {}", plural(t.windows.len() as u64, "window", "windows")) };
             let s = ui.spot(r.center(38.0 + more, 34.0 + more), &format!("{name}{open}"), 11.0, Act::App(t.id.clone()));
             s.alt = Act::Open(What::Menu(Menu::App(t.id.clone())));
             s.tip = Some(name.clone());
             if count > 0 {
                 s.detail = format!("{}: {count}", tr("Notifications"));
+            } else if let Some(m) = mark {
+                s.detail = m.0.clone();
             }
             s.drag = Some(t.id.clone());
             s.pic = s.drag.clone();
@@ -761,7 +765,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
                 Some(b) => Drawn::Icon(b, 1.0),
                 None => Drawn::Letter(name),
             };
-            ui.out.sprites.push(Sprite { key: t.id.clone(), r: icon, draw, magnify: true, count });
+            ui.out.sprites.push(Sprite { key: t.id.clone(), r: icon, draw, magnify: true, count, mark: mark.map(|m| m.1.clone()) });
             if !t.windows.is_empty() {
                 let w = if on {
                     16.0
@@ -783,13 +787,14 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
                     draw: Drawn::Dot(col),
                     magnify: false,
                     count: 0,
+                    mark: None,
                 });
             }
         });
     }
     if n < tasks.len() {
         f.add(slot, |ui, r| {
-            let alert = tasks[n..].iter().any(|t| st.alert(t) || count(t) > 0);
+            let alert = tasks[n..].iter().any(|t| st.alert(t) || count(t) > 0 || st.mark(t).is_some_and(|m| !m.0.is_empty()));
             ui.p.icon(g::MORE, r, 16.0, if alert { c.warn } else { c.dim });
             ui.spot(r.center(36.0, 32.0), tr("More apps"), 11.0, Act::Toggle(What::Widget(Island::Apps)));
         });
