@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Sheen: what they will notice, in plain words.
 
+## 0.1.6
+
+- On Ubuntu: the dock and the island no longer flicker or vanish over a window that fills the screen, such as a maximised web app.
+- On Ubuntu: an app that is updated while it runs keeps its one icon in the dock. Before, it was there twice, and the dock grew with
+  every app that was opened or closed, until the next login.
+- On Ubuntu: a message with a picture that comes from no known app is shown. Before, the island stayed empty until the next login.
+
 ## 0.1.5
 
 - On Ubuntu: the dock no longer leaves while the pointer is on it, which happened when the computer was busy, or when a program on another

@@ -19,6 +19,7 @@ import {ModelPanel, ModelTile} from './model.js';
 import {ModesPanel, ModesTile} from './modes.js';
 import {MusicPanel} from './musicPanel.js';
 import {MusicTile} from './musicTile.js';
+import {OnTop} from './onTop.js';
 import {paletteNow} from './palette.js';
 import {Popup} from './popup.js';
 import {Previews} from './previews.js';
@@ -81,6 +82,7 @@ export class Bar {
         this._icons = [];
         this._feed.disconnectObject(this);
         this._feed.watch(this, false);
+        this._onTop.set(false);
         Main.layoutManager.removeChrome(this._ground);
         this._ground.destroy();
         this._name.destroy();
@@ -187,6 +189,9 @@ export class Bar {
             name: 'sheenGround', reactive: true, track_hover: true, visible: false,
             layout_manager: new Clutter.FixedLayout(), width: this._monitor.width, height: FROM_EDGE,
         });
+        this._onTop = new OnTop();
+        // Where it always stands, windows end above it.
+        this._ground.connect('notify::visible', () => this._onTop.set(this._ground.visible && !this._stays));
         this._ground.connect('notify::hover', () => {
             if (this._ground.hover) {
                 this.show();
@@ -281,16 +286,22 @@ export class Bar {
         this._glass.colour(palette);
     }
 
-    /** Shows the favourites, then what else runs. Icons that stay are kept, so nothing flickers. */
+    /**
+     * Shows the favourites, then what else runs. Icons that stay are kept, so nothing flickers.
+     *
+     * An app that was updated while it ran is there twice, under one id: as it was, with its windows, and as it is now. Then
+     * the one that runs is shown, and both if both have windows.
+     */
     fill() {
-        const favourites = AppFavorites.getAppFavorites().getFavorites();
-        const running = Shell.AppSystem.get_default().get_running().filter(app => !favourites.includes(app));
-        const wanted = [...favourites, ...running];
-        const kept = new Map(this._icons.filter(icon => icon.app).map(icon => [icon.app.get_id(), icon]));
+        const running = Shell.AppSystem.get_default().get_running();
+        const favourites = AppFavorites.getAppFavorites().getFavorites()
+            .map(app => running.includes(app) ? app : running.find(each => each.get_id() === app.get_id()) ?? app);
+        const wanted = [...new Set([...favourites, ...running])];
+        const kept = new Map(this._icons.filter(icon => icon.app).map(icon => [icon.app, icon]));
         const grid = this._icons.find(icon => !icon.app) ?? this._gridButton();
         const next = wanted.map(app => {
-            const icon = kept.get(app.get_id()) ?? this._watch(new AppIcon(app, this._folder, this._alerts, () => this._settle()));
-            kept.delete(app.get_id());
+            const icon = kept.get(app) ?? this._watch(new AppIcon(app, this._folder, this._alerts, () => this._settle()));
+            kept.delete(app);
             return icon;
         });
         kept.forEach(icon => icon.destroy());

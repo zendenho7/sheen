@@ -17,6 +17,7 @@ import {TABS, grows, makeBeside, makeFace} from './faces.js';
 import {Ink} from './ink.js';
 import {LINGER, Linger} from './linger.js';
 import {choices, inOrder, pick, shrinks} from './moments.js';
+import {OnTop} from './onTop.js';
 import {openAddress, openFolderOf} from './opening.js';
 import {arrives, takes} from './pace.js';
 import {row} from './parts.js';
@@ -102,7 +103,12 @@ export class Island {
         this._clips = clips;
         this._popup = new Popup(monitor, () => (this._opened = null), 'below');
         this._build();
-        this._covered = new Covered(monitor, ROOM.width, ROOM.height, () => this.show());
+        this._covered = new Covered(monitor, ROOM.width, ROOM.height, () => {
+            this._keepOnTop();
+            this.show();
+        });
+        this._ground.connect('notify::visible', () => this._keepOnTop());
+        this._keepOnTop();
         this._edge = new Edge(monitor, () => this._call(), {top: true, carried: () => shelf.open(monitor, BELOW, true)});
         now.connectObject('changed', () => this.show(), 'tick', () => this._refresh(), this);
         now.feed.connectObject('failed', (_feed, ask, why) => {
@@ -123,9 +129,15 @@ export class Island {
         this._now.hold(this, false);
         this._edge.destroy();
         this._covered.destroy();
+        this._onTop.set(false);
         this._leaving.stop();
         Main.layoutManager.removeChrome(this._ground);
         this._ground.destroy();
+    }
+
+    /** It is there all the time, but in full screen, so it asks only where a window is under it. */
+    _keepOnTop() {
+        this._onTop.set(this._ground.visible && this._covered.yes);
     }
 
     get visible() {
@@ -192,6 +204,7 @@ export class Island {
     }
 
     _build() {
+        this._onTop = new OnTop();
         this._ground = new St.Widget({
             name: 'sheenIsleGround', layout_manager: new Clutter.FixedLayout(), width: this._monitor.width, height: 1,
         });

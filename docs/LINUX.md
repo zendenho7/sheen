@@ -31,6 +31,7 @@ Each module uses only those below it.
 | `moods.js`, `moodsPanel.js`, `moodList.js` | Moods: look, mode and windows in one choice; the panel; and the rules |
 | `places.js` | Where the windows are, and bringing them back there |
 | `overviewDock.js` | GNOME's dock in the overview, out of the way of ours |
+| `onTop.js` | Keeps the dock and the island in sight over a window that covers a screen |
 | `linger.js` | How long something that was called waits for the pointer before it leaves |
 | `runs.js` | Long commands, from the files that `sheen run` writes |
 | `meetings.js` | The meeting that begins soon, and its link, from the calendars GNOME knows |
@@ -162,5 +163,6 @@ kept in `~/.local/state/sheen/runs.json` under a fingerprint of the command, bec
 | A file is pushed against the top to open the shelf | GNOME tells the shell nothing of a drag between windows. The edge still feels the pointer, and the picture that is dragged shows that something is carried |
 | Updates come from the repository, not as a download | The helper is built in seconds, on the computer it is for |
 | The dock and the island measure whether the pointer is on them | GNOME's own mark stays set when a pressed button goes away with its face, and is late when the computer is too busy to draw: the dock left from under the pointer |
+| The dock and the island ask GNOME to draw while they are over a window | GNOME sends a window that covers a screen straight there, and what is over it is seen only while something moves. A desktop without a screen never does that, so the test reads what GNOME says of each frame |
 | A barrier lets the pointer go sideways too | Mutter holds a pointer that leaves the edge aslant when only straight away is allowed |
 | The dock is hidden until the pointer is pushed against the edge | Windows get the whole screen. Pushing instead of touching, so aiming at something low in a window does not call it |

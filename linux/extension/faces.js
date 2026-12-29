@@ -225,11 +225,11 @@ const SMALL = {
         const {message} = now, {source} = message, body = plainText(message.body, message.useBodyMarkup), sender = source.title ?? '';
         const code = now.settings.get('isleCode') ? codeIn(`${message.title}\n${body}`) : null;
         // The picture is who wrote, with the app on its corner, or else the app.
-        const app = source.icon ?? 'dialog-information-symbolic', who = message.gicon ?? app;
+        const app = source.icon, who = message.gicon ?? app ?? 'dialog-information-symbolic';
         const face = new St.Widget({style_class: 'sheen-card-face', layout_manager: new Clutter.BinLayout(), y_align: Clutter.ActorAlign.START});
         face.add_child(picture(who));
-        if (who !== app && !(who.equal?.(app)))
-            face.add_child(new St.Icon({style_class: 'sheen-card-app', gicon: source.icon, x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.END, x_expand: true, y_expand: true}));
+        if (app && who !== app && !who.equal(app))
+            face.add_child(new St.Icon({style_class: 'sheen-card-app', gicon: app, x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.END, x_expand: true, y_expand: true}));
         const from = words('sheen-card-from', sender), title = message.title || sender;
         const lines = column('sheen-card-lines', ...sender && sender !== title ? [from] : [], words('sheen-card-title', title));
         lines.set({x_expand: true, y_align: CENTER});
