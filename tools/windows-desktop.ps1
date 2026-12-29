@@ -66,6 +66,28 @@ function Stripes($theme) {
     Start-Process powershell "-NoProfile -Command `"$code`"" -PassThru
 }
 function Expect($what, $is, $want) { if ($is -eq $want) { "ok     $what" } else { "wrong  ${what}: $is"; $script:wrong++ } }
+# A program that sends messages, as far as Windows is concerned: a name is all it takes.
+$sender = 'Sheen.Test'
+$banners = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\$sender"
+function Banner { (Get-ItemProperty $banners -ErrorAction SilentlyContinue).ShowBanner }
+# Only the old PowerShell reaches what sends them.
+function Tell($title, $text) {
+    $code = @"
+[void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+[void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
+`$xml = New-Object Windows.Data.Xml.Dom.XmlDocument
+`$xml.LoadXml('<toast><visual><binding template="ToastGeneric"><text>$title</text><text>$text</text></binding></visual></toast>')
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('$sender').Show((New-Object Windows.UI.Notifications.ToastNotification `$xml))
+"@
+    powershell -NoProfile -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code)))
+}
+New-Item -Force "HKCU:\Software\Classes\AppUserModelId\$sender" | New-ItemProperty -Name DisplayName -Value 'Chat' | Out-Null
+New-Item -Force $banners | Out-Null
+# A server lets no program read them until somebody says so, as under Settings, Privacy, Notifications.
+foreach ($hive in 'HKCU:\Software', 'HKLM:\SOFTWARE') {
+    $consent = "$hive\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userNotificationListener"
+    foreach ($k in $consent, "$consent\NonPackaged") { if (-not (Test-Path $k)) { New-Item -Force $k | Out-Null }; Set-ItemProperty $k Value Allow }
+}
 
 $env:SHEEN_HOME = Join-Path ([IO.Path]::GetTempPath()) ('sheen-' + [guid]::NewGuid())
 New-Item -ItemType Directory $env:SHEEN_HOME | Out-Null
@@ -167,6 +189,10 @@ Expect 'the first run is shown' (Ours $mid $middle) $true
 [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1; Shot 'first-run-pair'
 [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 2
 Expect 'and ends' (Ours $mid ($middle + 150)) $false
+Tell 'Olek Kowal' 'Are we still on for tomorrow? I can bring the prints, the frames and the lamp.'; Start-Sleep 3; Shot 'message'
+Expect 'the island tells a message' (Ours $mid 60) $true
+Expect 'and Windows is told to leave it its banner' (Banner) 0
+Start-Sleep 8
 Win 0x4E; Start-Sleep -Milliseconds 1500; Shot 'today'
 Expect 'Win+N opens Today at the island' (Ours $mid 200) $true
 # Its text is dark now, as Windows is light here.
@@ -263,6 +289,7 @@ Expect 'and there is still one' (& $running)[0] $before
 Expect 'opened again it takes the place of the installed one' ((& $running).Count -eq 1 -and (& $running)[0] -ne $before) $true
 Start-Process $home_ '--quit' -Wait; Start-Sleep 3; Shot 'quit'
 Expect 'when it ends the taskbar is back' (& $taskbar) $true
+Expect 'and so are the banners of Windows' ($null -eq (Banner)) $true
 $crash = Join-Path $env:LOCALAPPDATA 'Sheen\crash.txt'
 if (Test-Path $crash) { Get-Content $crash; $script:wrong++ }
 # Not the code of the last command that ran, which was a test of its own.
