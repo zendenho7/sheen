@@ -7,11 +7,12 @@
 //! From [Lumbak](https://github.com/Joansitoh/lumbak), copyright (c) 2026 Joansitoh and lumbak contributors, under the MIT license
 //! (see THIRD-PARTY.md), and fitted to the glass here.
 use std::ffi::c_void;
+use std::sync::OnceLock;
 use windows::core::{factory, h, w, IUnknown, Interface, Result, GUID, HRESULT, PCSTR};
 use windows::Foundation::Metadata::ApiInformation;
 use windows::Win32::Foundation::{E_FAIL, E_NOTIMPL, HWND, RECT};
 use windows::Win32::Graphics::Dwm::*;
-use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
 use windows::UI::Composition::{Compositor, ContainerVisual, Visual};
 
 /// dwmapi's number 147: (our window, the pictured one, 2, how, the DirectComposition device, the
@@ -46,13 +47,18 @@ pub(crate) fn compositor() -> Result<Compositor> {
     }
 }
 
+/// Looked up once: whether it is there does not change while the program runs.
 fn picture() -> Result<Picture> {
+    static FOUND: OnceLock<Option<Picture>> = OnceLock::new();
+    FOUND.get_or_init(|| find().ok()).ok_or(E_NOTIMPL.into())
+}
+fn find() -> Result<Picture> {
     // Only where the number is known to be that function: Windows 11 (contract 14 is its first).
     if !ApiInformation::IsApiContractPresentByMajor(h!("Windows.Foundation.UniversalApiContract"), 14)? {
         return Err(E_NOTIMPL.into());
     }
     unsafe {
-        let f = GetProcAddress(LoadLibraryW(w!("dwmapi.dll"))?, PCSTR(147 as _)).ok_or(E_NOTIMPL)?;
+        let f = GetProcAddress(LoadLibraryExW(w!("dwmapi.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32)?, PCSTR(147 as _)).ok_or(E_NOTIMPL)?;
         Ok(std::mem::transmute::<unsafe extern "system" fn() -> isize, Picture>(f))
     }
 }
