@@ -71,8 +71,17 @@ def read_json(path):
 # ---- installing and updating ----
 
 def versions():
-    """The installed versions, the newest first."""
-    return read(place() / "current").split()
+    """The installed versions, the newest first, also when they wait for the next login."""
+    return (read(place() / "next") or read(place() / "current")).split()
+
+
+def fresh(name):
+    """`name`, or with a number behind it when there is one of that name: what the desktop has read is never replaced."""
+    number, free = 1, name
+    while (place() / "versions" / free).exists():
+        number += 1
+        free = f"{name}-{number}"
+    return free
 
 
 def build(source, target=None):
@@ -85,24 +94,29 @@ def build(source, target=None):
 
 
 def put(source, helper, name, commit):
-    """Installs `source` as the version `name`. The one that ran last stays, in case this one does not start."""
+    """
+    Installs `source` as the version `name`, which must be `fresh`. The one that ran last stays, in case this one does not
+    start. Returns whether it shows only after the next login: the running desktop keeps its loader, and a version is
+    never started by the loader of another. Until then it is named in `next`, which the new loader takes over.
+    """
     home, extension = place(), source / "linux/extension"
     new = home / "versions" / name
     first = not (home / "versions").exists()
     if first:
         shutil.rmtree(home, ignore_errors=True)  # An older Sheen had its files side by side.
-    shutil.rmtree(new, ignore_errors=True)
     shutil.copytree(extension, new, ignore=shutil.ignore_patterns(*LOADER))
     shutil.copy(helper, new / "sheen-helper")
     write(new / "version.json", json.dumps({"commit": commit, "tool": str(ROOT / "linux/tools/switch")}))
-    anew = first
+    waits = home / "next"
+    anew = first or waits.exists()
     for file in LOADER:
         if read(home / file) != read(extension / file):
             write(home / file, read(extension / file))
             anew = True
     ran = [read_json(home / "running").get("version"), *versions()]
     kept = [name, *[old for old in ran if old and old != name and (home / "versions" / old).exists()][:1]]
-    write(home / "current", "\n".join(kept) + "\n")
+    write(waits if anew and not first else home / "current", "\n".join(kept) + "\n")
+    kept += read(home / "current").split()
     for old in (home / "versions").iterdir():
         if old.name not in kept:
             shutil.rmtree(old, ignore_errors=True)
@@ -148,8 +162,8 @@ def tell(name, anew):
 
 
 def install():
-    name = time.strftime("work-%Y%m%d-%H%M%S")
     helper = build(ROOT)  # First: when that fails, what is installed stays.
+    name = fresh(time.strftime("work-%Y%m%d-%H%M%S"))
     return tell(name, put(ROOT, helper, name, git("rev-parse", "HEAD")))
 
 
@@ -191,8 +205,9 @@ def update():
         # Files get the time of now, or cargo takes an old commit for something it has built already.
         subprocess.run(["tar", "-xm", "-C", copy], input=archive.stdout, check=True)
         helper = build(Path(copy), cache / "build")
-        anew = put(Path(copy), helper, newest[:12], newest)
-    return tell(newest[:12], anew)
+        name = fresh(newest[:12])
+        anew = put(Path(copy), helper, name, newest)
+    return tell(name, anew)
 
 
 # ---- on and off ----

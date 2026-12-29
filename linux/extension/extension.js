@@ -3,8 +3,8 @@
  *
  * GNOME reads the files of an extension once in a session. So this file and `metadata.json` stay the same, and each
  * version lies in a folder of its own, which the desktop has not read before. The file `current` names the versions,
- * the newest first; when one does not start, the next is taken. What is shown is written to `running`, for the
- * `sheen` command. Everything on the screen belongs to the version's `Dock`.
+ * the newest first; when one does not start, the next is taken. Versions that came with another loader wait in the file
+ * `next` until that loader runs, from the next login on. What is shown is written to `running`, for the `sheen` command. Everything on the screen belongs to the version's `Dock`.
  */
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -20,7 +20,11 @@ export default class Sheen extends Extension {
             this._started = Main.layoutManager.connect('startup-complete', () => this._allowOverview());
         }
         /** What outlives a version and the lock screen, where GNOME switches extensions off. */
-        this._kept ??= {};
+        if (!this._kept) {
+            this._kept = {};
+            // The first time in this session, so this is the loader that lies beside the file.
+            this._takeOver();
+        }
         this._on = true;
         this._watch = this.dir.get_child('current').monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, null);
         this._watch.connect('changed', () => this._load());
@@ -60,6 +64,16 @@ export default class Sheen extends Extension {
             }
         }
         this._tell('', trouble);
+    }
+
+    /** From now on `current` names the versions that waited for this loader. */
+    _takeOver() {
+        try {
+            this.dir.get_child('next').move(this.dir.get_child('current'), Gio.FileCopyFlags.OVERWRITE, null, null);
+        } catch (error) {
+            if (!error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
+                console.warn(`Sheen: ${error.message}`);
+        }
     }
 
     _names() {

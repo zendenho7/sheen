@@ -1,4 +1,4 @@
-import {changeText, choices, clockGone, clockLeft, codeIn, inOrder, joinLink, meetingNow, minutesIn, pick, progress, shrinks, taskIn, untilText} from '../extension/moments.js';
+import {changeText, choices, clockGone, clockLeft, codeIn, inOrder, joinLink, meetingNow, minutesIn, newsIn, pick, plainText, progress, shrinks, taskIn, untilText} from '../extension/moments.js';
 
 let failed = 0;
 function same(got, wanted, what) {
@@ -57,3 +57,9 @@ same(['agent fix the tests', 'Agent  Why?', 'agent', 'agents of change'].map(tas
 if (failed)
     imports.system.exit(1);
 print('moments: ok');
+same([plainText('<b>Ola</b> &amp; <i>Jan</i>\n said &#39;hi&#39; &#x2014; &lt;3 &nope;', true), plainText('a < b && c > d &amp;', false), plainText('&amp;lt;', true), plainText(null, true)],
+    ['Ola & Jan said \'hi\' \u2014 <3 &nope;', 'a < b && c > d &amp;', '&lt;', ''], 'the words of a notification without its marks');
+same(newsIn('{"commit": "abc", "changes": ["fix: a"]}'), {commit: 'abc', changes: ['fix: a']}, 'what the command says about a newer version');
+same(['', 'warning: x\n{"commit": "abc", "changes": []}', 'null', '{"commit": "abc"}', '{"commit": 1, "changes": []}', '{"commit": "abc", "changes": [1]}'].map(newsIn),
+    [null, null, null, null, null, null], 'anything else is no news, and no error');
+

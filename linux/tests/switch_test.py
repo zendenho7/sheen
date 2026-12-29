@@ -20,6 +20,8 @@ loader.exec_module(switch)
 
 
 class Case(unittest.TestCase):
+    loader = "loader"
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -32,7 +34,7 @@ class Case(unittest.TestCase):
     def source(self, words="one"):
         extension = self.home / "source/linux/extension"
         extension.mkdir(parents=True, exist_ok=True)
-        for name, text in {"extension.js": "loader", "metadata.json": "{}", "dock.js": words}.items():
+        for name, text in {"extension.js": self.loader, "metadata.json": "{}", "dock.js": words}.items():
             (extension / name).write_text(text)
         (self.home / "helper").write_text("helper")
         return self.home / "source"
@@ -56,11 +58,11 @@ class Installing(Case):
         self.assertFalse((switch.place() / "dock.js").exists())
 
     def test_it_does_not_say_that_the_one_before_is_back_when_none_starts(self):
-        for shown, words in ("old", "is back"), ("", "No version starts"):
-            self.put("new")
-            (switch.place() / "running").write_text(json.dumps({"wanted": "new", "version": shown, "error": "why"}))
+        for name, shown, words in ("new", "old", "is back"), ("newer", "", "No version starts"):
+            self.put(name)
+            (switch.place() / "running").write_text(json.dumps({"wanted": name, "version": shown, "error": "why"}))
             with mock.patch.object(switch, "names", return_value=[switch.ID]), redirect_stdout(io.StringIO()) as said:
-                self.assertEqual(switch.tell("new", False), 1)
+                self.assertEqual(switch.tell(name, False), 1)
             self.assertIn(words, said.getvalue())
             self.assertIn("why", said.getvalue())
 
@@ -71,6 +73,29 @@ class Installing(Case):
         self.put("worse")
         self.assertEqual(switch.versions(), ["worse", "good"])
         self.assertEqual({each.name for each in (switch.place() / "versions").iterdir()}, {"worse", "good"})
+
+    def test_two_installed_in_the_same_second_are_two(self):
+        self.put("work")
+        self.assertEqual(switch.fresh("work"), "work-2")
+        self.put("work-2", "two")
+        self.assertEqual(switch.fresh("work"), "work-3")
+        with self.assertRaises(FileExistsError):
+            self.put("work", "three")
+        self.assertEqual((switch.place() / "versions/work/dock.js").read_text(), "one")
+        self.assertEqual(switch.versions(), ["work-2", "work"])
+
+    def test_a_new_loader_waits_for_the_next_login_with_the_version_it_belongs_to(self):
+        self.put("old")
+        (switch.place() / "running").write_text(json.dumps({"wanted": "old", "version": "old"}))
+        self.loader = "another loader"
+        self.assertTrue(self.put("new", "two"))
+        self.assertEqual((switch.place() / "current").read_text().split(), ["old"])
+        self.assertEqual((switch.place() / "next").read_text().split(), ["new", "old"])
+        self.assertEqual(switch.versions(), ["new", "old"])
+        # The loader is the same now, but the desktop still runs the one before.
+        self.assertTrue(self.put("newest", "three"))
+        self.assertEqual((switch.place() / "current").read_text().split(), ["old"])
+        self.assertEqual({each.name for each in (switch.place() / "versions").iterdir()}, {"newest", "old"})
 
     def test_another_program_of_that_name_is_left_alone(self):
         (self.home / "bin").mkdir()

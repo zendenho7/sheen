@@ -24,6 +24,10 @@ expect 'nothing of it is left when it is off' 'global.parts()' '""'
 expect 'and GNOME has its bar and dock back' '[Main.layoutManager.panelBox.opacity, Main.overview.dash.scale_y].join()' '"255,1"'
 gnome-extensions enable sheen@zen.local; sleep 1.5
 expect 'it comes back under a window, as after the lock screen' 'global.parts()' "$all"
+printf 'later\n' > "$extension/next"
+gnome-extensions disable sheen@zen.local; sleep 1; gnome-extensions enable sheen@zen.local; sleep 1.5
+[ "$(running)" = second ] && [ -f "$extension/next" ] && echo "ok     a version for another loader waits for the next login" || echo "wrong  a version for another loader: $(cat "$extension/running")"
+rm "$extension/next"
 put broken 's/this\._dress();/throw new Error("on purpose");/'
 [ "$(running)" = second ] && echo "ok     the one before takes the place of one that does not start" || echo "wrong  falling back: $(cat "$extension/running")"
 expect 'and nothing is left of the one that did not' 'global.parts()' "$all"

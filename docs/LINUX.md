@@ -78,6 +78,7 @@ The `sheen` command is `linux/tools/switch`, a Python program without other pack
   extension.js, metadata.json     the loader; when it changes, one login is needed
   current                         the installed versions, the newest first
   running                         what the desktop shows now, written by the loader
+  next                            the same, while they wait for the next login
   versions/<name>/                one version: its code, style, helper, and version.json
 ```
 
@@ -87,6 +88,10 @@ the folder it was called from, builds the helper there, and writes `current` las
 and only then takes the old one off the screen. When it does not start, the one that ran last comes back.
 
 `sheen run` writes `$XDG_RUNTIME_DIR/sheen/runs/<pid>.json` at the beginning and the end of a command. How long commands take is
+The loader itself stays as it is until the next login. A version that comes with another one is named in `next` in the place of
+`current`, and the new loader takes that over when the session begins, so no version is started by a loader it was not made for.
+A folder in `versions` is never written twice.
+
 kept in `~/.local/state/sheen/runs.json` under a fingerprint of the command, because a command can hold a password.
 
 ## What holds

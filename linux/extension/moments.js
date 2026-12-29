@@ -87,6 +87,16 @@ export function untilText(begin, now) {
         return `In ${minutes} min`;
     return minutes === 0 ? 'Now' : `Began ${-minutes} min ago`;
 }
+/** What `sheen update --check` says, {commit, changes}, or null when it is anything else. */
+export function newsIn(said) {
+    try {
+        const {commit, changes} = JSON.parse(said);
+        return typeof commit === 'string' && Array.isArray(changes) && changes.every(change => typeof change === 'string') ? {commit, changes} : null;
+    } catch {
+        return null;
+    }
+}
+
 
 /** Where meetings are held. Only links to these get a button. */
 const ROOMS = ['meet.google.com', 'zoom.us', 'teams.microsoft.com', 'teams.live.com', 'webex.com', 'whereby.com', 'meet.jit.si', 'app.slack.com', 'discord.gg'];

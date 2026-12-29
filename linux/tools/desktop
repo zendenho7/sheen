@@ -54,6 +54,8 @@ unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS
 dbus-run-session -- bash -c '"$root/tools/switch" install && "$root/tools/switch" on' >&2
 # A stand-in with made-up agents, models and modes, unless the real helper is asked for.
 [ "${SHEEN_HELPER:-}" = real ] || cp "$root/tests/fakeHelper.js" "$ext/sheen@zen.local/versions/$(head -1 "$ext/sheen@zen.local/current")/sheen-helper"
+# As if it had come with another loader: the one that starts now has to take it over.
+mv "$ext/sheen@zen.local/current" "$ext/sheen@zen.local/next"
 export SHEEN_ASKS=$home/asks
 timeout 150 dbus-run-session -- bash -c '
 gnome-shell --mode=ubuntu --headless --wayland --no-x11 --wayland-display sheen-test $(printf -- "--virtual-monitor 1920x1080 %.0s" $(seq "${SHEEN_SCREENS:-1}")) > "$home/shell.log" 2>&1 &

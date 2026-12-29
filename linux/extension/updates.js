@@ -5,7 +5,7 @@
  */
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {changeText} from './moments.js';
+import {changeText, newsIn} from './moments.js';
 
 /** How long after the start it looks for the first time, and how often then, in seconds. */
 const FIRST = 180;
@@ -59,9 +59,9 @@ export class Updates {
         if (this.busy)
             return;
         this._kept.busy = true;
-        this._call([], (_good, said) => {
+        this._call([], (_good, said, trouble) => {
             this._kept.busy = false;
-            this._ended(said.split('\n').at(-1) || 'The update did not work.');
+            this._ended((said || trouble).split('\n').at(-1) || 'The update did not work.');
         });
     }
 
@@ -75,11 +75,12 @@ export class Updates {
     look(told = this._found, ended = () => {}) {
         this._kept.checked = Date.now();
         this._call(['--check'], (good, said) => {
-            if (!good) {
+            const news = good ? newsIn(said) : null;
+            if (!news) {
                 ended(false);
                 return;
             }
-            const {commit, changes} = JSON.parse(said), fresh = commit !== this._kept.commit;
+            const {commit, changes} = news, fresh = commit !== this._kept.commit;
             Object.assign(this._kept, {commit, changes});
             if (fresh && this.news)
                 told();
@@ -97,24 +98,26 @@ export class Updates {
         });
     }
 
-    /** `done` gets whether it worked and what it said, unless this version is gone by then. */
+    /** `done` gets whether it worked, what it said and what it said about trouble, unless this version is gone by then. */
     _call(more, done) {
         let child;
         try {
             child = Gio.Subprocess.new([this._about.tool, 'update', ...more],
-                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE);
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
         } catch (error) {
-            done(false, error.message);
+            done(false, '', error.message);
             return;
         }
         child.communicate_utf8_async(null, this._gone, (_child, result) => {
+            let said, trouble;
             try {
-                const [, said] = child.communicate_utf8_finish(result);
-                done(child.get_successful(), said.trim());
+                [, said, trouble] = child.communicate_utf8_finish(result);
             } catch (error) {
                 if (!this._gone.is_cancelled())
-                    done(false, error.message);
+                    done(false, '', error.message);
+                return;
             }
+            done(child.get_successful(), said.trim(), trouble.trim());
         });
     }
 }
