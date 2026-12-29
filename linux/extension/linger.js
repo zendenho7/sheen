@@ -4,11 +4,16 @@
  */
 import GLib from 'gi://GLib';
 
+/** How long the dock and the island stay without the pointer, in milliseconds. */
+export const LINGER = 1200;
 /** How often the pointer is looked at while something waits to leave, in milliseconds. */
 const LOOK = 100;
 
 export class Linger {
-    /** Calls `leave` once `near` has said no for `ms` milliseconds on end. */
+    /**
+     * Calls `leave` once `near` has said no for `ms` milliseconds on end. Only what was looked at counts, so while the
+     * desktop stands still no time goes by.
+     */
     constructor(ms, near, leave) {
         Object.assign(this, {_ms: ms, _near: near, _leave: leave, _timer: 0});
     }

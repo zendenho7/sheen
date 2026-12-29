@@ -5,7 +5,6 @@
  * against the bottom edge, and leaves a moment after the pointer does. Start at `Bar`.
  */
 import Clutter from 'gi://Clutter';
-import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
@@ -15,6 +14,7 @@ import {Level, STEP, soundOf} from './appSound.js';
 import {AppIcon, SIZE, Slot, drawing} from './appIcon.js';
 import {Edge} from './edge.js';
 import {Glass} from './glass.js';
+import {LINGER, Linger} from './linger.js';
 import {ModelPanel, ModelTile} from './model.js';
 import {ModesPanel, ModesTile} from './modes.js';
 import {MusicPanel} from './musicPanel.js';
@@ -35,8 +35,8 @@ const SPACING = 8;
 /** How much the icon under the pointer grows, and how far its neighbours feel it. */
 const SWELL = 0.46;
 const REACH = 150;
-/** How long it stays without the pointer, in milliseconds: enough to come over from a corner. */
-const LINGER = 500;
+/** How far above it, in pixels, the pointer still counts as on it: the icons swell out of it, and a hand is not exact. */
+const NEAR = 48;
 
 export class Bar {
     /** How far it reaches up from the edge of the screen. */
@@ -60,7 +60,7 @@ export class Bar {
         this._lastPointer = 0;
         this._shown = false;
         this._held = false;
-        this._leaving = 0;
+        this._leaving = new Linger(LINGER, () => this._near(), () => this.hide());
         this._popup = new Popup(monitor, () => this._settle());
         this._build();
         this._previews = new Previews(this._ground, monitor, () => this._tell(null));
@@ -75,7 +75,7 @@ export class Bar {
         this._shown = false;
         this._edge.destroy();
         this._previews.destroy();
-        this._stay();
+        this._leaving.stop();
         this._popup.close(true);
         this._frames.stop();
         this._icons = [];
@@ -128,17 +128,17 @@ export class Bar {
         this.show();
     }
 
-    /** A program fills the screen, or no longer does. */
+    /** Whether a program fills this screen. Told for all screens when it changes on one. */
     filled(yes) {
-        if (this._stays && !yes)
-            this.show();
-        else
+        if (yes)
             this.hide();
+        else if (this._stays)
+            this.show();
     }
 
     /** Slides it out, with whatever is open on it. */
     hide() {
-        this._stay();
+        this._leaving.stop();
         if (!this._shown)
             return;
         this._shown = false;
@@ -159,24 +159,26 @@ export class Bar {
         });
     }
 
-    /** Leaves in a moment, unless the pointer is on it by then or something of it is open. */
+    /** Leaves once the pointer has been away for a moment and nothing of it is open. */
     _settle() {
-        this._stay();
         if (!this._shown || this._held || this._stays)
-            return;
-        this._leaving = GLib.timeout_add(GLib.PRIORITY_DEFAULT, LINGER, () => {
-            this._leaving = 0;
-            this._ground.sync_hover();
-            if (!this._ground.hover && !this._popup.isOpen && !this._previews.isOpen && !this._icons.some(icon => icon.menuOpen))
-                this.hide();
-            return GLib.SOURCE_REMOVE;
-        });
+            this._leaving.stop();
+        else
+            this._leaving.start();
     }
 
-    _stay() {
-        if (this._leaving)
-            GLib.source_remove(this._leaving);
-        this._leaving = 0;
+    /**
+     * Whether the pointer is on it, just above it or along the edge, or something of it is open. Measured, because GNOME
+     * knows what is under the pointer only after the next frame, and on a busy computer that can take longer than the wait.
+     */
+    _near() {
+        if (this._popup.isOpen || this._previews.isOpen || this._icons.some(icon => icon.menuOpen))
+            return true;
+        const [x, y] = global.get_pointer(), {x: left, width} = this._monitor, edge = this._monitor.y + this._monitor.height;
+        if (x < left || x >= left + width || y >= edge)
+            return false;
+        const from = left + this._bar.x;
+        return y >= edge - FROM_EDGE || y >= edge - Bar.reach - NEAR && x >= from && x < from + this._bar.width;
     }
 
     _build() {

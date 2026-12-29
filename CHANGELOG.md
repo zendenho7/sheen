@@ -3,6 +3,12 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Sheen: what they will notice, in plain words.
 
+## 0.1.5
+
+- On Ubuntu: the dock no longer leaves while the pointer is on it, which happened when the computer was busy, or when a program on another
+  screen went to or from full screen.
+- On Ubuntu: the dock, the island and the bar beside it wait longer for the pointer to come back, and the pointer may stray a little above the dock.
+
 ## 0.1.4
 
 - On Windows 11: press a paired headset or speaker under Bluetooth to connect it, and press it again to let it go. A mouse, a keyboard or

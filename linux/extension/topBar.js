@@ -5,10 +5,7 @@
  */
 import Clutter from 'gi://Clutter';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {Linger} from './linger.js';
-
-/** How long it stays without the pointer, in milliseconds. */
-const LINGER = 900;
+import {LINGER, Linger} from './linger.js';
 
 export class TopBar {
     constructor() {

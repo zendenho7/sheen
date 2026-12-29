@@ -15,7 +15,7 @@ import {Covered} from './covered.js';
 import {Edge} from './edge.js';
 import {TABS, grows, makeBeside, makeFace} from './faces.js';
 import {Ink} from './ink.js';
-import {Linger} from './linger.js';
+import {LINGER, Linger} from './linger.js';
 import {choices, inOrder, pick, shrinks} from './moments.js';
 import {openAddress, openFolderOf} from './opening.js';
 import {arrives, takes} from './pace.js';
@@ -40,8 +40,7 @@ const RUNS = 20;
 const BELOW = FROM_EDGE + HEIGHT;
 /** These never change once they are told, so another one gets a face of its own. All other faces are refreshed. */
 const ONCE = ['sent', 'message', 'here', 'ran', 'limit', 'buds', 'update'];
-/** How long it stays without the pointer, in milliseconds, and how far down the pointer still counts as on its way. */
-const LINGER = 900;
+/** How far down the pointer still counts as on its way. */
 const NEAR = 72;
 
 /** Holds the faces at the size they want, in the middle, while the island around them grows or shrinks. */

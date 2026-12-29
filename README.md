@@ -45,7 +45,7 @@ If the desktop misbehaves, press Ctrl+Alt+F3, log in, run `sheen off` there, and
 - A tile is there only while its program is. With many apps open, the tiles fold to their pictures.
 - **Showing it:** push the pointer against the bottom of any screen, and the dock slides in over your
   windows. It leaves a moment after the pointer does, and takes no room, so windows use the full
-  height. It stays away in full screen, in the overview, and while you drag something.
+  height. It stays away on a screen that a program fills, in the overview, and while you drag something.
 - **The island** floats at the top in place of GNOME's bar and tells one thing at a time: what just happened, then what
   waits for you, then what goes on, and else the time. Press it and it grows, with buttons: allow or deny an agent, play or
   skip, add five minutes to the timer, turn the microphone off. A login code in a message is one press away from the
