@@ -24,6 +24,7 @@ import {OverviewDock} from './overviewDock.js';
 import {setPace} from './pace.js';
 import {Popup} from './popup.js';
 import {Settings} from './settings.js';
+import {cancelPicking} from './quick.js';
 import {SettingsPanel} from './settingsPanel.js';
 import {Shelf} from './shelf.js';
 import {Song} from './song.js';
@@ -82,7 +83,12 @@ export class Dock {
         const hold = open => this._mainBar()?.hold(open);
         Shell.AppSystem.get_default().connectObject('app-state-changed', fill, 'installed-changed', fill, this);
         AppFavorites.getAppFavorites().connectObject('changed', fill, this);
-        Main.layoutManager.connectObject('monitors-changed', () => this._build(), this);
+        Main.layoutManager.connectObject('monitors-changed', () => {
+            // Both were made for the screens as they were.
+            cancelPicking();
+            this._shelf.close();
+            this._build();
+        }, this);
         St.Settings.get().connectObject('notify::color-scheme', () => this._bars.forEach(bar => bar.dress()), this);
         Main.overview.connectObject('showing', () => {
             this._bars.filter(bar => bar !== this._mainBar()).forEach(bar => bar.hide());
@@ -109,6 +115,7 @@ export class Dock {
         this._bars.forEach(bar => bar.destroy());
         this._islands.forEach(island => island.destroy());
         this._bars = this._islands = [];
+        cancelPicking();
         this._overviewDock?.destroy();
         this._keys?.destroy();
         this._clips?.destroy();

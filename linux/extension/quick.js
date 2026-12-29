@@ -56,16 +56,31 @@ function act(name, iconName, pressed) {
     return button;
 }
 
+/** Ends the picking that goes on. */
+let endPicking = null;
+
+/** Gives the screen back when somebody picks a colour from it. For when the screens change, or Sheen goes. */
+export function cancelPicking() {
+    endPicking?.();
+}
+
 /** Lets the person pick a colour from the screen, and gives it as `#rrggbb`. */
 function pickColour(told) {
+    cancelPicking();
     const cover = new St.Widget({reactive: true, x: 0, y: 0, width: global.stage.width, height: global.stage.height});
     Main.layoutManager.addTopChrome(cover);
     const grab = Main.pushModal(cover, {actionMode: Shell.ActionMode.POPUP});
-    cover.set_cursor_type(Clutter.CursorType.CROSSHAIR);
-    const end = () => {
+    const end = endPicking = () => {
+        endPicking = null;
         Main.popModal(grab);
         cover.destroy();
     };
+    // Something else has the keyboard and the pointer, so nobody could press here and the cover would stay.
+    if (grab.is_revoked()) {
+        end();
+        return;
+    }
+    cover.set_cursor_type(Clutter.CursorType.CROSSHAIR);
     cover.connect('key-press-event', (_actor, event) => {
         if (event.get_key_symbol() === Clutter.KEY_Escape)
             end();
