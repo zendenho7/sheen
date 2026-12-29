@@ -1,4 +1,4 @@
-import {agentWords, amount, belongs, canAllow, canPick, canWrite, gigabytes, lengthText, money, tightest, written} from '../extension/figures.js';
+import {agentWords, alertText, amount, belongs, canAllow, canPick, canWrite, gigabytes, lengthText, money, ownCount, tightest, waitingCount, written} from '../extension/figures.js';
 
 let failed = 0;
 function same(got, wanted, what) {
@@ -39,6 +39,12 @@ same([choice, {...choice, cut: true}, {...choice, options: ['x'.repeat(61)]}, qu
 same([question, {...question, cut: true}, choice, {...choice, cut: true}, {...choice, options: [], words: true}, {...choice, options: []}].map(canWrite),
     [true, true, true, false, true, false], 'a no can always have a reason');
 same([question, choice, {...choice, options: [], words: true}].map(each => written(each, ' so ').say), ['no', 'instead', 'text'], 'own words mean what the question allows');
+
+same([0, 1, 99, 100].map(alertText), ['', '1', '99', '99+'], 'the number on an icon');
+same([{count: 4, 'count-visible': true}, {count: 4, 'count-visible': false}, {count: 4}, {count: 2, 'count-visible': true, 'progress-visible': true}, {count: -1, 'count-visible': true}, undefined].map(ownCount),
+    [4, 0, 0, 0, 0, 0], 'the number an app shows itself, but not that of its downloads');
+const notes = [{id: 1}, {id: 2, isTransient: true}, {id: 3}, {id: 4}];
+same(waitingCount(notes, ({id}) => id === 4), 2, 'what was only meant for a moment and what was seen does not wait');
 
 if (failed)
     imports.system.exit(1);

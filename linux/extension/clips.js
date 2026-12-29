@@ -2,7 +2,7 @@
  * What was copied: remembers it, puts it back on the clipboard, and types it where the person was writing.
  *
  * It stays in memory and is never written to a file, so logging out forgets it. What a password manager marks as secret
- * is not read. What is kept and in which order is decided in `clipList.js`. Start at `Clips`.
+ * is not read, nor a login code that was copied from the island. What is kept and in which order is decided in `clipList.js`. Start at `Clips`.
  */
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -30,10 +30,12 @@ export class Clips {
     constructor(kept, may) {
         this._kept = kept;
         kept.clips ??= [];
+        if (!may())
+            this.clear();
         this._selection = global.display.get_selection();
         this._selection.connectObject('owner-changed', (_selection, type, source) => {
             if (type === CLIPBOARD && source && may())
-                this._read(source.get_mimetypes());
+                this._read(source.get_mimetypes(), may);
         }, this);
     }
 
@@ -47,6 +49,17 @@ export class Clips {
 
     get list() {
         return this._kept.clips;
+    }
+
+    /** Forgets all of it, also what was kept by hand. */
+    clear() {
+        this._kept.clips = [];
+    }
+
+    /** Puts a login code on the clipboard, and does not remember it. */
+    copyCode(code) {
+        this._code = code;
+        St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, code);
     }
 
     /** Puts it on the clipboard. */
@@ -88,7 +101,7 @@ export class Clips {
         keys.reverse().forEach(key => press(key, Clutter.KeyState.RELEASED));
     }
 
-    _read(types) {
+    _read(types, may) {
         const what = wanted(types);
         if (!what)
             return;
@@ -106,7 +119,8 @@ export class Clips {
             if (this._gone || !size || size > LARGEST)
                 return;
             const text = what.kind === 'picture' ? null : new TextDecoder().decode(bytes.toArray());
-            if (text !== null && !text.trim())
+            // Reading takes a moment, in which it may have been switched off.
+            if (text !== null && (!text.trim() || text === this._code) || !may())
                 return;
             const id = GLib.compute_checksum_for_bytes(GLib.ChecksumType.SHA256, bytes);
             this._kept.clips = addClip(this.list, {

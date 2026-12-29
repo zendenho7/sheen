@@ -12,11 +12,14 @@ import St from 'gi://St';
 import {AppMenu} from 'resource:///org/gnome/shell/ui/appMenu.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import {alertText} from './figures.js';
 
 /** The width and height of an icon at rest. */
 export const SIZE = 56;
 /** Icons are drawn at the size they swell to, so they stay sharp. */
 const DRAWN = 84;
+/** How far the number of alerts stands out over the corner of an icon. */
+const OVER = 5;
 
 const DRAWINGS = {
     'org.gnome.Nautilus.desktop': 'files',
@@ -30,7 +33,7 @@ const DRAWINGS = {
 /** Apps whose own icon has no background, which then gets a white one. */
 const ON_WHITE = ['google-chrome.desktop', 'code_code.desktop'];
 
-/** A slot in the dock that can swell. `picture` fills it; a dot under it says `running`. */
+/** A slot in the dock that can swell. `picture` fills it; a dot under it says `running`, a number on its corner how many `alerts` wait. */
 export const Slot = GObject.registerClass(
 class SheenSlot extends St.Button {
     constructor(name, picture) {
@@ -47,6 +50,12 @@ class SheenSlot extends St.Button {
         floor.add_child(picture);
         this._dot = new St.Widget({style_class: 'sheen-dot', opacity: 0});
         floor.add_child(this._dot);
+        this._number = new St.Label({
+            style_class: 'sheen-alerts', visible: false, x_expand: true, y_expand: true, x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.START,
+        });
+        this._corner = new St.Widget({layout_manager: new Clutter.BinLayout()});
+        this._corner.add_child(this._number);
+        floor.add_child(this._corner);
         this.swell(1);
     }
 
@@ -56,10 +65,19 @@ class SheenSlot extends St.Button {
         this.width = SIZE * scale;
         this._picture.set_scale(SIZE * scale / DRAWN, SIZE * scale / DRAWN);
         this._dot.set_position(SIZE * scale / 2 - 2, SIZE + 4);
+        // On the corner of the picture, which grows upwards.
+        this._corner.set_size(Math.round(SIZE * scale) + OVER, Math.round(SIZE * scale) + OVER);
+        this._corner.set_position(0, Math.round(SIZE - SIZE * scale) - OVER);
     }
 
     set running(yes) {
         this._dot.opacity = yes ? 220 : 0;
+    }
+
+    set alerts(count) {
+        this._number.text = alertText(count);
+        this._number.visible = count > 0;
+        this.accessible_name = count > 0 ? `${this.title}, ${count} new` : this.title;
     }
 
     /** A small jump, to say that the click was heard. */
@@ -94,13 +112,16 @@ export function appPicture(app, folder, size = DRAWN) {
 
 export const AppIcon = GObject.registerClass(
 class SheenAppIcon extends Slot {
-    /** Calls `menuClosed` each time its menu has closed. */
-    constructor(app, folder, menuClosed) {
+    /** `alerts` knows how much waits in it. Calls `menuClosed` each time its menu has closed. */
+    constructor(app, folder, alerts, menuClosed) {
         super(app.get_name(), appPicture(app, folder));
         this.app = app;
         this._menuClosed = menuClosed;
         app.connectObject('notify::state', () => this._mark(), 'windows-changed', () => this._mark(), this);
         this._mark();
+        const count = () => (this.alerts = alerts.of(app));
+        alerts.connectObject('changed', count, this);
+        count();
         this.connect('clicked', (_button, which) => this._click(which));
         this.connect('button-press-event', (_actor, event) => {
             if (event.get_button() !== Clutter.BUTTON_SECONDARY)

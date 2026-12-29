@@ -38,15 +38,34 @@ export function shrinks({first, covered, called, fresh}) {
     return covered && !called && !PASSING.includes(first) && !(WAITING.includes(first) && fresh);
 }
 
-const CODE = '(?:[A-Z]-)?(\\d{3}[ -]\\d{3}|\\d{4,8})(?![\\d.,]*\\d)';
+// Three groups of digits or more are a telephone number.
+const CODE = '(?:[A-Z]-)?(\\d{3}[ -]\\d{3}|\\d{4,8})(?![\\d.,]*\\d|[ -]\\d{3})';
 const NAMES = '(?:code|otp|pin|passcode)';
-const BEFORE = new RegExp(`(?<!\\b(?:exit|error|status|zip|area|post) )\\b${NAMES}\\b(?:\\s*[:=-]\\s*|\\s+(?:is|for|to|von|ist)\\b[^\\d\\n]{0,40}|\\s+)${CODE}`, 'i');
-const AFTER = new RegExp(`(?<![\\d.,-])${CODE}\\s+(?:is|as)\\s+(?:your|the)\\b[^\\n]{0,40}\\b${NAMES}\\b`, 'i');
+const BEFORE = new RegExp(`(?<!\\b(?:exit|error|status|zip|area|post) )\\b${NAMES}\\b(?:\\s*[:=-]\\s*|\\s+(?:is|for|to|von|ist)\\b[^\\d\\n]{0,40}|\\s+)${CODE}`, 'gi');
+const AFTER = new RegExp(`(?<![\\d.,-])${CODE}\\s+(?:is|as)\\s+(?:your|the)\\b[^\\n]{0,40}\\b${NAMES}\\b`, 'gi');
+
+/** Something like 2026 is a year, unless the words right before it say that it is the code, and it does not begin a date. */
+function isYear([whole, number], rest) {
+    const said = /^\S+\s*(?:[:=]\s*|\s(?:is|to|ist)\s+)$/i.test(whole.slice(0, whole.lastIndexOf(number)));
+    return /^(?:19|20)\d\d$/.test(number) && (!said || /^(?:[-/:]|\.\d)/.test(rest));
+}
 
 /** The login code in a message, digits only, or null. A number counts only when the message calls it a code. */
 export function codeIn(text) {
-    const found = BEFORE.exec(text) ?? AFTER.exec(text);
+    const before = [...text.matchAll(BEFORE)].find(found => !isYear(found, text.slice(found.index + found[0].length)));
+    const found = before ?? text.matchAll(AFTER).next().value;
     return found ? found[1].replace(/\D/g, '') : null;
+}
+
+const NAMED = {lt: '<', gt: '>', quot: '"', apos: '\'', amp: '&'};
+
+/** The text of a notification on one line. With `markup` it is written with tags and signs like `&lt;`, which are taken out. */
+export function plainText(body, markup) {
+    const text = !markup ? body ?? '' : (body ?? '').replace(/<[^>]*>/g, '').replace(/&(?:(lt|gt|quot|apos|amp)|#(\d{1,7})|#x([\da-f]{1,6}));/gi, (all, name, ten, hex) => {
+        const code = ten ? +ten : parseInt(hex, 16);
+        return name ? NAMED[name.toLowerCase()] : code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
+    });
+    return text.replace(/\s+/g, ' ').trim();
 }
 
 /** "0:09", "18:32", "1:05:00". A second that has begun counts, so a timer starts at its full length. */
@@ -68,6 +87,16 @@ export function changeText(line) {
     return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** What `sheen update --check` says, {commit, changes}, or null when it is anything else. */
+export function newsIn(said) {
+    try {
+        const {commit, changes} = JSON.parse(said);
+        return typeof commit === 'string' && Array.isArray(changes) && changes.every(change => typeof change === 'string') ? {commit, changes} : null;
+    } catch {
+        return null;
+    }
+}
+
 const MINUTE = 60000;
 /** From how long before its start until how long after it a meeting is told, in milliseconds. */
 const BEFORE_IT = 5 * MINUTE;
@@ -87,16 +116,6 @@ export function untilText(begin, now) {
         return `In ${minutes} min`;
     return minutes === 0 ? 'Now' : `Began ${-minutes} min ago`;
 }
-/** What `sheen update --check` says, {commit, changes}, or null when it is anything else. */
-export function newsIn(said) {
-    try {
-        const {commit, changes} = JSON.parse(said);
-        return typeof commit === 'string' && Array.isArray(changes) && changes.every(change => typeof change === 'string') ? {commit, changes} : null;
-    } catch {
-        return null;
-    }
-}
-
 
 /** Where meetings are held. Only links to these get a button. */
 const ROOMS = ['meet.google.com', 'zoom.us', 'teams.microsoft.com', 'teams.live.com', 'webex.com', 'whereby.com', 'meet.jit.si', 'app.slack.com', 'discord.gg'];

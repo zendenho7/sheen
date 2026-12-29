@@ -1,7 +1,7 @@
 {
   "uuid": "sheen@zen.local",
   "name": "Sheen",
-  "description": "A floating glass dock whose live tiles open into panels. The first tile controls Spotify.",
+  "description": "A dock and an island of liquid glass: your apps, live tiles, notifications, search and moods.",
   "shell-version": ["50"],
-  "url": ""
+  "url": "https://github.com/zendenho7/sheen"
 }

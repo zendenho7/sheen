@@ -81,6 +81,7 @@ export class Island {
             clips: () => this.clips(),
             today: () => this.today(),
             quick: () => this.quick(),
+            copyCode: code => clips.copyCode(code),
             dial: () => {
                 this._dials = true;
                 this.show();

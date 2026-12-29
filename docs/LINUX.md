@@ -15,6 +15,7 @@ Each module uses only those below it.
 | `island.js` | The island on one screen: its place and size, when it grows, when it is only a line |
 | `faces.js` | What the island looks like for each thing it tells, small and grown |
 | `now.js` | All there is to tell, shared by the islands: messages, the volume, questions, a timer, the music |
+| `alerts.js` | How much waits in each app, for the number on its icon |
 | `banners.js` | Taking the place of GNOME's notification banners and of its volume window |
 | `topBar.js` | GNOME's own bar: out of the way, and back when it is called |
 | `today.js` | The calendar, the notifications and the to-dos, under the island |
@@ -77,8 +78,8 @@ The `sheen` command is `linux/tools/switch`, a Python program without other pack
 ~/.local/share/gnome-shell/extensions/sheen@zen.local/
   extension.js, metadata.json     the loader; when it changes, one login is needed
   current                         the installed versions, the newest first
-  running                         what the desktop shows now, written by the loader
   next                            the same, while they wait for the next login
+  running                         what the desktop shows now, written by the loader
   versions/<name>/                one version: its code, style, helper, and version.json
 ```
 
@@ -87,11 +88,11 @@ addresses that are new, so it can be loaded beside the old one. `sheen update` f
 the folder it was called from, builds the helper there, and writes `current` last. The loader sees that, reads the new code,
 and only then takes the old one off the screen. When it does not start, the one that ran last comes back.
 
-`sheen run` writes `$XDG_RUNTIME_DIR/sheen/runs/<pid>.json` at the beginning and the end of a command. How long commands take is
 The loader itself stays as it is until the next login. A version that comes with another one is named in `next` in the place of
 `current`, and the new loader takes that over when the session begins, so no version is started by a loader it was not made for.
 A folder in `versions` is never written twice.
 
+`sheen run` writes `$XDG_RUNTIME_DIR/sheen/runs/<pid>.json` at the beginning and the end of a command. How long commands take is
 kept in `~/.local/state/sheen/runs.json` under a fingerprint of the command, because a command can hold a password.
 
 ## What holds
@@ -116,6 +117,8 @@ kept in `~/.local/state/sheen/runs.json` under a fingerprint of the command, bec
 - **What GNOME's bar tells is not lost with it.** The island tells of the microphone, the camera and the screen in its place. In
   full screen and in the overview, where there is no island, GNOME shows its own banners and volume again.
 - **GNOME decides which notifications are shown:** do not disturb and each program's settings hold as before.
+- **The number on an icon is what waits unseen.** An app that tells docks a number of its own, as Ubuntu's dock knows it, is believed;
+  a browser's number of downloads is no alert. For all others the notifications count that GNOME keeps, until the app was in front.
 - **Switching off gives GNOME all of it back.** What is replaced is set on GNOME's objects, and deleted from them again.
 - **A timer outlives the lock screen and an update.** GNOME switches extensions off while the screen is locked, so the loader
   keeps an object for what has to go on.
@@ -128,7 +131,7 @@ kept in `~/.local/state/sheen/runs.json` under a fingerprint of the command, bec
   again once Roost has switched, as leaving Night puts the theme back that was there before it.
 - **Only known places get a Join button,** over https: the text of an invitation comes from other people.
 - **What was copied stays in memory.** It is never written to a file, logging out forgets it, and what a password manager
-  marks as secret is not read.
+  marks as secret is not read, nor a login code that was copied from the island. Switching it off forgets all of it at once.
 - **The shelf keeps where files are,** not copies, and at most 12 of them.
 - **An agent that starts from the search asks first.** It begins as the last one in that folder did, but always with Starling's
   "ask before each command and change", whatever that one had.

@@ -28,6 +28,9 @@ const codes = {
     '482913 is your one-time passcode. Don’t share it.': '482913', 'Use 482-913 as your login code': '482913',
     'Build failed with exit code 1271': null, 'Code review at 1430': null, 'Invoice 482913 is paid': null,
     'See you in 2026': null, 'Error code: 4041': null, 'Your code for Starling: 48291': '48291',
+    'Your login code 2026': null, 'Your code expires in 2026': null, 'Your code is 2024-12-25': null, 'Your code is 2024': '2024', 'Code: 2024': '2024',
+    'A code for 2026. Your code is 4821': '4821', 'Passcode 800 555 0199': null, 'Questions about your code? Call 800-555-0199': null,
+    'Your code is 48291. Call 800 555 0199': '48291', 'Login code 482913 24-12-2026': '482913',
 };
 for (const [text, code] of Object.entries(codes))
     same(codeIn(text), code, `the code in “${text}”`);
@@ -54,12 +57,12 @@ same(['timer 10', '25 min', 'Timer 1 h', '2 hours', '10', 'timer', '0 min', '90h
 
 same(['agent fix the tests', 'Agent  Why?', 'agent', 'agents of change'].map(taskIn), ['fix the tests', 'Why?', null, null], 'a task that was typed');
 
-if (failed)
-    imports.system.exit(1);
-print('moments: ok');
 same([plainText('<b>Ola</b> &amp; <i>Jan</i>\n said &#39;hi&#39; &#x2014; &lt;3 &nope;', true), plainText('a < b && c > d &amp;', false), plainText('&amp;lt;', true), plainText(null, true)],
     ['Ola & Jan said \'hi\' \u2014 <3 &nope;', 'a < b && c > d &amp;', '&lt;', ''], 'the words of a notification without its marks');
 same(newsIn('{"commit": "abc", "changes": ["fix: a"]}'), {commit: 'abc', changes: ['fix: a']}, 'what the command says about a newer version');
 same(['', 'warning: x\n{"commit": "abc", "changes": []}', 'null', '{"commit": "abc"}', '{"commit": 1, "changes": []}', '{"commit": "abc", "changes": [1]}'].map(newsIn),
     [null, null, null, null, null, null], 'anything else is no news, and no error');
 
+if (failed)
+    imports.system.exit(1);
+print('moments: ok');

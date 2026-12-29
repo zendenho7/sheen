@@ -10,6 +10,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {field, scrolling} from './controls.js';
 import {lengthText} from './figures.js';
+import {plainText} from './moments.js';
 import {iconButton} from './musicTile.js';
 import {column, pill, row, words} from './parts.js';
 import {dueText} from './todoList.js';
@@ -185,7 +186,7 @@ class SheenTodayPanel extends St.BoxLayout {
             const picture = new St.Icon({
                 style_class: 'sheen-note-icon', y_align: CENTER, gicon: note.gicon ?? note.source.icon, fallback_icon_name: 'dialog-information-symbolic',
             });
-            const body = (note.body ?? '').replace(note.useBodyMarkup ? /<[^>]*>/g : /$^/, '').replace(/\s+/g, ' ').trim();
+            const body = plainText(note.body, note.useBodyMarkup);
             const lines = wide(column('', words('sheen-option-title', note.title || note.source.title), ...body ? [words('sheen-option-note', body)] : []));
             const when = words('sheen-when', note.datetime ? lengthText(Date.now() - note.datetime.to_unix() * 1000) : '');
             when.y_align = CENTER;

@@ -10,6 +10,7 @@ import St from 'gi://St';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Accent} from './accent.js';
+import {Alerts} from './alerts.js';
 import {Awake} from './awake.js';
 import {Bar} from './bar.js';
 import {Clips} from './clips.js';
@@ -23,8 +24,8 @@ import {Now} from './now.js';
 import {OverviewDock} from './overviewDock.js';
 import {setPace} from './pace.js';
 import {Popup} from './popup.js';
-import {Settings} from './settings.js';
 import {cancelPicking} from './quick.js';
+import {Settings} from './settings.js';
 import {SettingsPanel} from './settingsPanel.js';
 import {Shelf} from './shelf.js';
 import {Song} from './song.js';
@@ -69,6 +70,7 @@ export class Dock {
         });
         this._moods = new Moods({feed: this._feed, settings: this._settings, folder, kept, say: (...told) => this._now.say(...told)});
         this._topBar = new TopBar();
+        this._alerts = new Alerts(kept);
         this._clips = new Clips(kept, () => this._settings.get('clips'));
         this._weather = new Weather(this._settings);
         this._awake = new Awake(this._settings, this._feed);
@@ -98,6 +100,8 @@ export class Dock {
         global.display.connectObject('in-fullscreen-changed', filled, this);
         this._settings.connectObject('changed', (_settings, name) => {
             this._dress();
+            if (name === 'clips' && !this._settings.get('clips'))
+                this._clips.clear();
             if (BUILT.includes(name))
                 this._build();
         }, this);
@@ -111,11 +115,11 @@ export class Dock {
         for (const source of [Shell.AppSystem.get_default(), AppFavorites.getAppFavorites(),
             Main.layoutManager, St.Settings.get(), Main.overview, global.display, global, this._settings])
             source?.disconnectObject(this);
+        cancelPicking();
         this._popup?.close(true);
         this._bars.forEach(bar => bar.destroy());
         this._islands.forEach(island => island.destroy());
         this._bars = this._islands = [];
-        cancelPicking();
         this._overviewDock?.destroy();
         this._keys?.destroy();
         this._clips?.destroy();
@@ -123,6 +127,7 @@ export class Dock {
         this._weather?.destroy();
         this._moods?.destroy();
         this._topBar?.destroy();
+        this._alerts?.destroy();
         this._now?.destroy();
         this._shelf?.destroy();
         this._song?.destroy();
@@ -174,7 +179,7 @@ export class Dock {
         // One by one, so that those that are there can be taken away when a later one can't be made.
         this._bars = [];
         for (const monitor of monitors.filter(each => !hasScreenAt(each, each.y + each.height)))
-            this._bars.push(new Bar(monitor, {song: this._song, feed: this._feed, settings: this._settings, folder: this._folder, moods: this._moods, apps: () => this._openApps(), openMoods: computer => this.openMoods(monitor, computer)}));
+            this._bars.push(new Bar(monitor, {song: this._song, feed: this._feed, settings: this._settings, alerts: this._alerts, folder: this._folder, moods: this._moods, apps: () => this._openApps(), openMoods: computer => this.openMoods(monitor, computer)}));
         // Where a screen lies below the main one there is no dock of ours, so GNOME's stays.
         this._overviewDock?.destroy();
         this._overviewDock = this._mainBar() ? new OverviewDock(Bar.reach) : null;

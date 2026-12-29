@@ -44,9 +44,9 @@ export class Bar {
         return FROM_EDGE + HEIGHT;
     }
 
-    /** `song`, `feed` and `settings` are shared by all bars. `folder` is where this version lies. `apps` opens the app grid, `openMoods` the moods. */
-    constructor(monitor, {song, feed, settings, folder, moods, apps, openMoods}) {
-        Object.assign(this, {_moods: moods, _openMoods: openMoods});
+    /** `song`, `feed`, `settings` and `alerts` are shared by all bars. `folder` is where this version lies. `apps` opens the app grid, `openMoods` the moods. */
+    constructor(monitor, {song, feed, settings, alerts, folder, moods, apps, openMoods}) {
+        Object.assign(this, {_moods: moods, _openMoods: openMoods, _alerts: alerts});
         this._settings = settings;
         this._stays = !settings.get('dockHides');
         this._openApps = apps;
@@ -287,7 +287,7 @@ export class Bar {
         const kept = new Map(this._icons.filter(icon => icon.app).map(icon => [icon.app.get_id(), icon]));
         const grid = this._icons.find(icon => !icon.app) ?? this._gridButton();
         const next = wanted.map(app => {
-            const icon = kept.get(app.get_id()) ?? this._watch(new AppIcon(app, this._folder, () => this._settle()));
+            const icon = kept.get(app.get_id()) ?? this._watch(new AppIcon(app, this._folder, this._alerts, () => this._settle()));
             kept.delete(app.get_id());
             return icon;
         });

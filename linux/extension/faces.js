@@ -8,11 +8,12 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {Urgency} from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {SETTLES, answers, questionText} from './agents.js';
 import {progressText, sizeText} from './arriving.js';
 import {Dial} from './dial.js';
 import {lengthText} from './figures.js';
-import {clockGone, clockLeft, codeIn, progress, untilText} from './moments.js';
+import {clockGone, clockLeft, codeIn, plainText, progress, untilText} from './moments.js';
 import {iconButton, showCover} from './musicTile.js';
 import {Meter, Ring, column, pill, row, trouble, words} from './parts.js';
 
@@ -58,11 +59,6 @@ function changing(holder) {
 /** Something to do with a screenshot. */
 const fileKey = (icon, name, go) => iconButton(icon, name, go, 'sheen-mini');
 const dismiss = go => iconButton('window-close-symbolic', 'Dismiss', go, 'sheen-mini');
-const plain = message => {
-    const body = (message.body ?? '').replace(/\s+/g, ' ').trim();
-    return message.useBodyMarkup ? body.replace(/<[^>]*>/g, '')
-        .replace(/&(lt|gt|quot|apos|amp);/g, (_all, name) => ({lt: '<', gt: '>', quot: '"', apos: '\'', amp: '&'})[name]) : body;
-};
 const agentCount = (n, one, many) => n === 1 ? one : `${n} ${many}`;
 
 const SMALL = {
@@ -225,21 +221,34 @@ const SMALL = {
                     window.resets && `back in ${lengthText(window.resets - Date.now())}`].filter(Boolean).join(', '));
         });
     },
-    message({now}) {
-        const {message} = now, said = lines(), body = plain(message);
+    message({now, copyCode}) {
+        const {message} = now, {source} = message, body = plainText(message.body, message.useBodyMarkup), sender = source.title ?? '';
         const code = now.settings.get('isleCode') ? codeIn(`${message.title}\n${body}`) : null;
-        said.say(message.title || message.source.title, code ? 'A code to log in' : body);
-        const parts = [picture(message.gicon ?? message.source.icon ?? 'dialog-information-symbolic'), said.actor];
+        // The picture is who wrote, with the app on its corner, or else the app.
+        const app = source.icon ?? 'dialog-information-symbolic', who = message.gicon ?? app;
+        const face = new St.Widget({style_class: 'sheen-card-face', layout_manager: new Clutter.BinLayout(), y_align: Clutter.ActorAlign.START});
+        face.add_child(picture(who));
+        if (who !== app && !(who.equal?.(app)))
+            face.add_child(new St.Icon({style_class: 'sheen-card-app', gicon: source.icon, x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.END, x_expand: true, y_expand: true}));
+        const from = words('sheen-card-from', sender), title = message.title || sender;
+        const lines = column('sheen-card-lines', ...sender && sender !== title ? [from] : [], words('sheen-card-title', title));
+        lines.set({x_expand: true, y_align: CENTER});
+        const keys = message.actions.slice(0, 3).map(action => pill(action.label, () => action.activate()));
         if (code) {
-            parts.push(middle(new St.Label({style_class: 'sheen-isle-code', text: code})), pill('Copy', () => {
-                St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, code);
+            const copy = pill('Copy', () => {
+                copyCode(code);
                 now.dismiss();
-            }, 'go'));
+            }, 'go');
+            lines.add_child(row('sheen-card-keys', middle(new St.Label({style_class: 'sheen-isle-code', text: code})), copy));
         } else {
-            message.actions.slice(0, 2).forEach(action => parts.push(pill(action.label, () => action.activate())));
+            if (body)
+                lines.add_child(words('sheen-card-body', body, true));
+            if (keys.length)
+                lines.add_child(row('sheen-card-keys', ...keys));
         }
-        parts.push(dismiss(() => now.dismiss()));
-        return face(row('sheen-isle-row tall news', ...parts));
+        const away = dismiss(() => now.dismiss());
+        away.y_align = Clutter.ActorAlign.START;
+        return Object.assign(row(`sheen-card ${message.urgency === Urgency.CRITICAL ? 'urgent' : ''}`, face, lines, away), {refresh() {}});
     },
 };
 
@@ -457,7 +466,7 @@ export const TABS = {
 
 /**
  * The face for `kind`. `doors` is what there is to tell, {now, weather}, and what a face can call: {search, clips, shelf, today,
- * quick, settings}, `open` for an agent in Starling, `link` for a meeting, and `show` for a file.
+ * quick, settings}, `copyCode` for a login code, `open` for an agent in Starling, `link` for a meeting, and `show` for a file.
  */
 export function makeFace(kind, grown, doors) {
     return (grown ? BIG : SMALL)[kind](doors);

@@ -284,7 +284,11 @@ export class Now extends EventEmitter {
 
     /** Sends the message away. */
     dismiss() {
+        const {message} = this;
         this._message.clear();
+        // Meant for a moment only, which is over now.
+        if (message?.isTransient)
+            message.destroy(NotificationDestroyedReason.DISMISSED);
         this._after();
     }
 

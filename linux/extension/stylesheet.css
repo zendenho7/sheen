@@ -10,6 +10,7 @@
 .sheen-plate { border-radius: 20px; background-color: #f4f7fb; }
 .sheen-dot { width: 4px; height: 4px; border-radius: 2px; background-color: #ffffff; }
 .sheen-light .sheen-dot { background-color: #11141c; }
+.sheen-alerts { min-width: 10px; height: 18px; padding: 0 5px; border-radius: 9px; background-color: #d92d3c; color: #ffffff; font-size: 11px; font-weight: 700; text-align: center; font-feature-settings: "tnum"; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.35); }
 .sheen-line { width: 1px; height: 40px; margin: 0 13px; background-color: rgba(255, 255, 255, 0.2); }
 .sheen-light .sheen-line { background-color: rgba(20, 30, 60, 0.18); }
 .sheen-name { padding: 6px 12px; border-radius: 10px; background-color: rgba(24, 27, 38, 0.94); color: #ffffff; font-size: 13px; font-weight: 500; }
@@ -212,6 +213,33 @@
 .sheen-isle-tab:checked { background-color: rgba(255, 255, 255, 0.19); color: #ffffff; }
 .sheen-isle-tab StIcon { icon-size: 15px; }
 .sheen-above { background-color: transparent; border: none; padding: 0; }
+
+/* A notification: who, from which app, what, and what to do. */
+.sheen-card { padding: 13px 8px 14px 14px; spacing: 12px; }
+.sheen-card-face { width: 44px; height: 44px; }
+.sheen-card-face .sheen-isle-icon { icon-size: 40px; width: 40px; height: 40px; }
+.sheen-card-app { icon-size: 18px; }
+.sheen-card-lines { width: 312px; spacing: 2px; }
+.sheen-card-from { font-size: 11.5px; font-weight: 600; color: #6fdcc8; }
+.sheen-card.urgent .sheen-card-from { color: #ffb454; }
+.sheen-card-title { font-size: 14px; font-weight: 700; }
+.sheen-card-body { font-size: 13px; max-height: 36px; color: rgba(255, 255, 255, 0.8); }
+.sheen-card-keys { spacing: 8px; margin-top: 8px; }
+.sheen-card-keys .sheen-pill { height: 30px; padding: 0 14px; }
+
+/* GNOME's own banner, which tells the same where there is no island: in full screen and in the overview. */
+.notification-banner, .notification-banner:hover, .notification-banner:focus { margin: 8px; padding: 2px 6px; border: none; border-radius: 28px; background-color: rgba(13, 15, 23, 0.95); color: #ffffff; box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.35); }
+.notification-banner:hover { background-color: rgba(26, 29, 40, 0.97); }
+.notification-banner:focus { box-shadow: inset 0 0 0 2px #6fdcc8; }
+.notification-banner .message-header .message-source-title { font-size: 11.5px; font-weight: 600; color: #6fdcc8; }
+.notification-banner .message-header .event-time { font-size: 11.5px; color: rgba(255, 255, 255, 0.72); }
+.notification-banner .message-header .message-source-icon { color: #ffffff; }
+.notification-banner .message-header .message-close-button, .notification-banner .message-header .message-expand-button { color: #ffffff; background-color: rgba(255, 255, 255, 0.12); }
+.notification-banner .message-header .message-close-button:hover, .notification-banner .message-header .message-expand-button:hover { background-color: rgba(255, 255, 255, 0.24); }
+.notification-banner .message-title { font-size: 14px; font-weight: 700; color: #ffffff; }
+.notification-banner .message-body { font-size: 13px; color: rgba(255, 255, 255, 0.8); }
+.notification-banner .notification-button { border-radius: 17px; background-color: rgba(255, 255, 255, 0.16); color: #ffffff; font-weight: 600; }
+.notification-banner .notification-button:hover, .notification-banner .notification-button:focus { background-color: rgba(255, 255, 255, 0.27); }
 
 /* The search and what was copied, under the island. */
 .sheen-finder { width: 600px; padding: 14px 12px 12px 12px; spacing: 8px; }

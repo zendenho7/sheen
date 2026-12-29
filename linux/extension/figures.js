@@ -21,6 +21,21 @@ export function amount(n) {
     return String(Math.round(n));
 }
 
+/** What stands on an app's icon for so many alerts: "3", "99+", and nothing for none. */
+export function alertText(count) {
+    return count > 99 ? '99+' : count > 0 ? String(count) : '';
+}
+
+/** The number an app shows docks, from what it said to them. A browser tells of its downloads that way, which are no alerts. */
+export function ownCount(values) {
+    return values?.['count-visible'] && !values['progress-visible'] ? Math.max(0, Number(values.count) || 0) : 0;
+}
+
+/** How many of an app's notifications wait: not those only meant for a moment, nor those for which `seen` returns true. */
+export function waitingCount(notes, seen) {
+    return notes.filter(note => !note.isTransient && !seen(note)).length;
+}
+
 /** "$0.42", "$51.34", "$1,204". */
 export function money(dollars) {
     if (dollars >= 1000)
