@@ -3,6 +3,32 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Sheen: what they will notice, in plain words.
 
+## 0.1.3
+
+On Ubuntu and on Windows 11:
+
+- Each app's icon in the dock shows how much waits in it, until you have looked at the app.
+- A message is a card of its own, in Sheen's look: the app, who wrote, and what they wrote.
+
+On Ubuntu:
+
+- A login code shows from whom it came, and its Copy button keeps it out of the list of what you copied. A year or a telephone
+  number is no longer taken for a code.
+- Switching off "Remember what I copy" forgets what was already remembered.
+- Updating is safer: a warning no longer breaks the check, a new version never overwrites the one you run, and one that needs a new
+  login waits for it. The `sheen` command runs from your copy of the code, so run `git pull` there once to get this.
+- Picking a colour and the shelf let go of the screen when your monitors change.
+
+On Windows 11:
+
+- While Sheen tells what arrives, the banner of Windows is switched off, so nothing is said twice. Calls and alarms keep theirs; an
+  app that Sheen has not yet seen call shows only the card the first time, and a reminder has no Snooze. To have all the banners as
+  before, switch on "Windows shows its own banners too" under Settings → Island.
+- The number on an icon counts notifications, or is the app's own where it came from the Store. Numbers that other programs draw on
+  their taskbar buttons can't be read.
+- A click on a message opens only web pages and the settings of Windows, so no message can start a program.
+- The taskbar comes back more surely after something went wrong, and an enormous text or picture that you copy is left alone.
+
 ## 0.1.2
 
 On Ubuntu and on Windows 11:
