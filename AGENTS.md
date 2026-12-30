@@ -214,3 +214,11 @@ owner's session. So:
   once a second, and only while what it feeds is open.
 - **Drawings are looked at:** a change to what is shown is checked in dark and in light.
 - Before a commit: `tools/check`.
+
+## Swarms (overrides Part 1)
+
+The lead lands shared interfaces first and assigns one worktree per writer with disjoint files.
+Writers write tests, code and docs, freeze the diff and hand off base, paths, tests and risks.
+Reviewers read only. Only the lead builds, runs checks as work arrives, commits with hooks and
+lands verified batches. Return failures and retest edits. Pause new writers at two waiting.
+Retire only merged, idle trees after checking ownership and local files.
