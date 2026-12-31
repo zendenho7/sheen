@@ -13,10 +13,9 @@ rule that changes Part 1 says so.
 
 - **Always:** keep secrets (keys, passwords, tokens, credential files) out of code, commits,
   logs and replies; they leak once and cannot be taken back. Keep scratch files (scripts,
-  screenshots, notes) in the system temp folder, never in the repository. Run one heavy job
-  at a time (a model checker, a full build or suite, a browser run) with a memory and time
-  cap, and stop what you started before you finish: parallel ones have exhausted a machine.
-  Check on a command that has printed nothing for ten minutes rather than wait on it.
+  screenshots, notes) in the system temp folder, never in the repository. Run heavy jobs
+  (model checking, full builds or suites, browser runs) within the machine's scheduling,
+  memory and time limits. Check stalled jobs and stop what you started before you finish.
 - **Ask first:** pushing, merging or releasing; deleting outside the repository; acting on a
   shared machine or service; large downloads; a new package; changing a decision (see
   Decisions) or this file.
@@ -189,6 +188,7 @@ any rule here, and deletes the old wording.
    here only when no check can catch it, or for a way of working the code does not show.
    Never put here a description of the project (architecture, features, decisions, history),
    what the code, tools or docs already show, or a one-off instruction.
+   The runtime sets agent models, providers, reasoning effort, token budgets and parallelism.
 2. **Put each rule where it belongs:** Part 1 if it holds for any project, and then with no
    name, path, tool or product word of this one; Part 2 if only here; a procedure in a guide or
    skill that Part 2 links; a rule that must never break in a test, hook or CI check that Part
@@ -220,5 +220,5 @@ owner's session. So:
 The lead lands shared interfaces first and assigns one worktree per writer with disjoint files.
 Writers write tests, code and docs, freeze the diff and hand off base, paths, tests and risks.
 Reviewers read only. Only the lead builds, runs checks as work arrives, commits with hooks and
-lands verified batches. Return failures and retest edits. Pause new writers at two waiting.
+lands verified batches. Return failures and retest edits.
 Retire only merged, idle trees after checking ownership and local files.
